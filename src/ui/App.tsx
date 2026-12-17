@@ -1,16 +1,24 @@
 /**
  * @module ui/App
- * The shell: title card over the diorama preview, a live readout computed by
- * the headless core (calendar + a seeded omen), and the M1 run panel. Before a
- * run exists the calendar shows the M0 preview slot; once one exists, it shows
- * the run's slot.
+ * The shell (docs/01 §3, docs/08 M2). One SceneDirector canvas sits under two
+ * overlays: the title card (title, a seeded omen, the calendar readout, the M1
+ * run panel and "Enter the Sect"), and the free-roam HUD. The title shows the
+ * Outer Courtyard with no player; entering the sect starts or resumes the run
+ * and drops the player into their zone. Before a run exists the calendar shows
+ * the M0 preview slot.
  */
-import { useMemo } from 'react';
-import { Rng, describeSlot, dayOf, moonPhaseOf, slotsUntilAssessment } from '../core/index.ts';
-import { DioramaPreview } from '../engine/DioramaPreview.tsx';
+import { useCallback, useMemo } from 'react';
+import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
+import type { ZoneId } from '../core/schema/index.ts';
+import { SceneDirector } from '../engine/SceneDirector.tsx';
 import styles from './App.module.css';
+import { usePerceivedRun } from './bridge/selectors.ts';
+import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
+import { devCreation } from './devRun.ts';
 import { RunPanel } from './RunPanel.tsx';
-import { useAppStore, useGameStore } from './store.ts';
+import { readSceneParams } from './sceneParams.ts';
+import { gameContent, gameStore, useAppStore } from './store.ts';
+import { useDioramaControls } from './useDioramaControls.ts';
 
 const OMENS = [
   'A crane circles the Contribution Hall twice and does not land.',
@@ -20,59 +28,85 @@ const OMENS = [
   'A lantern in the back alley burns green.',
 ] as const;
 
-const MOON_LABEL: Record<string, string> = {
-  new: 'New Moon',
-  waxing_crescent: 'Waxing Crescent',
-  first_quarter: 'First Quarter',
-  waxing_gibbous: 'Waxing Gibbous',
-  full: 'Full Moon',
-  waning_gibbous: 'Waning Gibbous',
-  last_quarter: 'Last Quarter',
-  waning_crescent: 'Waning Crescent',
-};
+/** The title backdrop: the courtyard, empty. */
+export const TITLE_ZONE: ZoneId = 'zone.outer_courtyard';
 
-function isFrozen(): boolean {
-  return new URLSearchParams(window.location.search).get('freeze') === '1';
+/** Starts the dev quick-start run if there is none, then walks into the diorama. */
+export function enterSect(): void {
+  const game = gameStore.getState();
+  if (!game.run || game.run.ended) game.newRun(devCreation(useAppStore.getState().seed));
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  useAppStore.getState().setScene('diorama');
 }
 
 export function App() {
   const seed = useAppStore((s) => s.seed);
   const previewSlot = useAppStore((s) => s.previewSlot);
-  const runSlot = useGameStore((s) => s.run?.calendar.slot ?? null);
-  const slot = runSlot ?? previewSlot;
+  const scene = useAppStore((s) => s.scene);
+  const weatherOverride = useAppStore((s) => s.weatherOverride);
   const advance = useAppStore((s) => s.advancePreviewSlot);
   const markReady = useAppStore((s) => s.markSceneReady);
-  const freeze = useMemo(isFrozen, []);
+  const view = usePerceivedRun();
+  const frozen = useMemo(() => readSceneParams(window.location.search).freeze, []);
   const omen = useMemo(() => Rng.fromSeed(seed).fork('title-omen').pick(OMENS), [seed]);
-  const moon = MOON_LABEL[moonPhaseOf(dayOf(slot))] ?? '';
+  const exploring = scene === 'diorama' && view !== null;
+  useDioramaControls(exploring);
+
+  const slot = view?.calendar.slot ?? previewSlot;
+  const zone = (exploring ? gameContent.zones.find(view.world.location.zone) : undefined) ?? gameContent.zones.get(TITLE_ZONE);
+  const location = exploring ? { tile: view.world.location.tile, facing: view.world.location.facing } : null;
+  const weather = weatherOverride ?? view?.calendar.weather ?? 'clear';
+  const pose = view?.pending?.kind === 'minigame' && view.pending.activity === 'cultivate' ? 'meditate' : 'auto';
+  const examine = useCallback((id: string) => {
+    gameStore.getState().dispatch({ type: 'interact', target: id as `obj.${string}` });
+  }, []);
 
   return (
     <div className={styles.root}>
       <div className={styles.stage}>
-        <DioramaPreview freeze={freeze} onReady={markReady} />
+        <SceneDirector
+          zone={zone}
+          location={location}
+          slot={timeSlotOf(slot)}
+          weather={weather}
+          moon={moonPhaseOf(dayOf(slot))}
+          pose={pose}
+          frozen={frozen}
+          onExamine={examine}
+          onReady={markReady}
+        />
       </div>
-      <header className={styles.title}>
-        <span className={styles.hanzi}>玉阶染血</span>
-        <h1 data-testid="title">Blood on the Jade Steps</h1>
-        <p className={styles.tagline}>Thirty days. Three seats. Every pill a possible poison.</p>
-      </header>
-      <aside className={styles.hud} data-testid="hud">
-        <div data-testid="slot-label">{describeSlot(slot)}</div>
-        <div>{moon}</div>
-        <div>{slotsUntilAssessment(slot)} slots until the Assessment</div>
-        <div className={styles.omen} data-testid="omen">
-          {omen}
-        </div>
-        {runSlot === null && (
-          <button type="button" className={styles.button} onClick={advance}>
-            Advance slot
-          </button>
-        )}
-        <RunPanel />
-        <div className={styles.meta}>
-          seed <code>{seed}</code> · Milestone 1
-        </div>
-      </aside>
+      {exploring ? (
+        <DioramaHud frozen={frozen} />
+      ) : (
+        <>
+          <header className={styles.title}>
+            <span className={styles.hanzi}>玉阶染血</span>
+            <h1 data-testid="title">Blood on the Jade Steps</h1>
+            <p className={styles.tagline}>Thirty days. Three seats. Every pill a possible poison.</p>
+            <button type="button" className={styles.enter} onClick={enterSect} data-testid="enter-sect">
+              Enter the Sect
+            </button>
+          </header>
+          <aside className={styles.hud} data-testid="hud">
+            <div data-testid="slot-label">{describeSlot(slot)}</div>
+            <div>{MOON_LABEL[moonPhaseOf(dayOf(slot))]}</div>
+            <div>{slotsUntilAssessment(slot)} slots until the Assessment</div>
+            <div className={styles.omen} data-testid="omen">
+              {omen}
+            </div>
+            {view === null && (
+              <button type="button" className={styles.button} onClick={advance}>
+                Advance slot
+              </button>
+            )}
+            <RunPanel />
+            <div className={styles.meta}>
+              seed <code>{seed}</code> · Milestone 2
+            </div>
+          </aside>
+        </>
+      )}
     </div>
   );
 }

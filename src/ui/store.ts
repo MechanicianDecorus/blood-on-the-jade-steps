@@ -2,11 +2,15 @@
  * @module ui/store
  * The Zustand State Bridge (docs/01 §4). Two stores:
  *
- *  - `useAppStore`: shell state (URL seed, M0 preview slot, scene readiness).
+ *  - `useAppStore`: shell state (URL seed, M0 preview slot, scene readiness, and
+ *    from M2 the current scene, the examine toast and the URL weather override).
  *  - `gameStore` / `useGameStore`: the run. `dispatch(cmd)` → core `reduce` →
  *    append events to a 256-entry ring buffer with a monotonic `eventSeq` →
  *    autosave on `slot_advanced` and `run_ended` (docs/01 §5). Every dispatched
  *    command, denials included, is logged for the repro capsule.
+ *
+ * `devPatch` applies a `core/run/devTools` patch (teleport, set slot). Patches
+ * bypass the reducer, so the repro capsule is dropped (in memory and storage).
  *
  * `createGameStore(deps)` is the testable factory (Node tests pass an in-memory
  * KeyValueStore). The raw run lives here; components read it only through
@@ -18,6 +22,7 @@ import { STORAGE_KEYS, TOTAL_SLOTS } from '../core/constants.ts';
 import { createMeta } from '../core/meta/profile.ts';
 import { createRun, type CreateRunResult } from '../core/run/createRun.ts';
 import { reduce } from '../core/run/reduce.ts';
+import type { DevPatch } from '../core/run/devTools.ts';
 import { REPLAY_PROFILE, type ReplayCapsule } from '../core/run/replay.ts';
 import type {
   ContentDB,
@@ -26,18 +31,39 @@ import type {
   GameCommand,
   ReincarnationMetaState,
   RunSaveState,
+  Weather,
 } from '../core/schema/index.ts';
 import { buildContentDB } from '../data/index.ts';
 import { browserStore, loadRun, memoryStore, saveRun, type KeyValueStore, type SaveResult } from './bridge/storage.ts';
+import { readSceneParams, type SceneKind } from './sceneParams.ts';
 
 // ── Shell ────────────────────────────────────────────────────────────────────
+export interface Toast {
+  /** Monotonic, so the same text twice still re-shows. */
+  readonly id: number;
+  readonly title: string;
+  readonly text: string;
+  /** The ⧗ seal: using this costs a slot. */
+  readonly seal: boolean;
+}
+
 export interface AppState {
   readonly seed: string;
   readonly previewSlot: number;
   readonly sceneReady: boolean;
+  readonly scene: SceneKind;
+  readonly toast: Toast | null;
+  /** `?weather=`: what the diorama shows, never what the sim rolled. */
+  readonly weatherOverride: Weather | null;
+  /** Master mute (`?mute=1` and `?freeze=1` start muted). */
+  readonly muted: boolean;
   setSeed(seed: string): void;
   advancePreviewSlot(): void;
   markSceneReady(): void;
+  setScene(scene: SceneKind): void;
+  showToast(title: string, text: string, seal?: boolean): void;
+  clearToast(): void;
+  setMuted(muted: boolean): void;
 }
 
 function initialSeed(): string {
@@ -45,13 +71,25 @@ function initialSeed(): string {
   return new URLSearchParams(window.location.search).get('seed') ?? 'jade-0001';
 }
 
+function initialParams() {
+  return typeof window === 'undefined' ? null : readSceneParams(window.location.search);
+}
+
 export const useAppStore = create<AppState>()((set) => ({
   seed: initialSeed(),
   previewSlot: 0,
   sceneReady: false,
+  scene: 'title',
+  toast: null,
+  weatherOverride: initialParams()?.weather ?? null,
+  muted: initialParams()?.mute ?? false,
   setSeed: (seed) => set({ seed }),
   advancePreviewSlot: () => set((s) => ({ previewSlot: (s.previewSlot + 1) % TOTAL_SLOTS })),
   markSceneReady: () => set({ sceneReady: true }),
+  setScene: (scene) => set({ scene }),
+  showToast: (title, text, seal = false) => set((s) => ({ toast: { id: (s.toast?.id ?? 0) + 1, title, text, seal } })),
+  clearToast: () => set({ toast: null }),
+  setMuted: (muted) => set({ muted }),
 }));
 
 // ── Run bridge ───────────────────────────────────────────────────────────────
@@ -76,6 +114,8 @@ export interface GameState {
   /** Resume the autosave, if any. Returns the load status. */
   resume(): 'empty' | 'loaded' | 'refused';
   dispatch(cmd: GameCommand): readonly DomainEvent[];
+  /** Dev only: applies a devTools patch and drops the capsule (no longer a faithful replay). */
+  devPatch(patch: (run: RunSaveState) => DevPatch): DevPatch;
 }
 
 export interface GameStoreDeps {
@@ -153,6 +193,20 @@ export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<G
         lastSave: save,
       });
       return result.events;
+    },
+
+    devPatch(patch) {
+      const { run } = get();
+      if (!run) return { ok: false, reason: 'no run in progress' };
+      const result = patch(run);
+      if (!result.ok) return result;
+      try {
+        storage.removeItem(CAPSULE_KEY);
+      } catch {
+        // Best effort: a stale capsule is refused on resume anyway (seed + command check).
+      }
+      set({ run: result.run, capsule: null });
+      return result;
     },
   }));
 }
