@@ -28,7 +28,6 @@ describe('reduce: routing and denials', () => {
   const run = frozenRun();
 
   const notYet: [GameCommand, string][] = [
-    [{ type: 'interact', target: 'obj.dorm_meditation_mat' }, 'M2'],
     [{ type: 'talk', npc: 'npc.steward_pang' }, 'M6'],
     [{ type: 'choose', choice: 'x' }, 'M6'],
     [{ type: 'scrutinize', target: { kind: 'item', item: 'ii.1' } }, 'M5'],
@@ -88,17 +87,20 @@ describe('reduce: routing and denials', () => {
 });
 
 describe('free actions', () => {
-  it('step turns, moves on walkable tiles and stops at walls', () => {
+  it('step turns, moves on walkable tiles and stops at walls (rules: tests/core/world/walk.test.ts)', () => {
     let run = frozenRun();
-    expect(run.world.location.tile).toEqual({ x: 13, y: 7 });
+    expect(run.world.location.tile).toEqual({ x: 5, y: 5 });
     const moves: [Facing, { x: number; y: number }][] = [
-      ['n', { x: 13, y: 6 }],
-      ['s', { x: 13, y: 7 }],
-      ['s', { x: 13, y: 8 }],
-      ['s', { x: 13, y: 8 }], // bamboo
-      ['e', { x: 14, y: 8 }],
-      ['e', { x: 15, y: 8 }],
-      ['e', { x: 15, y: 8 }], // map edge (the exit is M2)
+      ['n', { x: 5, y: 4 }],
+      ['s', { x: 5, y: 5 }],
+      ['w', { x: 4, y: 5 }],
+      ['w', { x: 3, y: 5 }],
+      ['w', { x: 3, y: 5 }], // the hall's west wall
+      ['e', { x: 4, y: 5 }],
+      ['e', { x: 5, y: 5 }],
+      ['e', { x: 6, y: 5 }],
+      ['e', { x: 7, y: 5 }],
+      ['e', { x: 7, y: 5 }], // the thin partition between the cells
     ];
     for (const [dir, tile] of moves) {
       const r = reduce(run, { type: 'step', dir }, content);

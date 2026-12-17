@@ -44,6 +44,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
+import type { InteractableKind } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -147,6 +148,16 @@ export type DomainEvent =
   | { readonly type: 'day_began'; readonly day: Day; readonly moon: MoonPhase; readonly weather: Weather }
   | { readonly type: 'moved'; readonly zone: ZoneId; readonly tile: TilePos; readonly facing: Facing }
   | { readonly type: 'zone_entered'; readonly zone: ZoneId }
+  /** A free examine (docs/03 §3.1): public text only; `consumesSlot` marks the ⧗ seal. */
+  | {
+      readonly type: 'examined';
+      readonly target: InteractableId;
+      readonly name: string;
+      readonly kind: InteractableKind;
+      readonly text: string;
+      readonly available: boolean;
+      readonly consumesSlot: boolean;
+    }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
   | { readonly type: 'dialogue_closed' }
   | { readonly type: 'scrutiny'; readonly perceived: PerceivedVerdict; readonly text: string }

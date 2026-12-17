@@ -16,7 +16,7 @@
  *     ranges are ordered; guaranteed Qiyu windows are satisfiable.
  */
 import { windowCandidateDays } from '../calendar/weather.ts';
-import { isWalkable } from '../run/freeActions.ts';
+import { validateZone, validateZoneLinks } from '../world/zones.ts';
 import type { ContentDB, IntRange } from '../schema/index.ts';
 
 export const ID_NAMESPACES = [
@@ -136,13 +136,13 @@ export function validateContent(db: ContentDB, options: ValidateContentOptions =
   for (const id of pending) if (defined.has(id)) problems.push(`pending ledger: ${id} is defined now; remove it`);
 
   // 3. Structure.
-  checkStructure(db, problems);
+  checkStructure(db, problems, pending);
   return problems;
 }
 
 const ordered = (r: IntRange): boolean => r[0] <= r[1];
 
-function checkStructure(db: ContentDB, problems: string[]): void {
+function checkStructure(db: ContentDB, problems: string[], pending: ReadonlySet<string>): void {
   const p = (msg: string): void => void problems.push(msg);
 
   for (const m of db.manuals.all) {
@@ -168,12 +168,9 @@ function checkStructure(db: ContentDB, problems: string[]): void {
   if (assessment.seats < 1) p('assessment: needs at least one seat');
 
   if (db.zones.all.length === 0) p('zones: the first zone is the starting zone; there are none');
-  for (const z of db.zones.all) {
-    const { width, height, terrain } = z.map;
-    if (terrain.length !== height || terrain.some((row) => row.length !== width))
-      p(`zones: ${z.id} terrain is not ${width}×${height}`);
-    if (!isWalkable(z, z.spawn.x, z.spawn.y)) p(`zones: ${z.id} spawn ${z.spawn.x},${z.spawn.y} is not walkable`);
-  }
+  // Map legality, reachability and exit symmetry (docs/03 §7, core/world/zones.ts).
+  for (const z of db.zones.all) for (const problem of validateZone(z)) p(`zones: ${problem}`);
+  for (const problem of validateZoneLinks(db.zones.all, (id) => pending.has(id))) p(`zones: ${problem}`);
 
   for (const d of db.dialogues.all) {
     const has = (node: string | null): boolean => node === null || node in d.nodes;

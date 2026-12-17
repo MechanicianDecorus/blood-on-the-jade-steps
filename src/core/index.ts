@@ -40,5 +40,38 @@ export {
   type PerceivedRun,
 } from './scrutiny/perceive.ts';
 
-/** Bumped when the public core API changes shape (not content). 0.2.0: the M1 headless run. */
-export const CORE_API_VERSION = '0.2.0';
+// M2: walkability, zone legality and free-roam examining.
+export {
+  DIRECTION_DELTAS,
+  EXAMINE_REACH,
+  HEIGHT_STEP_UNITS,
+  STAIRS_MAX_RISE,
+  STEP_MAX_RISE,
+  TERRAIN_KINDS,
+  canTraverse,
+  consumesSlot,
+  examineInteractable,
+  examineLabel,
+  exitAt,
+  findInteractable,
+  heightAt,
+  inBounds,
+  isWalkable,
+  reachableTiles,
+  stairsProfile,
+  standingHeight,
+  tileAt,
+  tryStep,
+  validateZone,
+  validateZoneLinks,
+  type ExamineOutcome,
+  type Location,
+  type StairsProfile,
+  type StepOutcome,
+} from './world/zones.ts';
+
+/**
+ * Bumped when the public core API changes shape (not content).
+ * 0.2.0: the M1 headless run. 0.3.0: M2 walkability, exits and examining.
+ */
+export const CORE_API_VERSION = '0.3.0';

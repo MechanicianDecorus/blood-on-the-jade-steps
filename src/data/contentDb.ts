@@ -6,7 +6,8 @@
  * `core/content/validate.ts` proves every reference resolves or is pending.
  * Spec: docs/07 §12.
  *
- * Zone order matters: the first zone is where a new run starts (createRun).
+ * Zone order matters: the first zone is where a new run starts (createRun);
+ * zones live in src/data/zones.ts since M2.
  */
 import { createRegistry } from '../core/content/registry.ts';
 import type {
@@ -47,6 +48,7 @@ import * as S from './samples.ts';
 import { SETBACKS } from './setbacks.ts';
 import { SPIRIT_ROOTS } from './spiritRoots.ts';
 import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances.ts';
+import { ZONES } from './zones.ts';
 
 export function buildContentDB(): ContentDB {
   return {
@@ -75,7 +77,7 @@ export function buildContentDB(): ContentDB {
     recipes: createRegistry<RecipeId, (typeof S.SAMPLE_RECIPES)[number]>('recipes', S.SAMPLE_RECIPES),
     setbacks: createRegistry<SetbackKind, (typeof SETBACKS)[number]>('setbacks', SETBACKS),
     meridianRules: S.SAMPLE_MERIDIAN_RULES,
-    zones: createRegistry<ZoneId, (typeof S.SAMPLE_ZONES)[number]>('zones', S.SAMPLE_ZONES),
+    zones: createRegistry<ZoneId, (typeof ZONES)[number]>('zones', ZONES),
     npcs: createRegistry<NpcId, (typeof S.SAMPLE_NPCS)[number]>('npcs', S.SAMPLE_NPCS),
     rivals: createRegistry<NpcId, (typeof S.SAMPLE_RIVALS)[number]>('rivals', S.SAMPLE_RIVALS),
     chores: createRegistry<ChoreId, (typeof S.SAMPLE_CHORES)[number]>('chores', S.SAMPLE_CHORES),

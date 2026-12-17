@@ -98,25 +98,6 @@ describe('sample content: structural rules', () => {
     }
   });
 
-  it('zone maps are rectangular, fully legended, in-bounds and spawnable', () => {
-    for (const z of S.SAMPLE_ZONES) {
-      const { width, height, terrain, heights, legend } = z.map;
-      expect(terrain).toHaveLength(height);
-      expect(heights).toHaveLength(height);
-      terrain.forEach((row, y) => {
-        expect(row.length, `${z.id} terrain row ${y}`).toBe(width);
-        for (const ch of row) expect(legend[ch], `${z.id} legend '${ch}'`).toBeDefined();
-      });
-      heights.forEach((row, y) => expect(row, `${z.id} height row ${y}`).toMatch(new RegExp(`^[0-9]{${width}}$`)));
-      const inBounds = (p: { x: number; y: number }) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
-      for (const o of z.interactables) expect(inBounds(o.at), o.id).toBe(true);
-      for (const p of z.props) expect(inBounds(p.at), p.prop).toBe(true);
-      for (const e of z.exits) for (const t of e.tiles) expect(inBounds(t)).toBe(true);
-      const spawnTile = legend[terrain[z.spawn.y]![z.spawn.x]!];
-      expect(spawnTile?.walkable, `${z.id} spawn walkable`).toBe(true);
-    }
-  });
-
   it('recipes have valid heat bands and herb drops', () => {
     for (const r of S.SAMPLE_RECIPES) {
       for (const p of r.phases) {
