@@ -5,8 +5,8 @@
  * game-feel. Events never carry hidden truth (Perception Firewall).
  * Spec: docs/01 §4 + docs/07 §11.
  */
-import type { BattleCommand } from './combat';
-import type { MinigameInput } from './cultivation';
+import type { BattleCommand } from './combat.ts';
+import type { MinigameInput } from './cultivation.ts';
 import type {
   ArenaId,
   ChoreId,
@@ -43,7 +43,7 @@ import type {
   TimeSlot,
   Weather,
   ZoneId,
-} from './primitives';
+} from './primitives.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';

@@ -4,7 +4,7 @@
  * manuals, enemy intents (telegraphs), encounters and runtime battle state.
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
-import type { HiddenFlaw } from './items';
+import type { HiddenFlaw } from './items.ts';
 import type {
   ArenaId,
   CombatantId,
@@ -25,8 +25,8 @@ import type {
   Stance,
   StatusId,
   TechniqueId,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 // ── Stances & counter matrix ─────────────────────────────────────────────────
 export interface CounterOutcomeDef {

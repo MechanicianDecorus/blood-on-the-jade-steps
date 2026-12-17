@@ -3,7 +3,7 @@
  * Sample text-authored sprite: an Outer Sect disciple in grey-green robes,
  * 16×24 px, two-frame idle (breathing). Proof of the TAPA format (docs/02 §8.2).
  */
-import type { PixelArtDef } from '../schema';
+import type { PixelArtDef } from '../schema.ts';
 
 const IDLE_A = [
   '......hhhh......',

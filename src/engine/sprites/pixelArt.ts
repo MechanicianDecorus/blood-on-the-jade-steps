@@ -4,7 +4,7 @@
  * unit-tested in Vitest; engine code wraps the bytes in a THREE.DataTexture
  * with NearestFilter. See docs/02 §8.2 for the authoring format.
  */
-import type { Hex, PixelArtDef, PixelFrame } from '../assets/schema';
+import type { Hex, PixelArtDef, PixelFrame } from '../assets/schema.ts';
 
 export interface RasterImage {
   readonly width: number;

@@ -1,0 +1,179 @@
+/**
+ * reduce: routing, denials and free actions (docs/01 §3–§4, docs/03 §3.1).
+ * Every input run is deep-frozen; denials return the ORIGINAL run object.
+ */
+import { describe, expect, it } from 'vitest';
+import { reduce } from '../../../src/core/run/reduce';
+import { applyEffects } from '../../../src/core/rules/effects';
+import type { Facing, GameCommand, RunSaveState } from '../../../src/core/schema';
+import { content, deepFreeze, draftOf, frozenRun, newRun } from '../../helpers/run';
+
+const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
+const FOOTHILLS: GameCommand = { type: 'commit_activity', params: { activity: 'expedition', expedition: 'exp.misty_foothills' } };
+
+function deniedReason(run: RunSaveState, cmd: GameCommand): string {
+  const r = reduce(run, cmd, content);
+  expect(r.run).toBe(run);
+  expect(r.events).toHaveLength(1);
+  const e = r.events[0];
+  if (e?.type !== 'denied') throw new Error(`expected a denial for ${cmd.type}, got ${JSON.stringify(r.events)}`);
+  return e.reason;
+}
+
+function withItems(run: RunSaveState, item: string, qty = 1): RunSaveState {
+  return deepFreeze(applyEffects(run, [{ kind: 'give_item', item: item as never, qty, source: 'loot' }], content).run);
+}
+
+describe('reduce: routing and denials', () => {
+  const run = frozenRun();
+
+  const notYet: [GameCommand, string][] = [
+    [{ type: 'interact', target: 'obj.dorm_meditation_mat' }, 'M2'],
+    [{ type: 'talk', npc: 'npc.steward_pang' }, 'M6'],
+    [{ type: 'choose', choice: 'x' }, 'M6'],
+    [{ type: 'scrutinize', target: { kind: 'item', item: 'ii.1' } }, 'M5'],
+    [{ type: 'request_appraisal', appraiser: 'npc.steward_pang', item: 'ii.1' } as never, 'M5'],
+    [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'M5'],
+    [{ type: 'sell', merchant: 'npc.steward_pang', item: 'ii.1', qty: 1 } as never, 'M5'],
+    [{ type: 'resolve_minigame', inputs: [], endTick: 0 }, 'M4'],
+    [{ type: 'battle', command: { kind: 'flee' } } as never, 'M3'],
+    [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
+  ];
+  it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
+    expect(deniedReason(run, cmd)).toContain(milestone);
+  });
+
+  it.each([null, undefined, 7, 'step', {}, { type: 5 }, { type: 'teleport' }])('denies malformed command %j', (cmd) => {
+    expect(() => deniedReason(run, cmd as never)).not.toThrow();
+  });
+
+  it('denies M3–M5 activities', () => {
+    const params = [
+      { activity: 'refine_pill', recipe: 'recipe.x', herbs: [] },
+      { activity: 'study_scripture', manual: 'manual.outer_sect_sword', copy: 'ii.1' },
+      { activity: 'treatment', physician: 'npc.physician_su', setback: 'injury' },
+      { activity: 'formal_spar', opponent: 'npc.zhao_feng' },
+      { activity: 'stakeout', target: 'obj.x' },
+      { activity: 'nap' },
+    ];
+    const reasons = params.map((p) => deniedReason(run, { type: 'commit_activity', params: p as never }));
+    expect(reasons).toEqual([
+      'pill refining arrives with the M4 minigames',
+      'scripture study arrives with the M4 minigames',
+      'treatment arrives with the M4 setback model',
+      'formal spars arrive with M3 combat',
+      'stakeouts arrive with the M5 rival simulation',
+      'unknown activity',
+    ]);
+  });
+
+  it('abandon_run ends the run once; later commands are denied', () => {
+    const r = reduce(run, { type: 'abandon_run' }, content);
+    expect(r.run.ended).toMatchObject({ kind: 'abandoned', slot: 0 });
+    expect(r.events.map((e) => e.type)).toEqual(['run_ended']);
+    const after = deepFreeze(r.run);
+    expect(deniedReason(after, REST)).toBe('the run has ended');
+    expect(deniedReason(after, { type: 'abandon_run' })).toBe('the run has ended');
+  });
+
+  it('a pending activity blocks everything but its resolution and abandon', () => {
+    const pending = deepFreeze(reduce(run, FOOTHILLS, content).run);
+    expect(pending.pending?.kind).toBe('expedition');
+    expect(pending.calendar.slot).toBe(0);
+    expect(deniedReason(pending, { type: 'step', dir: 'n' })).toBe('finish the current activity first');
+    expect(deniedReason(pending, REST)).toBe('finish the current activity first');
+    expect(deniedReason(pending, { type: 'auto_resolve_minigame' })).toBe('no minigame in progress');
+    expect(reduce(pending, { type: 'abandon_run' }, content).run.ended?.kind).toBe('abandoned');
+  });
+});
+
+describe('free actions', () => {
+  it('step turns, moves on walkable tiles and stops at walls', () => {
+    let run = frozenRun();
+    expect(run.world.location.tile).toEqual({ x: 13, y: 7 });
+    const moves: [Facing, { x: number; y: number }][] = [
+      ['n', { x: 13, y: 6 }],
+      ['s', { x: 13, y: 7 }],
+      ['s', { x: 13, y: 8 }],
+      ['s', { x: 13, y: 8 }], // bamboo
+      ['e', { x: 14, y: 8 }],
+      ['e', { x: 15, y: 8 }],
+      ['e', { x: 15, y: 8 }], // map edge (the exit is M2)
+    ];
+    for (const [dir, tile] of moves) {
+      const r = reduce(run, { type: 'step', dir }, content);
+      expect(r.run.world.location).toMatchObject({ tile, facing: dir });
+      expect(r.events).toEqual([{ type: 'moved', zone: 'zone.bamboo_dormitories', tile, facing: dir }]);
+      run = deepFreeze(r.run);
+    }
+    expect(run.calendar.slot).toBe(0);
+    expect(deniedReason(run, { type: 'step', dir: 'up' as never })).toBe('unknown direction');
+  });
+
+  it('equip checks kinds and moves items between slots', () => {
+    const run = frozenRun();
+    expect(deniedReason(run, { type: 'equip', item: 'ii.1', slot: 'belt0' })).toBe('only pills and talismans fit on the belt');
+    expect(deniedReason(run, { type: 'equip', item: 'ii.2', slot: 'weapon' })).toContain('is not a weapon');
+    expect(deniedReason(run, { type: 'equip', item: 'ii.1', slot: 'relic0' })).toContain('is not a relic');
+    expect(deniedReason(run, { type: 'equip', item: 'ii.99', slot: 'weapon' })).toBe('you do not have that item');
+    expect(deniedReason(run, { type: 'equip', item: 'ii.1', slot: 'hat' as never })).toBe('unknown equipment slot');
+
+    const bare = reduce(run, { type: 'equip', item: null, slot: 'weapon' }, content).run;
+    expect(bare.character.loadout.weapon).toBeNull();
+    const pills = withItems(run, 'item.pill_qi_gathering', 2);
+    const pill = pills.inventory.items.find((i) => i.def === 'item.pill_qi_gathering')!.id;
+    const belt0 = reduce(pills, { type: 'equip', item: pill, slot: 'belt0' }, content).run;
+    expect(belt0.character.loadout.belt).toEqual([pill, null, null, null]);
+    const moved = reduce(deepFreeze(belt0), { type: 'equip', item: pill, slot: 'belt2' }, content).run;
+    expect(moved.character.loadout.belt).toEqual([null, null, pill, null]);
+  });
+
+  it('slot_technique needs a learned technique of the right role and stance', () => {
+    const run = frozenRun();
+    const slot = (stance: string, s: string, technique: string | null): GameCommand =>
+      ({ type: 'slot_technique', stance, slot: s, technique }) as GameCommand;
+    const a = deepFreeze(reduce(run, slot('sword', 'technique0', 'tech.rising_cut'), content).run);
+    expect(a.character.loadout.stances.sword.techniques).toEqual(['tech.rising_cut', null]);
+    const b = reduce(a, slot('sword', 'technique1', 'tech.rising_cut'), content).run;
+    expect(b.character.loadout.stances.sword.techniques).toEqual([null, 'tech.rising_cut']);
+    expect(deniedReason(run, slot('guard', 'technique0', 'tech.rising_cut'))).toContain('cannot be used in guard stance');
+    expect(deniedReason(run, slot('sword', 'passive', 'tech.rising_cut'))).toContain('does not fit the passive slot');
+    expect(deniedReason(run, slot('sword', 'passive', 'tech.steady_heart'))).toBe('you have not learned that technique');
+    expect(deniedReason(run, slot('lotus', 'passive', null))).toBe('unknown stance');
+    expect(deniedReason(run, slot('sword', 'technique9', null))).toBe('unknown stance slot');
+  });
+
+  it('use_item swallows a pill: effects, toxicity, purity, no slot', () => {
+    const run = withItems(frozenRun(), 'item.pill_qi_gathering');
+    const pill = run.inventory.items.find((i) => i.def === 'item.pill_qi_gathering')!.id;
+    const r = reduce(run, { type: 'use_item', item: pill }, content);
+    expect(r.run.calendar.slot).toBe(0);
+    expect(r.run.world.flags).toContain('flag.qi_pill_active');
+    expect(r.run.character.afflictions.toxicity).toBe(10);
+    expect(r.run.character.afflictions.foundationPurity).toBe(99);
+    expect(r.run.inventory.items.some((i) => i.id === pill)).toBe(false);
+    expect(deniedReason(run, { type: 'use_item', item: 'ii.2' })).toContain('cannot be used');
+  });
+
+  it('Iron Stomach slows toxicity through setback_gain', () => {
+    const run = withItems(frozenRun(undefined, { traits: ['trait.iron_stomach'] }), 'item.pill_qi_gathering');
+    const pill = run.inventory.items.find((i) => i.def === 'item.pill_qi_gathering')!.id;
+    expect(reduce(run, { type: 'use_item', item: pill }, content).run.character.afflictions.toxicity).toBe(7);
+  });
+
+  it('a saturated body rolls on the world stream for Qi Deviation', () => {
+    const base = draftOf(newRun());
+    const saturated = draftOf(base);
+    saturated.character.afflictions.toxicity = 95;
+    for (const [run, rolls] of [
+      [base, false],
+      [saturated, true],
+    ] as const) {
+      const frozen = withItems(deepFreeze(run), 'item.pill_qi_gathering');
+      const pill = frozen.inventory.items.find((i) => i.def === 'item.pill_qi_gathering')!.id;
+      const after = reduce(frozen, { type: 'use_item', item: pill }, content).run;
+      expect(JSON.stringify(after.rng.world) !== JSON.stringify(frozen.rng.world)).toBe(rolls);
+      expect(after.calendar.slot).toBe(0);
+    }
+  });
+});

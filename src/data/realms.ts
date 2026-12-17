@@ -4,7 +4,7 @@
  * Layers 3, 6 and 9 are bottlenecks: leaving them needs a breakthrough.
  * Cumulative progress: L4 at 470, L6 at 1170, L7 at 1690.
  */
-import type { RealmLayerDef } from '../core/schema';
+import type { RealmLayerDef } from '../core/schema/index.ts';
 
 export const REALM_LAYERS: readonly RealmLayerDef[] = [
   { realm: 'qi_condensation', layer: 1, label: 'Qi Condensation I', progressToNext: 100, bottleneck: false, hpBonus: 0, qiBonus: 0 },

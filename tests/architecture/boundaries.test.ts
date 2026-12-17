@@ -4,6 +4,8 @@
  *  2. Per-layer npm allowlists (core/data import no packages at all).
  *  3. Determinism bans in core/data: no wall-clock, no Math.random, no DOM/IO,
  *     no transcendental Math in outcome code (escape hatch: `determinism-ok`).
+ *  4. Perception Firewall leak scan (docs/01 §4.1): ui/engine/audio never touch
+ *     hidden-truth fields, and only ui/bridge/selectors.ts calls perceive.ts.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -31,6 +33,14 @@ const ALLOWED_PACKAGES: Record<Layer, readonly string[]> = {
   ui: ['react', 'react-dom', 'zustand'],
   app: ['react', 'react-dom'],
 };
+
+/** Hidden truth (docs/01 §4.1): presentation code must never read these fields. */
+const FIREWALL_BANS: readonly [RegExp, string][] = [
+  [/\.(flaws|falsified|falsifiedMerit|corrupted|appraisals)\b/, 'hidden-truth field'],
+  [/\bdeclared\.intent\b/, 'a declared intent behind its telegraph'],
+];
+const FIREWALL_LAYERS: ReadonlySet<Layer> = new Set(['ui', 'engine', 'audio']);
+const SELECTORS = join(SRC, 'ui', 'bridge', 'selectors.ts');
 
 const DETERMINISM_BANS: readonly [RegExp, string][] = [
   [/\bMath\.random\b/, 'Math.random (use core/rng streams)'],
@@ -149,5 +159,20 @@ describe('architecture boundaries', () => {
       // `class` alone is allowed as a property name (IntentDef.class); declarations are not.
       expect(src, relative(ROOT, file)).not.toMatch(/\bfunction\s*[\w(*]|^\s*(export\s+)?(abstract\s+)?class\s+\w+|=>\s*\{/m);
     }
+  });
+
+  it('presentation code reads hidden truth only through the Perception Firewall', () => {
+    const violations: string[] = [];
+    for (const file of files) {
+      if (!FIREWALL_LAYERS.has(layerOf(file))) continue;
+      const src = stripComments(readFileSync(file, 'utf8'));
+      src.split('\n').forEach((line, i) => {
+        for (const [re, label] of FIREWALL_BANS) if (re.test(line)) violations.push(`${relative(ROOT, file)}:${i + 1}: ${label}`);
+      });
+      // Value imports of perceive.ts belong to the selectors module alone (type imports are fine).
+      const valueImport = /\bimport\s+(?!type\b)[^'";]*from\s*['"][^'"]*scrutiny\/perceive(\.ts)?['"]/;
+      if (file !== SELECTORS && valueImport.test(src)) violations.push(`${relative(ROOT, file)}: calls perceive.ts directly`);
+    }
+    expect(violations).toEqual([]);
   });
 });

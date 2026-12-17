@@ -8,8 +8,8 @@
  *    from a named stream in RunSaveState.rng and written back afterwards.
  *  - Rng state is a plain RngState tuple, so it serialises into saves verbatim.
  */
-import type { IntRange, Ratio, RngState } from '../schema/primitives';
-import { cyrb128 } from './hash';
+import type { IntRange, Ratio, RngState } from '../schema/primitives.ts';
+import { cyrb128 } from './hash.ts';
 
 const TWO_POW_32 = 0x1_0000_0000;
 /** Substituted for the (astronomically unlikely) all-zero seed, which is a fixed point. */

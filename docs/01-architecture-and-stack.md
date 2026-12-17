@@ -37,7 +37,7 @@ blood-on-the-jade-steps/
 │  │  ├─ schema/             ← types-only contracts, mirrored in docs/07 (M0)
 │  │  ├─ rng/                ← xoshiro128**, cyrb128/FNV hashes, named streams (M0)
 │  │  ├─ calendar/           ← time.ts (M0) · weather.ts · advance.ts (M1)
-│  │  ├─ content/            ← registry.ts (M0) · validate.ts (M1)
+│  │  ├─ content/            ← registry.ts (M0) · validate.ts (M1, run by tests/core/content)
 │  │  ├─ rules/              ← modifiers.ts · conditions.ts · effects.ts (M1)
 │  │  ├─ run/                ← createRun.ts · reduce.ts · pipeline.ts (M1)
 │  │  ├─ persistence/        ← serialize.ts · validate.ts · migrate.ts (M1)
@@ -68,7 +68,7 @@ blood-on-the-jade-steps/
 │  └─ e2e/                   ← Playwright specs
 └─ tools/                    ← Node CLIs run via type stripping (`node tools/x.ts`)
    ├─ sync-doc-mirrors.ts (M0) · lib/
-   └─ run-sim.ts · validate-data.ts (M1) · render-sprite.ts (M2) · balance.ts (M5)
+   └─ run-sim.ts · lib/bots.ts · lib/sim.ts (M1) · render-sprite.ts (M2) · balance.ts (M5)
 ```
 
 ### 2.1 Import rules (enforced by `tests/architecture/boundaries.test.ts`)
@@ -182,8 +182,10 @@ audio **only** consume views from `core/scrutiny/perceive.ts`, which exposes `pe
 `perceiveBattle` and `perceiveRivals`. Those functions copy the fields the character is allowed to know.
 
 - `src/ui/bridge/selectors.ts` is the only UI module that calls them.
-- A static test (M5) fails if `src/ui|engine|audio` reference `.flaws`, `.falsified`, `falsifiedMerit` or
-  `declared.intent`.
+- A static test (`tests/architecture/boundaries.test.ts`, live since M1) fails if `src/ui|engine|audio`
+  reference `.flaws`, `.falsified`, `falsifiedMerit`, `.corrupted`, `.appraisals` or `declared.intent`, or
+  if any module other than `ui/bridge/selectors.ts` calls `perceive.ts`. M1's `perceiveRun` also feeds the
+  bots and `__BOJS__.state()`.
 - A property test (M5) checks that for 1,000 seeded items, `perceiveItem` never includes a `tell` for an
   unrevealed flaw.
 - `DomainEvent`s are designed firewall-safe. For example, `scrutiny` carries the *perceived* verdict, never
@@ -204,6 +206,8 @@ animation clock** only. The turn-based sim has already resolved, so the presenta
 | `state()` → perceived snapshot; `rawRun()` (dev only) | | ✓ |
 | `dispatch(cmd)` → events | | ✓ |
 | `capsule()` → `{ seed, creation, commands[] }` repro capsule | | ✓ |
+| `events()` → stamped ring buffer (256); `eventSeq()` → its monotonic cursor | | ✓ |
+| `newRun(overrides?)` dev quick-start (`?run=new` does the same at boot) | | ✓ |
 | `scene(name)` / `teleport(zone, x, y)` / `setSlot(i)` (dev only) | | ✓ |
 
 URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`) ·
@@ -223,7 +227,12 @@ URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `
 last slot boundary, or the last battle snapshot. A dev flag enables save slots.
 
 **Write protocol:** serialise, then `validate`, then write `key.tmp`, then write `key`, then delete
-`key.tmp`. On load, an unparsable `key` with a valid `key.tmp` triggers recovery.
+`key.tmp`. On load, an unparsable `key` with a valid `key.tmp` triggers recovery. Because `key.tmp` is
+written first and deleted last, a valid one is always the newest write, so it wins and is promoted to
+`key` (`src/ui/bridge/storage.ts`). A corrupt or invalid `key` is moved to `key.bak` for bug reports. The
+store also keeps the command log beside the run (`bojs.run.v1.capsule`) so `capsule()` survives a reload.
+Until M7's `concludeRun` consumes the `RunEndRecord`, the ended run stays saved (the end screen survives
+a reload) and a new run overwrites it.
 
 **Versioning:** every root has `schemaVersion`. `persistence/migrate.ts` holds `MIGRATIONS[v] = (old) => v+1`.
 A save from a *newer* version is refused and kept as `key.bak`. Validation is hand-written structural guards
@@ -262,12 +271,19 @@ can paste a run into a bug report. `tools/run-sim.ts --load save.json` resumes i
   snapshot files an agent can't review.
 - **Seeds are literals** in tests (`'jade-0001'`). Never derive a seed from time.
 - **Deep-freeze** reducer inputs in tests to catch mutation.
-- **Bots:** `tests/sim/bots/*.ts` implement `(perceivedState) => GameCommand`. The cautious bot rests and
-  cultivates. The greedy bot Deep-Draws, buys the black market and duels. The random bot fuzzes legal
-  commands. Bots see only perceived state, which also tests the firewall.
+- **Bots:** `tools/lib/bots.ts` implements `(perceivedRun, botRng, content) => GameCommand[]` (candidates
+  in priority order); `tools/lib/sim.ts` applies the first one the reducer accepts and asserts every run
+  invariant (`core/run/invariants.ts`) after every command. They live under `tools/` so the
+  `tools/run-sim.ts` CLI and the `tests/sim/` gate share them. The cautious bot rests and cultivates. The
+  greedy bot Deep-Draws, swallows pills and presses expeditions (from M5 it also buys the black market and
+  duels). The random bot fuzzes legal and illegal commands. Bots see only perceived state, which also
+  tests the firewall, and their randomness never touches `run.rng`.
 - **Golden replays:** `tests/fixtures/replays/*.json` = `{ seed, creation, commands, expectHash }`, where
-  `expectHash = hashHex(JSON.stringify(finalRun))`. A deliberate balance change updates the hash in the
-  same commit, with a one-line reason in the message.
+  `expectHash = stateHash(finalRun)` = `hashHex(canonicalJson(finalRun))` (`core/util/json.ts`: keys
+  sorted, so the hash never depends on property order). `commands` holds every attempted command,
+  denials included. Record with `node tools/run-sim.ts --seed <s> --bot <b> --record <file>` and check
+  with `--replay <file>`. A deliberate balance change updates the hash in the same commit, with a
+  one-line reason in the message.
 
 ### 7.3 Browser verification
 

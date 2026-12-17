@@ -10,8 +10,8 @@ import { Bloom, EffectComposer, TiltShift2, ToneMapping, Vignette } from '@react
 import { ToneMappingMode } from 'postprocessing';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { OUTER_DISCIPLE } from './assets/sprites/outerDisciple';
-import { rasterizeFrame } from './sprites/pixelArt';
+import { OUTER_DISCIPLE } from './assets/sprites/outerDisciple.ts';
+import { rasterizeFrame } from './sprites/pixelArt.ts';
 
 const PIXELS_PER_UNIT = 16;
 

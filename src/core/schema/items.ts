@@ -4,7 +4,7 @@
  * and the Perception Firewall view (`PerceivedItem`) that is all the UI may see.
  * Spec: docs/07-data-schemas.md §4.
  */
-import type { CombatEffect } from './combat';
+import type { CombatEffect } from './combat.ts';
 import type {
   Element,
   ElementTag,
@@ -22,8 +22,8 @@ import type {
   Stance,
   TechniqueId,
   WeaponKind,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 export interface QualityTierDef {
   readonly id: QualityTier;

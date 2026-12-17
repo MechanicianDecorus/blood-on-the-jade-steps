@@ -19,6 +19,7 @@ developed by Claude Code: pure headless core, text-authored data, CLI tests, pro
 | `npm test` | Vitest, Node environment, everything under `tests/` except `tests/e2e` |
 | `npm run test:e2e` | Playwright (auto-starts Vite on :5179; uses `/opt/pw-browsers/chromium` if present) |
 | `npm run docs:sync` | regenerate the schema mirror blocks in `docs/07` after editing `src/core/schema/*` or `src/data/*` |
+| `node tools/run-sim.ts --seed <s> --bot cautious\|greedy\|random` | simulate a whole month headlessly; `--record <file>` writes a golden replay, `--replay <file>` checks one, `--load <save.json>` finishes a save |
 | `npm run dev` | Vite dev server. `?seed=<s>` picks the seed; `?freeze=1` makes rendering deterministic |
 
 ## Hard rules (tests enforce most of them)
@@ -38,8 +39,9 @@ developed by Claude Code: pure headless core, text-authored data, CLI tests, pro
 - **Run and Meta never mix:** `RunSaveState` never reads `ReincarnationMetaState` after `createRun`.
   Samsara grants options and knowledge, **never stats** (docs/06 §8.3).
 - **Schemas are mirrored:** edit `src/core/schema/*.ts`, run `npm run docs:sync`, and commit both.
-- **Samples' pending ledger** (`tests/data/samples.test.ts` `PENDING_REFERENCES`) only shrinks. Define
-  the content and remove the id; never add ids silently.
+- **The pending-reference ledger** (`tests/data/pending.ts` `PENDING_REFERENCES`) only shrinks. Define
+  the content and remove the id; never add ids silently. `core/content/validate.ts` checks the whole
+  ContentDB against it.
 - TypeScript: `strict`, `noUncheckedIndexedAccess`, `erasableSyntaxOnly` (no `enum` or `namespace`),
   `verbatimModuleSyntax` (use `import type`).
 
@@ -51,4 +53,7 @@ developed by Claude Code: pure headless core, text-authored data, CLI tests, pro
 - Tests pin **golden values** with literal seeds (`'jade-0001'`), not large snapshots.
 - Browser checks use pixel *statistics* (`tests/e2e/boot.spec.ts`). Screenshots meant for humans use
   `deviceScaleFactor: 2`.
-- Debug hook: `window.__BOJS__` (`ready()`, `seed()`, `previewSlot()`; grows per docs/01 §4.3).
+- Debug hook: `window.__BOJS__` (`ready()`, `seed()`, `previewSlot()`, and since M1 `state()` (perceived),
+  `dispatch(cmd)`, `capsule()`, `events()`, `eventSeq()`, dev `newRun()` / `rawRun()`; grows per docs/01 §4.3).
+- Golden replays (`tests/fixtures/replays/*.json`) pin `stateHash(finalRun)`. A deliberate balance change
+  re-records them in the same commit with a one-line reason.

@@ -3,7 +3,7 @@
  * Spirit Root archetypes (docs/06 §2.2). Elements are picked at creation for
  * single/dual/tri roots; mottled and variant roots have fixed elements.
  */
-import type { SpiritRootDef } from '../core/schema';
+import type { SpiritRootDef } from '../core/schema/index.ts';
 
 export const SPIRIT_ROOTS: readonly SpiritRootDef[] = [
   {

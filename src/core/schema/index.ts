@@ -1,16 +1,16 @@
 /**
  * @module core/schema
  * Barrel for every content/state type. Import types from here:
- *   import type { RunSaveState, ManualDef } from '../core/schema';
+ *   import type { RunSaveState, ManualDef } from '../core/schema/index.ts';
  */
-export * from './primitives';
-export * from './rules';
-export * from './items';
-export * from './combat';
-export * from './character';
-export * from './cultivation';
-export * from './world';
-export * from './narrative';
-export * from './state';
-export * from './commands';
-export * from './content';
+export * from './primitives.ts';
+export * from './rules.ts';
+export * from './items.ts';
+export * from './combat.ts';
+export * from './character.ts';
+export * from './cultivation.ts';
+export * from './world.ts';
+export * from './narrative.ts';
+export * from './state.ts';
+export * from './commands.ts';
+export * from './content.ts';

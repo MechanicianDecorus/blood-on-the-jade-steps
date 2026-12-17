@@ -2,82 +2,25 @@
  * Integrity of src/data/samples.ts (mirrored in docs/07 §14).
  *
  * Every namespaced id the samples mention must either be defined in the
- * samples / M0 registries, or appear in PENDING_REFERENCES — the explicit
- * ledger of content later milestones must author. Burn this list down;
- * never grow it silently.
+ * ContentDB (samples plus authored registries), or appear in PENDING_REFERENCES
+ * (tests/data/pending.ts), the explicit ledger of content later milestones must
+ * author. Burn it down; never grow it silently. The whole ContentDB gets the
+ * same check in tests/core/content/validate.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { ASSESSMENT_MIN_LAYER, INNER_SECT_SEATS } from '../../src/core';
-import { counterMatrix, roots } from '../../src/data';
+import { EXEMPT_NAMESPACES, collectIds, definedIds } from '../../src/core/content/validate';
+import { buildContentDB, counterMatrix } from '../../src/data';
 import * as S from '../../src/data/samples';
-
-const PENDING_REFERENCES = new Set<string>([
-  // items
-  'item.wpn_rusted_dagger',
-  'item.manual_nameless_fragment',
-  'item.herb_jade_lotus',
-  'item.pill_heart_protecting',
-  'item.key_second_ledger',
-  // techniques & manuals
-  'tech.talisman_fireburst',
-  'tech.reflected_moon_counter',
-  'manual.nameless_fragment',
-  'manual.drowned_moon_canon',
-  // npcs
-  'npc.pill_master_ouyang',
-  'npc.ren_jiu',
-  'npc.physician_su',
-  'npc.elder_wen',
-  'npc.lan_qiuye',
-  // quests
-  'quest.masters_last_recipe',
-  'quest.whose_scroll',
-  'quest.spiked_blade',
-  // creation & samsara
-  'origin.thunderstruck_woodcutter',
-  'origin.pill_poisoned_orphan',
-  'trait.ledger_eye',
-  'fate.ledger_buyer',
-  'fate.ruthless',
-  'echo.drowned_moon_glimpse',
-  'echo.moon_inheritor',
-  'echo.ledger_sight',
-  // world
-  'zone.outer_courtyard',
-  'zone.contribution_hall',
-  'zone.black_market',
-  'zone.mountain_gate',
-  'obj.moon_drinking_pool',
-]);
-
-/** Namespaces validated elsewhere: free-form flags; engine-owned sprites/arenas. */
-const EXEMPT_NAMESPACES = new Set(['flag', 'sprite', 'arena']);
-const ID_PATTERN =
-  /^(origin|root|trait|fate|echo|know|item|recipe|manual|tech|intent|enemy|enc|arena|npc|zone|obj|dlg|quest|clue|qiyu|flag|exp|chore|sprite)\.[a-z0-9_]+$/;
-
-function collectStrings(value: unknown, out: string[] = []): string[] {
-  if (typeof value === 'string') out.push(value);
-  else if (Array.isArray(value)) for (const v of value) collectStrings(v, out);
-  else if (value && typeof value === 'object') for (const v of Object.values(value)) collectStrings(v, out);
-  return out;
-}
+import { PENDING_REFERENCES } from './pending';
 
 const allSamples = Object.values(S);
-const defined = new Set<string>(roots.all.map((r) => r.id));
-for (const group of allSamples) {
-  if (!Array.isArray(group)) continue;
-  for (const entry of group as unknown[]) {
-    const id = (entry as { id?: unknown }).id;
-    if (typeof id === 'string') defined.add(id);
-  }
-}
-for (const zone of S.SAMPLE_ZONES) for (const obj of zone.interactables) defined.add(obj.id);
+const defined = definedIds(buildContentDB());
 
 describe('sample content: reference integrity', () => {
   it('every referenced id is defined or explicitly pending', () => {
-    const referenced = new Set(collectStrings(allSamples).filter((s) => ID_PATTERN.test(s)));
-    const dangling = [...referenced].filter(
-      (id) => !defined.has(id) && !PENDING_REFERENCES.has(id) && !EXEMPT_NAMESPACES.has(id.split('.')[0]!),
+    const dangling = [...collectIds(allSamples)].filter(
+      (id) => !defined.has(id) && !PENDING_REFERENCES.has(id) && !EXEMPT_NAMESPACES.has(id.split('.')[0] as never),
     );
     expect(dangling).toEqual([]);
   });

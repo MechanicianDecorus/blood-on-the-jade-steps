@@ -4,8 +4,8 @@
  * merchants/appraisers, the rival simulation, expeditions, chores and the
  * Fortuitous Encounter (Qiyu). Spec: docs/03 + docs/04 §8 + docs/07 §8.
  */
-import type { HiddenFlaw } from './items';
-import type { ScrutinyCheckDef, SkillCheckDef } from './narrative';
+import type { HiddenFlaw } from './items.ts';
+import type { ScrutinyCheckDef, SkillCheckDef } from './narrative.ts';
 import type {
   ArenaId,
   ChoreId,
@@ -40,9 +40,9 @@ import type {
   TimeSlot,
   Weather,
   ZoneId,
-} from './primitives';
-import type { RootState } from './character';
-import type { Condition, Effect } from './rules';
+} from './primitives.ts';
+import type { RootState } from './character.ts';
+import type { Condition, Effect } from './rules.ts';
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 export interface CalendarState {

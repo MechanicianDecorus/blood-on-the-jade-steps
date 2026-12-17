@@ -5,11 +5,11 @@
  *   ReincarnationMetaState  — the profile across lives; horizontal unlocks + knowledge only.
  * Spec: docs/01 §5 + docs/06 §8 + docs/07 §10.
  */
-import type { BattleState } from './combat';
-import type { CharacterState } from './character';
-import type { MinigameContext } from './cultivation';
-import type { AssessmentResult } from './narrative';
-import type { ItemInstance } from './items';
+import type { BattleState } from './combat.ts';
+import type { CharacterState } from './character.ts';
+import type { MinigameContext } from './cultivation.ts';
+import type { AssessmentResult } from './narrative.ts';
+import type { ItemInstance } from './items.ts';
 import type {
   Attribute,
   ClueId,
@@ -38,8 +38,8 @@ import type {
   TilePos,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world';
+} from './primitives.ts';
+import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;
@@ -114,6 +114,9 @@ export interface RunStats {
   setbacksSuffered: number;
   scrutinyReveals: number;
   timesDeceived: number;
+  /** Activity that consumed the previous slot, and how many slots in a row it has run (rest cures, docs/03 §3.2). */
+  lastActivity: SlotActivity | null;
+  activityStreak: number;
 }
 
 export interface RunEndRecord {

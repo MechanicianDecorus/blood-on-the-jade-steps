@@ -12,10 +12,10 @@ import type {
   ManualDef,
   StanceDef,
   TechniqueDef,
-} from './combat';
-import type { FateTagDef, OriginDef, SpiritRootDef, TraitDef } from './character';
-import type { AnyMinigameDef, MeridianRuleDef, RealmLayerDef, RecipeDef, SetbackDef } from './cultivation';
-import type { ItemDef, QualityTierDef } from './items';
+} from './combat.ts';
+import type { FateTagDef, OriginDef, SpiritRootDef, TraitDef } from './character.ts';
+import type { AnyMinigameDef, MeridianRuleDef, RealmLayerDef, RecipeDef, SetbackDef } from './cultivation.ts';
+import type { ItemDef, QualityTierDef } from './items.ts';
 import type {
   AssessmentConfig,
   DaoEchoDef,
@@ -23,7 +23,7 @@ import type {
   FactionDef,
   KnowledgeDef,
   QuestDef,
-} from './narrative';
+} from './narrative.ts';
 import type {
   ChoreId,
   ClueId,
@@ -52,8 +52,8 @@ import type {
   TechniqueId,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world';
+} from './primitives.ts';
+import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world.ts';
 
 /** Immutable id-indexed collection. Implementation: core/content/registry.ts. */
 export interface Registry<Id extends string, T extends { readonly id: Id }> {

@@ -9,7 +9,7 @@ import {
   type Element,
   type ElementTag,
   type VariantElement,
-} from './schema/primitives';
+} from './schema/primitives.ts';
 
 /** Generating (相生) cycle: wood → fire → earth → metal → water → wood. */
 export const GENERATES: Readonly<Record<Element, Element>> = {

@@ -1,0 +1,95 @@
+/**
+ * @module data/contentDb
+ * `buildContentDB()`: the one ContentDB every consumer injects into core
+ * (reducer, CLI, store, tests). Composes the M0 registries, the typed samples
+ * and the content authored since. It grows milestone by milestone (docs/08);
+ * `core/content/validate.ts` proves every reference resolves or is pending.
+ * Spec: docs/07 §12.
+ *
+ * Zone order matters: the first zone is where a new run starts (createRun).
+ */
+import { createRegistry } from '../core/content/registry.ts';
+import type {
+  ChoreId,
+  ClueId,
+  ContentDB,
+  CounterOutcome,
+  DialogueId,
+  EchoId,
+  EncounterId,
+  EnemyId,
+  ExpeditionId,
+  Faction,
+  FateTagId,
+  IntentId,
+  ItemId,
+  KnowledgeId,
+  ManualId,
+  MinigameKind,
+  NpcId,
+  OriginId,
+  QiyuId,
+  QualityTier,
+  QuestId,
+  RecipeId,
+  SetbackKind,
+  SpiritRootId,
+  Stance,
+  TechniqueId,
+  TraitId,
+  ZoneId,
+} from '../core/schema/index.ts';
+import { MINIGAMES } from './minigames.ts';
+import { ORIGIN_GEAR_ITEMS, ORIGIN_GEAR_MANUALS } from './originGear.ts';
+import { QUALITY_TIER_DEFS } from './qualityTiers.ts';
+import { REALM_LAYERS } from './realms.ts';
+import * as S from './samples.ts';
+import { SETBACKS } from './setbacks.ts';
+import { SPIRIT_ROOTS } from './spiritRoots.ts';
+import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances.ts';
+
+export function buildContentDB(): ContentDB {
+  return {
+    roots: createRegistry<SpiritRootId, (typeof SPIRIT_ROOTS)[number]>('roots', SPIRIT_ROOTS),
+    origins: createRegistry<OriginId, (typeof S.SAMPLE_ORIGINS)[number]>('origins', S.SAMPLE_ORIGINS),
+    traits: createRegistry<TraitId, (typeof S.SAMPLE_TRAITS)[number]>('traits', S.SAMPLE_TRAITS),
+    fateTags: createRegistry<FateTagId, (typeof S.SAMPLE_FATE_TAGS)[number]>('fateTags', S.SAMPLE_FATE_TAGS),
+    qualityTiers: createRegistry<QualityTier, (typeof QUALITY_TIER_DEFS)[number]>('qualityTiers', QUALITY_TIER_DEFS),
+    items: createRegistry<ItemId, (typeof S.SAMPLE_ITEMS)[number]>('items', [...S.SAMPLE_ITEMS, ...ORIGIN_GEAR_ITEMS]),
+    stances: createRegistry<Stance, (typeof STANCE_DEFS)[number]>('stances', STANCE_DEFS),
+    counterOutcomes: createRegistry<CounterOutcome, (typeof COUNTER_OUTCOME_DEFS)[number]>(
+      'counterOutcomes',
+      COUNTER_OUTCOME_DEFS,
+    ),
+    counterMatrix: COUNTER_MATRIX,
+    techniques: createRegistry<TechniqueId, (typeof S.SAMPLE_TECHNIQUES)[number]>('techniques', S.SAMPLE_TECHNIQUES),
+    manuals: createRegistry<ManualId, (typeof S.SAMPLE_MANUALS)[number]>('manuals', [
+      ...S.SAMPLE_MANUALS,
+      ...ORIGIN_GEAR_MANUALS,
+    ]),
+    intents: createRegistry<IntentId, (typeof S.SAMPLE_INTENTS)[number]>('intents', S.SAMPLE_INTENTS),
+    enemies: createRegistry<EnemyId, (typeof S.SAMPLE_ENEMIES)[number]>('enemies', S.SAMPLE_ENEMIES),
+    encounters: createRegistry<EncounterId, (typeof S.SAMPLE_ENCOUNTERS)[number]>('encounters', S.SAMPLE_ENCOUNTERS),
+    realmLayers: REALM_LAYERS,
+    minigames: createRegistry<MinigameKind, (typeof MINIGAMES)[number]>('minigames', MINIGAMES),
+    recipes: createRegistry<RecipeId, (typeof S.SAMPLE_RECIPES)[number]>('recipes', S.SAMPLE_RECIPES),
+    setbacks: createRegistry<SetbackKind, (typeof SETBACKS)[number]>('setbacks', SETBACKS),
+    meridianRules: S.SAMPLE_MERIDIAN_RULES,
+    zones: createRegistry<ZoneId, (typeof S.SAMPLE_ZONES)[number]>('zones', S.SAMPLE_ZONES),
+    npcs: createRegistry<NpcId, (typeof S.SAMPLE_NPCS)[number]>('npcs', S.SAMPLE_NPCS),
+    rivals: createRegistry<NpcId, (typeof S.SAMPLE_RIVALS)[number]>('rivals', S.SAMPLE_RIVALS),
+    chores: createRegistry<ChoreId, (typeof S.SAMPLE_CHORES)[number]>('chores', S.SAMPLE_CHORES),
+    expeditions: createRegistry<ExpeditionId, (typeof S.SAMPLE_EXPEDITIONS)[number]>(
+      'expeditions',
+      S.SAMPLE_EXPEDITIONS,
+    ),
+    qiyu: createRegistry<QiyuId, (typeof S.SAMPLE_QIYU)[number]>('qiyu', S.SAMPLE_QIYU),
+    clues: createRegistry<ClueId, (typeof S.SAMPLE_CLUES)[number]>('clues', S.SAMPLE_CLUES),
+    dialogues: createRegistry<DialogueId, (typeof S.SAMPLE_DIALOGUES)[number]>('dialogues', S.SAMPLE_DIALOGUES),
+    quests: createRegistry<QuestId, (typeof S.SAMPLE_QUESTS)[number]>('quests', S.SAMPLE_QUESTS),
+    factions: createRegistry<Faction, (typeof S.SAMPLE_FACTIONS)[number]>('factions', S.SAMPLE_FACTIONS),
+    knowledge: createRegistry<KnowledgeId, (typeof S.SAMPLE_KNOWLEDGE)[number]>('knowledge', S.SAMPLE_KNOWLEDGE),
+    echoes: createRegistry<EchoId, (typeof S.SAMPLE_ECHOES)[number]>('echoes', S.SAMPLE_ECHOES),
+    assessment: S.SAMPLE_ASSESSMENT,
+  };
+}

@@ -4,7 +4,7 @@
  * (docs/05 §4). Invariant (tested): each telegraphed intent class has exactly
  * one countering stance and exactly one exposed stance, and vice versa.
  */
-import type { CounterMatrix, CounterOutcomeDef, StanceDef } from '../core/schema';
+import type { CounterMatrix, CounterOutcomeDef, StanceDef } from '../core/schema/index.ts';
 
 export const STANCE_DEFS: readonly StanceDef[] = [
   {

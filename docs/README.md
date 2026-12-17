@@ -188,4 +188,8 @@ graph LR
 ## 8. Status
 
 - **Milestone 0: scaffold & contracts.** Complete. See docs/08 §2 for what exists, and run `npm run verify`.
-- Next: **M1: headless run skeleton.**
+- **Milestone 1: headless run skeleton.** Complete. A full 116-slot month runs headlessly
+  (`node tools/run-sim.ts --seed jade-0001 --bot cautious`), three bots pass 1,000 seeds each, three golden
+  replays are pinned, saves round-trip, and the browser exposes `__BOJS__.state()` / `dispatch()` /
+  `capsule()`. See docs/08 §3 M1 for what was delivered and the stubs later milestones replace.
+- Next: **M2: diorama slice.**

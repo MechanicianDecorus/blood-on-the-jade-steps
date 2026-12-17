@@ -326,7 +326,7 @@ export type RngState = readonly [number, number, number, number];
  * (pure predicates over run state) and Effects (the ONLY way content mutates a run).
  * Spec: docs/07-data-schemas.md §3.
  */
-import type { HiddenFlaw, ProvenanceSource } from './items';
+import type { HiddenFlaw, ProvenanceSource } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -357,7 +357,7 @@ import type {
   TraitId,
   Weather,
   ZoneId,
-} from './primitives';
+} from './primitives.ts';
 
 // ── Modifiers ────────────────────────────────────────────────────────────────
 export const MINIGAME_PARAMS = [
@@ -484,7 +484,7 @@ An `ItemInstance` holds the **truth**: its `flaws`, `provenance` and appraisals.
  * and the Perception Firewall view (`PerceivedItem`) that is all the UI may see.
  * Spec: docs/07-data-schemas.md §4.
  */
-import type { CombatEffect } from './combat';
+import type { CombatEffect } from './combat.ts';
 import type {
   Element,
   ElementTag,
@@ -502,8 +502,8 @@ import type {
   Stance,
   TechniqueId,
   WeaponKind,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 export interface QualityTierDef {
   readonly id: QualityTier;
@@ -680,7 +680,7 @@ N-vs-M from day one (`EncounterDef.allies`, formation `slot`s, `controller`). `D
  * manuals, enemy intents (telegraphs), encounters and runtime battle state.
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
-import type { HiddenFlaw } from './items';
+import type { HiddenFlaw } from './items.ts';
 import type {
   ArenaId,
   CombatantId,
@@ -701,8 +701,8 @@ import type {
   Stance,
   StatusId,
   TechniqueId,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 // ── Stances & counter matrix ─────────────────────────────────────────────────
 export interface CounterOutcomeDef {
@@ -991,7 +991,7 @@ afflictions, manuals, techniques and the per-stance `Loadout`.
  * Creation content (spirit roots, origins, traits, fate tags) and the
  * protagonist's runtime CharacterState. Spec: docs/06 + docs/07 §6.
  */
-import type { HiddenFlaw } from './items';
+import type { HiddenFlaw } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -1015,8 +1015,8 @@ import type {
   Stance,
   TechniqueId,
   TraitId,
-} from './primitives';
-import type { Modifier } from './rules';
+} from './primitives.ts';
+import type { Modifier } from './rules.ts';
 
 export type AttributeBlock = Readonly<Record<Attribute, number>>;
 export type SkillBlock = Readonly<Record<Skill, number>>;
@@ -1209,8 +1209,8 @@ import type {
   SlotActivity,
   Stance,
   Tick,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 export interface RealmLayerDef {
   readonly realm: Realm;
@@ -1417,8 +1417,8 @@ Zone maps are text: `terrain` legend rows plus `heights` digit rows (docs/02 §3
  * merchants/appraisers, the rival simulation, expeditions, chores and the
  * Fortuitous Encounter (Qiyu). Spec: docs/03 + docs/04 §8 + docs/07 §8.
  */
-import type { HiddenFlaw } from './items';
-import type { ScrutinyCheckDef, SkillCheckDef } from './narrative';
+import type { HiddenFlaw } from './items.ts';
+import type { ScrutinyCheckDef, SkillCheckDef } from './narrative.ts';
 import type {
   ArenaId,
   ChoreId,
@@ -1453,9 +1453,9 @@ import type {
   TimeSlot,
   Weather,
   ZoneId,
-} from './primitives';
-import type { RootState } from './character';
-import type { Condition, Effect } from './rules';
+} from './primitives.ts';
+import type { RootState } from './character.ts';
+import type { Condition, Effect } from './rules.ts';
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 export interface CalendarState {
@@ -1823,8 +1823,8 @@ import type {
   SpiritRootId,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { Condition, Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Condition, Effect, Modifier } from './rules.ts';
 
 // ── Checks ───────────────────────────────────────────────────────────────────
 /** Active check (persuade, eavesdrop, climb…). Resolution: docs/06 §4.4. */
@@ -2023,11 +2023,11 @@ bridge out.
  *   ReincarnationMetaState  — the profile across lives; horizontal unlocks + knowledge only.
  * Spec: docs/01 §5 + docs/06 §8 + docs/07 §10.
  */
-import type { BattleState } from './combat';
-import type { CharacterState } from './character';
-import type { MinigameContext } from './cultivation';
-import type { AssessmentResult } from './narrative';
-import type { ItemInstance } from './items';
+import type { BattleState } from './combat.ts';
+import type { CharacterState } from './character.ts';
+import type { MinigameContext } from './cultivation.ts';
+import type { AssessmentResult } from './narrative.ts';
+import type { ItemInstance } from './items.ts';
 import type {
   Attribute,
   ClueId,
@@ -2056,8 +2056,8 @@ import type {
   TilePos,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world';
+} from './primitives.ts';
+import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;
@@ -2132,6 +2132,9 @@ export interface RunStats {
   setbacksSuffered: number;
   scrutinyReveals: number;
   timesDeceived: number;
+  /** Activity that consumed the previous slot, and how many slots in a row it has run (rest cures, docs/03 §3.2). */
+  lastActivity: SlotActivity | null;
+  activityStreak: number;
 }
 
 export interface RunEndRecord {
@@ -2225,8 +2228,8 @@ only.
  * game-feel. Events never carry hidden truth (Perception Firewall).
  * Spec: docs/01 §4 + docs/07 §11.
  */
-import type { BattleCommand } from './combat';
-import type { MinigameInput } from './cultivation';
+import type { BattleCommand } from './combat.ts';
+import type { MinigameInput } from './cultivation.ts';
 import type {
   ArenaId,
   ChoreId,
@@ -2263,7 +2266,7 @@ import type {
   TimeSlot,
   Weather,
   ZoneId,
-} from './primitives';
+} from './primitives.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -2416,10 +2419,10 @@ import type {
   ManualDef,
   StanceDef,
   TechniqueDef,
-} from './combat';
-import type { FateTagDef, OriginDef, SpiritRootDef, TraitDef } from './character';
-import type { AnyMinigameDef, MeridianRuleDef, RealmLayerDef, RecipeDef, SetbackDef } from './cultivation';
-import type { ItemDef, QualityTierDef } from './items';
+} from './combat.ts';
+import type { FateTagDef, OriginDef, SpiritRootDef, TraitDef } from './character.ts';
+import type { AnyMinigameDef, MeridianRuleDef, RealmLayerDef, RecipeDef, SetbackDef } from './cultivation.ts';
+import type { ItemDef, QualityTierDef } from './items.ts';
 import type {
   AssessmentConfig,
   DaoEchoDef,
@@ -2427,7 +2430,7 @@ import type {
   FactionDef,
   KnowledgeDef,
   QuestDef,
-} from './narrative';
+} from './narrative.ts';
 import type {
   ChoreId,
   ClueId,
@@ -2456,8 +2459,8 @@ import type {
   TechniqueId,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world';
+} from './primitives.ts';
+import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world.ts';
 
 /** Immutable id-indexed collection. Implementation: core/content/registry.ts. */
 export interface Registry<Id extends string, T extends { readonly id: Id }> {
@@ -2510,19 +2513,19 @@ export interface ContentDB {
 /**
  * @module core/schema
  * Barrel for every content/state type. Import types from here:
- *   import type { RunSaveState, ManualDef } from '../core/schema';
+ *   import type { RunSaveState, ManualDef } from '../core/schema/index.ts';
  */
-export * from './primitives';
-export * from './rules';
-export * from './items';
-export * from './combat';
-export * from './character';
-export * from './cultivation';
-export * from './world';
-export * from './narrative';
-export * from './state';
-export * from './commands';
-export * from './content';
+export * from './primitives.ts';
+export * from './rules.ts';
+export * from './items.ts';
+export * from './combat.ts';
+export * from './character.ts';
+export * from './cultivation.ts';
+export * from './world.ts';
+export * from './narrative.ts';
+export * from './state.ts';
+export * from './commands.ts';
+export * from './content.ts';
 ```
 
 ## 13. Presentation: Asset Manifest
@@ -2539,7 +2542,7 @@ These types are engine-only, and the sim never imports them. MVP sprites are TAP
  * MVP sprites are text-authored pixel art; any entry can later be swapped for
  * a PNG sprite sheet without touching sim data. Spec: docs/02 §8 + docs/07 §13.
  */
-import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives';
+import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives.ts';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 /** CSS hex colour "#rrggbb". */
@@ -2667,8 +2670,9 @@ export interface AssetManifest {
 ### 14.2 The pending-reference ledger
 
 Samples deliberately reference content that later milestones will author, such as
-`manual.drowned_moon_canon` and `npc.elder_wen`. `tests/data/samples.test.ts` keeps an explicit
-`PENDING_REFERENCES` set:
+`manual.drowned_moon_canon` and `npc.elder_wen`. `tests/data/pending.ts` keeps an explicit
+`PENDING_REFERENCES` set, which `core/content/validate.ts` checks against the whole ContentDB
+(`tests/core/content/validate.test.ts`) and `tests/data/samples.test.ts` against the samples:
 
 - Any id that is neither defined nor in the ledger **fails** the test.
 - Any ledger entry that has since been defined **also fails**, so the ledger only shrinks.
@@ -2682,11 +2686,11 @@ The ledger is the authoring backlog, visible in code.
 ```ts
 /**
  * @module data
- * Simulation content registries. Imports only from src/core. Registries not
- * yet authored are filled in by later milestones (docs/08) until `buildContentDB`
- * can return a complete ContentDB.
+ * Simulation content registries. Imports only from src/core. `buildContentDB()`
+ * (contentDb.ts) composes every registry into the ContentDB core consumes; later
+ * milestones (docs/08) replace samples with full content.
  */
-import { createRegistry } from '../core/content/registry';
+import { createRegistry } from '../core/content/registry.ts';
 import type {
   CounterOutcome,
   CounterOutcomeDef,
@@ -2696,11 +2700,11 @@ import type {
   SpiritRootId,
   Stance,
   StanceDef,
-} from '../core/schema';
-import { QUALITY_TIER_DEFS } from './qualityTiers';
-import { REALM_LAYERS } from './realms';
-import { SPIRIT_ROOTS } from './spiritRoots';
-import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances';
+} from '../core/schema/index.ts';
+import { QUALITY_TIER_DEFS } from './qualityTiers.ts';
+import { REALM_LAYERS } from './realms.ts';
+import { SPIRIT_ROOTS } from './spiritRoots.ts';
+import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances.ts';
 
 export const roots = createRegistry<SpiritRootId, SpiritRootDef>('roots', SPIRIT_ROOTS);
 export const stances = createRegistry<Stance, StanceDef>('stances', STANCE_DEFS);
@@ -2711,6 +2715,7 @@ export const counterOutcomes = createRegistry<CounterOutcome, CounterOutcomeDef>
 export const qualityTiers = createRegistry<QualityTier, QualityTierDef>('qualityTiers', QUALITY_TIER_DEFS);
 export const counterMatrix = COUNTER_MATRIX;
 export const realmLayers = REALM_LAYERS;
+export { buildContentDB } from './contentDb.ts';
 ```
 
 <!-- mirror: src/data/spiritRoots.ts -->
@@ -2720,7 +2725,7 @@ export const realmLayers = REALM_LAYERS;
  * Spirit Root archetypes (docs/06 §2.2). Elements are picked at creation for
  * single/dual/tri roots; mottled and variant roots have fixed elements.
  */
-import type { SpiritRootDef } from '../core/schema';
+import type { SpiritRootDef } from '../core/schema/index.ts';
 
 export const SPIRIT_ROOTS: readonly SpiritRootDef[] = [
   {
@@ -2853,7 +2858,7 @@ export const SPIRIT_ROOTS: readonly SpiritRootDef[] = [
  * (docs/05 §4). Invariant (tested): each telegraphed intent class has exactly
  * one countering stance and exactly one exposed stance, and vice versa.
  */
-import type { CounterMatrix, CounterOutcomeDef, StanceDef } from '../core/schema';
+import type { CounterMatrix, CounterOutcomeDef, StanceDef } from '../core/schema/index.ts';
 
 export const STANCE_DEFS: readonly StanceDef[] = [
   {
@@ -2922,7 +2927,7 @@ export const COUNTER_OUTCOME_DEFS: readonly CounterOutcomeDef[] = [
  * @module data/qualityTiers
  * Gear grades (docs/05 §7.3): Cracked → Mortal → Low-Spirit → Mid-Spirit → Peak-Spirit.
  */
-import type { QualityTierDef } from '../core/schema';
+import type { QualityTierDef } from '../core/schema/index.ts';
 
 export const QUALITY_TIER_DEFS: readonly QualityTierDef[] = [
   { id: 'cracked', name: 'Cracked', powerMult: 0.8, valueMult: 0.4, frame: 'frame.ash' },
@@ -2941,7 +2946,7 @@ export const QUALITY_TIER_DEFS: readonly QualityTierDef[] = [
  * Layers 3, 6 and 9 are bottlenecks: leaving them needs a breakthrough.
  * Cumulative progress: L4 at 470, L6 at 1170, L7 at 1690.
  */
-import type { RealmLayerDef } from '../core/schema';
+import type { RealmLayerDef } from '../core/schema/index.ts';
 
 export const REALM_LAYERS: readonly RealmLayerDef[] = [
   { realm: 'qi_condensation', layer: 1, label: 'Qi Condensation I', progressToNext: 100, bottleneck: false, hpBonus: 0, qiBonus: 0 },
@@ -2999,7 +3004,7 @@ import type {
   TechniqueDef,
   TraitDef,
   ZoneDef,
-} from '../core/schema';
+} from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
 export const FLAW_HEAVY_METAL: HiddenFlaw = {

@@ -33,7 +33,7 @@ import type {
   TechniqueDef,
   TraitDef,
   ZoneDef,
-} from '../core/schema';
+} from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
 export const FLAW_HEAVY_METAL: HiddenFlaw = {

@@ -20,8 +20,8 @@ import type {
   SlotActivity,
   Stance,
   Tick,
-} from './primitives';
-import type { Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Effect, Modifier } from './rules.ts';
 
 export interface RealmLayerDef {
   readonly realm: Realm;

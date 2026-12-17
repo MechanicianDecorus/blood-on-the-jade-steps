@@ -9,14 +9,14 @@ import {
   PLAYABLE_SLOTS,
   SLOTS_PER_DAY,
   TOTAL_SLOTS,
-} from '../constants';
+} from '../constants.ts';
 import {
   TIME_SLOTS,
   type Day,
   type MoonPhase,
   type SlotIndex,
   type TimeSlot,
-} from '../schema/primitives';
+} from '../schema/primitives.ts';
 
 function assertSlot(slot: SlotIndex): void {
   if (!Number.isInteger(slot) || slot < 0 || slot >= TOTAL_SLOTS) {

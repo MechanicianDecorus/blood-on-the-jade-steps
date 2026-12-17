@@ -5,7 +5,7 @@
  * MVP sprites are text-authored pixel art; any entry can later be swapped for
  * a PNG sprite sheet without touching sim data. Spec: docs/02 §8 + docs/07 §13.
  */
-import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives';
+import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives.ts';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 /** CSS hex colour "#rrggbb". */

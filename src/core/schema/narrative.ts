@@ -22,8 +22,8 @@ import type {
   SpiritRootId,
   TraitId,
   ZoneId,
-} from './primitives';
-import type { Condition, Effect, Modifier } from './rules';
+} from './primitives.ts';
+import type { Condition, Effect, Modifier } from './rules.ts';
 
 // ── Checks ───────────────────────────────────────────────────────────────────
 /** Active check (persuade, eavesdrop, climb…). Resolution: docs/06 §4.4. */

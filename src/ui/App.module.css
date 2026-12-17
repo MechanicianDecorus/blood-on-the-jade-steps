@@ -83,3 +83,47 @@
   font-size: 0.8rem;
   opacity: 0.7;
 }
+
+/* M1 run panel */
+.run {
+  margin-top: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(111 143 122 / 45%);
+  display: grid;
+  gap: 0.3rem;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.actions .button {
+  margin-top: 0;
+}
+
+.muted {
+  color: #cfc6ad;
+  font-size: 0.85rem;
+}
+
+.ended {
+  color: #e8b4a8;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.log {
+  margin: 0.2rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.82rem;
+  color: #cfc6ad;
+}

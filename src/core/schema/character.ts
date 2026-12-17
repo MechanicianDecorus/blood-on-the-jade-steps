@@ -3,7 +3,7 @@
  * Creation content (spirit roots, origins, traits, fate tags) and the
  * protagonist's runtime CharacterState. Spec: docs/06 + docs/07 §6.
  */
-import type { HiddenFlaw } from './items';
+import type { HiddenFlaw } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -27,8 +27,8 @@ import type {
   Stance,
   TechniqueId,
   TraitId,
-} from './primitives';
-import type { Modifier } from './rules';
+} from './primitives.ts';
+import type { Modifier } from './rules.ts';
 
 export type AttributeBlock = Readonly<Record<Attribute, number>>;
 export type SkillBlock = Readonly<Record<Skill, number>>;

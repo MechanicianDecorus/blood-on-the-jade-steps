@@ -3,8 +3,8 @@
  * Named, independent PRNG streams. Each domain (weather, combat, rivals…) owns
  * its own state, so adding a roll in combat never shifts tomorrow's weather.
  */
-import { RNG_STREAMS, type RngState, type RngStream } from '../schema/primitives';
-import { deriveState, Rng } from './prng';
+import { RNG_STREAMS, type RngState, type RngStream } from '../schema/primitives.ts';
+import { deriveState, Rng } from './prng.ts';
 
 export type RngStreams = Readonly<Record<RngStream, RngState>>;
 

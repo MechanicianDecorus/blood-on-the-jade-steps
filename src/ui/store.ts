@@ -1,12 +1,36 @@
 /**
  * @module ui/store
- * Zustand State Bridge (M0 stub). In M1 this grows into the full bridge from
- * docs/01 §4: { meta, run, view, events, dispatch(cmd) } wrapping the pure core
- * reducer. For now it holds the seed and a preview slot to prove the wiring.
+ * The Zustand State Bridge (docs/01 §4). Two stores:
+ *
+ *  - `useAppStore`: shell state (URL seed, M0 preview slot, scene readiness).
+ *  - `gameStore` / `useGameStore`: the run. `dispatch(cmd)` → core `reduce` →
+ *    append events to a 256-entry ring buffer with a monotonic `eventSeq` →
+ *    autosave on `slot_advanced` and `run_ended` (docs/01 §5). Every dispatched
+ *    command, denials included, is logged for the repro capsule.
+ *
+ * `createGameStore(deps)` is the testable factory (Node tests pass an in-memory
+ * KeyValueStore). The raw run lives here; components read it only through
+ * `ui/bridge/selectors.ts` (the Perception Firewall).
  */
-import { create } from 'zustand';
-import { TOTAL_SLOTS } from '../core/constants';
+import { create, useStore } from 'zustand';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import { STORAGE_KEYS, TOTAL_SLOTS } from '../core/constants.ts';
+import { createMeta } from '../core/meta/profile.ts';
+import { createRun, type CreateRunResult } from '../core/run/createRun.ts';
+import { reduce } from '../core/run/reduce.ts';
+import { REPLAY_PROFILE, type ReplayCapsule } from '../core/run/replay.ts';
+import type {
+  ContentDB,
+  CreationChoices,
+  DomainEvent,
+  GameCommand,
+  ReincarnationMetaState,
+  RunSaveState,
+} from '../core/schema/index.ts';
+import { buildContentDB } from '../data/index.ts';
+import { browserStore, loadRun, memoryStore, saveRun, type KeyValueStore, type SaveResult } from './bridge/storage.ts';
 
+// ── Shell ────────────────────────────────────────────────────────────────────
 export interface AppState {
   readonly seed: string;
   readonly previewSlot: number;
@@ -29,3 +53,116 @@ export const useAppStore = create<AppState>()((set) => ({
   advancePreviewSlot: () => set((s) => ({ previewSlot: (s.previewSlot + 1) % TOTAL_SLOTS })),
   markSceneReady: () => set({ sceneReady: true }),
 }));
+
+// ── Run bridge ───────────────────────────────────────────────────────────────
+export const EVENT_BUFFER_CAP = 256;
+/** The repro log beside the run save (docs/01 §4.3 capsule). */
+export const CAPSULE_KEY = `${STORAGE_KEYS.run}.capsule`;
+
+export interface StampedEvent {
+  readonly seq: number;
+  readonly event: DomainEvent;
+}
+
+export interface GameState {
+  readonly run: RunSaveState | null;
+  /** Null when the run was loaded without its command log. */
+  readonly capsule: ReplayCapsule | null;
+  /** The newest EVENT_BUFFER_CAP events; `seq` is monotonic for the store's life. */
+  readonly events: readonly StampedEvent[];
+  readonly eventSeq: number;
+  readonly lastSave: SaveResult | null;
+  newRun(choices: CreationChoices, meta?: ReincarnationMetaState): CreateRunResult;
+  /** Resume the autosave, if any. Returns the load status. */
+  resume(): 'empty' | 'loaded' | 'refused';
+  dispatch(cmd: GameCommand): readonly DomainEvent[];
+}
+
+export interface GameStoreDeps {
+  readonly content: ContentDB;
+  readonly storage: KeyValueStore;
+}
+
+const AUTOSAVE_ON: ReadonlySet<DomainEvent['type']> = new Set(['slot_advanced', 'run_ended']);
+
+function stamp(events: readonly StampedEvent[], seq: number, fresh: readonly DomainEvent[]): StampedEvent[] {
+  const next = [...events, ...fresh.map((event, i) => ({ seq: seq + i + 1, event }))];
+  return next.length > EVENT_BUFFER_CAP ? next.slice(next.length - EVENT_BUFFER_CAP) : next;
+}
+
+function readCapsule(storage: KeyValueStore, run: RunSaveState): ReplayCapsule | null {
+  try {
+    const text = storage.getItem(CAPSULE_KEY);
+    const c = text === null ? null : (JSON.parse(text) as ReplayCapsule);
+    return c && c.seed === run.seed && Array.isArray(c.commands) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<GameState> {
+  const autosave = (run: RunSaveState, capsule: ReplayCapsule | null): SaveResult => {
+    const result = saveRun(storage, run);
+    if (result.ok && capsule) {
+      try {
+        storage.setItem(CAPSULE_KEY, JSON.stringify(capsule));
+      } catch {
+        // The capsule is a debugging aid; a full quota must not break the save.
+      }
+    }
+    return result;
+  };
+
+  return createStore<GameState>()((set, get) => ({
+    run: null,
+    capsule: null,
+    events: [],
+    eventSeq: 0,
+    lastSave: null,
+
+    newRun(choices, meta = createMeta(REPLAY_PROFILE)) {
+      const result = createRun(choices, meta, content);
+      if (!result.ok) return result;
+      const capsule: ReplayCapsule = { seed: choices.seed, creation: choices, commands: [] };
+      set({ run: result.run, capsule, lastSave: autosave(result.run, capsule) });
+      return result;
+    },
+
+    resume() {
+      const loaded = loadRun(storage);
+      if (loaded.status !== 'loaded') return loaded.status;
+      set({ run: loaded.value, capsule: readCapsule(storage, loaded.value) });
+      return 'loaded';
+    },
+
+    dispatch(cmd) {
+      const { run, capsule, events, eventSeq } = get();
+      if (!run) {
+        const denied: DomainEvent = { type: 'denied', reason: 'no run in progress' };
+        set({ events: stamp(events, eventSeq, [denied]), eventSeq: eventSeq + 1 });
+        return [denied];
+      }
+      const result = reduce(run, cmd, content);
+      const nextCapsule = capsule ? { ...capsule, commands: [...capsule.commands, cmd] } : null;
+      const save = result.events.some((e) => AUTOSAVE_ON.has(e.type)) ? autosave(result.run, nextCapsule) : get().lastSave;
+      set({
+        run: result.run,
+        capsule: nextCapsule,
+        events: stamp(events, eventSeq, result.events),
+        eventSeq: eventSeq + result.events.length,
+        lastSave: save,
+      });
+      return result.events;
+    },
+  }));
+}
+
+export const gameContent: ContentDB = buildContentDB();
+export const gameStore: StoreApi<GameState> = createGameStore({
+  content: gameContent,
+  storage: browserStore() ?? memoryStore(),
+});
+
+export function useGameStore<T>(selector: (s: GameState) => T): T {
+  return useStore(gameStore, selector);
+}

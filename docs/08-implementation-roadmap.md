@@ -36,7 +36,7 @@
 
 ## 3. Milestones M1–M9
 
-### M1 — Headless Run Skeleton
+### M1 — Headless Run Skeleton ✅
 **Goal:** a complete 116-slot run, played by a bot, with saves.
 - `core/run/createRun.ts`, `reduce.ts`, `pipeline.ts` (docs/03 §3.3); `rules/modifiers|conditions|effects.ts`.
 - Weather generation plus guarantee windows (docs/03 §2). Calendar advance with Dawn ticks.
@@ -52,6 +52,34 @@
 - 3 golden replays are pinned.
 - A save round-trip deep-equals.
 - Weather guarantees hold for 10,000 seeds.
+
+**Delivered (M1 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Rules | `rules/modifiers.ts` (all sources, `when` filter, highest faction rank only), `conditions.ts`, `effects.ts` (the one mutation path) with `inventory.ts`, `setbacks.ts`, `cultivation.ts`, `vitals.ts`, `context.ts` |
+| Run | `run/createRun.ts` + `creation.ts` (validation), `reduce.ts`, `pipeline.ts` (`endSlot`), `activities.ts`, `freeActions.ts`, `minigameStub.ts`, `battleStub.ts`, `assessmentStub.ts`, `yields.ts`, `selectors.ts`, `invariants.ts`, `replay.ts` |
+| Calendar | `calendar/weather.ts` (Markov table + guarantee post-pass), `calendar/advance.ts` |
+| Character | `character/derive.ts` (docs/05 §3.1), `character/afflictions.ts` |
+| Content | `content/validate.ts` (namespaces, every reference, structural rules); `src/data/contentDb.ts` `buildContentDB()`; authored `setbacks.ts` (5 M1 setbacks), `minigames.ts` (Meridian Circulation), `originGear.ts` |
+| Firewall | `scrutiny/perceive.ts` (`perceiveRun`, `perceiveItem`, `perceiveRivals`) and the static leak scan |
+| Persistence | `persistence/guards.ts`, `validate.ts`, `migrate.ts`, `serialize.ts` (pure); `ui/bridge/storage.ts` (`.tmp`/`.bak` protocol) |
+| Tools | `tools/run-sim.ts` (`--seed`, `--bot`, `--record`, `--replay`, `--seeds`), `tools/lib/bots.ts`, `tools/lib/sim.ts` |
+| UI | `ui/store.ts` (bridge, 256-event ring buffer, autosave, capsule), `ui/bridge/selectors.ts`, `ui/debugHook.ts` (`state`/`dispatch`/`capsule`/`events`/`eventSeq`, dev `newRun`/`rawRun`), `ui/RunPanel.tsx` HUD |
+| Tests | rules, run, calendar, character, content, scrutiny, persistence, store and storage units; the free-action property test; 3 × 1,000-seed bot fleets; 3 golden replays; `tests/e2e/run.spec.ts` |
+
+**M1 notes:**
+- Pending ledger: `item.wpn_rusted_dagger`, `item.manual_nameless_fragment` and `manual.nameless_fragment`
+  were authored early (origins start with them). The ledger moved to `tests/data/pending.ts` and now
+  covers the whole ContentDB.
+- Stubs that later milestones replace: the auto-resolved minigames (M4 replays inputs), the one-roll
+  battle stub (M3), the solo stub Assessment with a 400-merit cutoff (M6), and the 50 % ± skill check
+  stand-in (M6). A lethal stub defeat costs injury +2 rather than death; two of them cripple.
+- Rest mends only light injuries (≤ 1); heavier ones wait for M4 treatment, so bots avoid expeditions
+  when hurt.
+- 1,000-seed fleets at M1 close: cautious promoted 1,000; greedy promoted 863 / crippled 137; random
+  crippled 868 / promoted 91 / abandoned 27 / missed cutoff 14. Cautious averages Layer 7.8, so the
+  cultivation yields are generous; tune them with the real minigames in M4 and the rival bands in M5.
 
 ### M2 — Diorama Slice
 **Goal:** walk the Bamboo Dormitories and Outer Courtyard in HD-2D, with time of day.
@@ -217,5 +245,6 @@ each, because they touch disjoint folders.
 | Milestone | Status |
 |-----------|--------|
 | M0 Scaffold & Contracts | ✅ complete |
-| M1 Headless Run Skeleton | ⏭ next |
-| M2–M9 | planned |
+| M1 Headless Run Skeleton | ✅ complete |
+| M2 Diorama Slice | ⏭ next |
+| M3–M9 | planned |

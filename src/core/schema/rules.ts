@@ -4,7 +4,7 @@
  * (pure predicates over run state) and Effects (the ONLY way content mutates a run).
  * Spec: docs/07-data-schemas.md §3.
  */
-import type { HiddenFlaw, ProvenanceSource } from './items';
+import type { HiddenFlaw, ProvenanceSource } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -35,7 +35,7 @@ import type {
   TraitId,
   Weather,
   ZoneId,
-} from './primitives';
+} from './primitives.ts';
 
 // ── Modifiers ────────────────────────────────────────────────────────────────
 export const MINIGAME_PARAMS = [

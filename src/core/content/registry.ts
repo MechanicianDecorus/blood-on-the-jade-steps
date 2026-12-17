@@ -2,7 +2,7 @@
  * @module core/content/registry
  * createRegistry: id-indexed, frozen content collections with loud failures.
  */
-import type { Registry } from '../schema/content';
+import type { Registry } from '../schema/content.ts';
 
 export function createRegistry<Id extends string, T extends { readonly id: Id }>(
   name: string,
