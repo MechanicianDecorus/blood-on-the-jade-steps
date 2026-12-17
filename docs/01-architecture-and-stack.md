@@ -200,18 +200,23 @@ animation clock** only. The turn-based sim has already resolved, so the presenta
 
 ### 4.3 Debug hook — `window.__BOJS__`
 
-| Member | M0 | M1+ |
-|--------|----|-----|
-| `coreApiVersion`, `ready()`, `seed()`, `previewSlot()` | ✓ | ✓ |
-| `state()` → perceived snapshot; `rawRun()` (dev only) | | ✓ |
-| `dispatch(cmd)` → events | | ✓ |
-| `capsule()` → `{ seed, creation, commands[] }` repro capsule | | ✓ |
-| `events()` → stamped ring buffer (256); `eventSeq()` → its monotonic cursor | | ✓ |
-| `newRun(overrides?)` dev quick-start (`?run=new` does the same at boot) | | ✓ |
-| `scene(name)` / `teleport(zone, x, y)` / `setSlot(i)` (dev only) | | ✓ |
+| Member | Since |
+|--------|-------|
+| `coreApiVersion`, `ready()`, `seed()`, `previewSlot()` | M0 |
+| `state()` → perceived snapshot; `rawRun()` (dev only) | M1 |
+| `dispatch(cmd)` → events | M1 |
+| `capsule()` → `{ seed, creation, commands[] }` repro capsule | M1 |
+| `events()` → stamped ring buffer (256); `eventSeq()` → its monotonic cursor | M1 |
+| `newRun(overrides?)` dev quick-start (`?run=new` does the same at boot) | M1 |
+| `renderInfo()` → `{ calls, triangles, frames }` of the last rendered frame | M2 |
+| `scene()` → `'title' \| 'diorama'`; `audio()` → `{ state, muted, voices, sampleRate }` | M2 |
+| `projectTile(x, y, dx?, dz?)` → page pixel of a tile's walking surface (pixel probes) | M2 |
+| `teleport(zone, x?, y?)` / `setSlot(i)` (dev only; bypass the reducer and drop the capsule) | M2 |
 
-URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`) ·
-`?scene=title|diorama|battle-test|minigame:<kind>` · `?zone=<ZoneId>&slot=<n>` (M2+).
+URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`, muted) ·
+`?scene=title|diorama` (M2; `battle-test` and `minigame:<kind>` arrive with M3/M4) ·
+`?zone=<ZoneId>&at=<x>,<y>&slot=<n>` (M2, dev: patch the run) · `?weather=<Weather>` (presentation
+override) · `?mute=1`.
 
 ## 5. Run vs Meta Persistence
 

@@ -192,4 +192,8 @@ graph LR
   (`node tools/run-sim.ts --seed jade-0001 --bot cautious`), three bots pass 1,000 seeds each, three golden
   replays are pinned, saves round-trip, and the browser exposes `__BOJS__.state()` / `dispatch()` /
   `capsule()`. See docs/08 §3 M1 for what was delivered and the stubs later milestones replace.
-- Next: **M2: diorama slice.**
+- **Milestone 2: diorama slice.** Complete. `npm run dev`, then "Enter the Sect": walk the Bamboo
+  Dormitories and the Outer Courtyard in HD-2D (WASD/arrows, E/Space to examine, Rest ⧗ to advance the
+  slot) through four lighting presets and five weathers, with a guzheng and singing-bowl score. Both zones
+  draw about 50 calls and 13k triangles. See docs/08 §3 M2 for what was delivered and its screenshots.
+- Next: **M3: combat.**

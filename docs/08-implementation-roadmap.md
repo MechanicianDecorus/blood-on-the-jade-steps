@@ -81,10 +81,10 @@
   crippled 868 / promoted 91 / abandoned 27 / missed cutoff 14. Cautious averages Layer 7.8, so the
   cultivation yields are generous; tune them with the real minigames in M4 and the rival bands in M5.
 
-### M2 — Diorama Slice
+### M2 — Diorama Slice ✅
 **Goal:** walk the Bamboo Dormitories and Outer Courtyard in HD-2D, with time of day.
-- `engine/diorama/build.ts` (ASCII → instanced meshes, cliffs, stairs, roofs). Normals, billboards,
-  water shader.
+- The ASCII zone builder: `engine/diorama/plan.ts` (pure: culling, ramps, water, roofs) feeding
+  instanced meshes for terrain, cliffs, stairs and roofs. Normals, billboards, water shader.
 - `LightingPreset`×4, weather visuals, lantern flicker. Asset manifest plus `tools/render-sprite.ts`.
 - Free-roam tile movement (core walkability), examine labels, zone exits.
 - Audio engine skeleton: unlock on gesture, guzheng patch, slot gong.
@@ -95,6 +95,42 @@
   under the sprite).
 - Draw calls ≤ 150.
 - Screenshots of both zones at all 4 slots attached to the PR.
+
+**Delivered (M2 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `world/zones.ts` (walkability, stairs, exits, `EXAMINE_REACH`); reducer `step` / `interact` (free: never advance the slot) and the `examined` event; `run/devTools.ts` (`devTeleport`, `devSetSlot`); `CORE_API_VERSION` 0.3.0 |
+| Data | `data/zones.ts`: the Bamboo Dormitories (28×18) and the Outer Courtyard (30×20), dense height-digit maps with bidirectional exits and 6 interactables each |
+| Assets | `engine/assets/manifest.ts` (24 sprites, 25 props, 3 arenas, 4 lighting presets, 5 weather visuals); paper-doll sprite toolkit (`sprites/paperDoll.ts`) and the named NPCs; `tools/render-sprite.ts` (PNG sheets, `tools/lib/png.ts`) and `tools/lib/terrainSheet.ts` |
+| Engine | `SceneDirector.tsx` (Canvas, freeze mode, render probe), `DioramaScene.tsx`, `PostFX.tsx` (tilt-shift, bloom, grade, AgX, vignette, grain); `diorama/` `plan`, `terrainArt` (16×16 procedural textures + normal/roughness), `terrainMaterial` (per-instance side mask and cutaway clamp), `Terrain`, `Roofs` (fade + front-wall cutaway), `Water` (GLSL), `Billboards` (alpha-tested sprites with silhouette shadows), `Player` (tile/stair tween), `Lighting` (presets × weather × moon phase, ≤ 6 lanterns + hero lantern), `Weather` (rain, storm, mist, lightning), `Framing` (desk, light pool, skirts), `Labels` (ink labels with ⧗ seal); `renderInfo.tsx` |
+| Audio | `audio/engine.ts` (gesture unlock, master bus, compressor, procedural reverb IR, mute, headless no-op), `patches/guzheng.ts` (Karplus–Strong with pitch bend), `patches/gong.ts` (singing-bowl partials), `score/cues.ts` (pentatonic mode per slot), `director.ts` (DomainEvent → cues, ambient phrases) |
+| UI | `App.tsx` title card and "Enter the Sect"; `DioramaHud.tsx` (zone plaque, day/slot/moon/weather, examine toast, Rest ⧗, Examine, Sound, details drawer); `controls.ts` + `useDioramaControls.ts` (WASD/arrows with held-key repeat, E/Space, M, label clicks); `sceneParams.ts`; `audio.ts`; debug hook `renderInfo()`, `scene()`, `audio()`, `projectTile()`, dev `teleport()` / `setSlot()` |
+| Tests | `data/zones`, `core/world/walk`, `core/run/devTools`, `engine/manifest`, `engine/paperDoll`, `engine/plan`, `audio/patches`, `audio/cues`, `ui/controls`, `ui/sceneParams`, store `devPatch`; `tests/e2e/diorama.spec.ts` (night luma, sun-shadow direction, draw budget in both zones and three weathers, walking the exit, examining, audio unlock) |
+
+![Both zones at Dawn, Morning, Afternoon and Night](./media/m2/slots.jpg)
+![Infirmary roof fade with mist and the koi pond; storm at night; title card](./media/m2/showcase.jpg)
+
+**M2 notes:**
+- Gate results at close: `npm run verify` green (45 Vitest files, 499 tests; both typechecks;
+  19 doc mirrors in sync); `npm run test:e2e` 11/11. Every shot draws 49–55 calls and 10.6k–12.8k
+  triangles (budget 150 / 120k).
+- Screenshots: no PR was opened, so the 2× captures live in `artifacts/m2/` (git-ignored) and the
+  compact sheets above. `?scene=diorama&freeze=1&zone=…&at=x,y&slot=n&weather=…` reproduces any of them.
+- Shadow probe: rather than the ground under a sprite, `diorama.spec.ts` compares dormitory floor tiles in
+  the lee of the west wall against open tiles in the afternoon (≈ 0.6 luma ratio), with morning as the
+  control (≈ 1.0). It probes the same shadow map without depending on a sprite's few dark pixels.
+- Facings: the camera looks from the south-east, so S and E show a three-quarter front and N and W a back.
+  Sprites author the front only; `paperDoll.ts` derives the back, and E/W mirror (docs/02 §3.2 updated).
+- Exposure: the presets are authored as display colours, so `Lighting.tsx` scales them per slot
+  (`EXPOSURE`: night sun ×5, hemisphere ×9) to suit three.js physical light units. A non-shadowing hero
+  lantern follows the player so night stays readable.
+- Front walls under a roof are clamped to a 0.35-unit stub in the vertex shader (`uCut`) when the player
+  is inside; translucent walls read as ghosts. Roofs fade to 15 % and stop casting shadows.
+- Water foam uses a baked shore-distance mask (`plan.shore`), not a depth pre-pass. Terrain batches by
+  terrain kind, not by (kind, height). Only the sun casts shadows (budget: ≤ 2 shadow casters).
+- Deferred: footstep and UI SFX beyond the gong and guzheng (M8); NPC schedules on the map (M5).
+- Under SwiftShader (software GL in CI) the live diorama runs at about 3 fps; checks use `?freeze=1`.
 
 ### M3 — Combat
 **Goal:** the stance-and-telegraph battle, end to end.
@@ -246,5 +282,6 @@ each, because they touch disjoint folders.
 |-----------|--------|
 | M0 Scaffold & Contracts | ✅ complete |
 | M1 Headless Run Skeleton | ✅ complete |
-| M2 Diorama Slice | ⏭ next |
-| M3–M9 | planned |
+| M2 Diorama Slice | ✅ complete |
+| M3 Combat | ⏭ next |
+| M4–M9 | planned |
