@@ -1,0 +1,191 @@
+# Blood on the Jade Steps — Design Suite
+
+> **玉阶染血** · *An HD-2D xianxia cultivation cRPG with turn-based stance-countering combat.*
+> Thirty days. Three seats. Every pill a possible poison.
+
+This folder is the implementation-ready **Game & Technical Design Document (GDD/TDD)**. It is split into
+modules so that a coding session — human or Claude Code — loads only the spec it needs. The **Module Index**
+(§5) says which file to open for which task.
+
+---
+
+## 1. Title Vision
+
+You are a newly admitted Outer disciple of the **Clear Void Sect (清虚宗)**. At the top of the mountain, past
+ninety-nine jade steps, lies the Inner Sect: real teachers, real resources, a real future. In **thirty days**
+the Inner Sect Promotion Assessment chooses **three** disciples from your cohort. Everyone else stays on the
+lower slopes sweeping courtyards, or goes home.
+
+Your six rivals know this too. Stewards sell merit. Alchemists hoard recipes. The black market sells manuals
+with one verse quietly inverted, so that the buyer's meridians tear on the night before the Assessment. Sparring
+blades come with needles in the hilt wrap.
+
+You will cultivate through five hands-on minigames. You will fight in turn-based duels where reading the
+enemy's telegraph and shifting into the right stance turns a killing blow into a riposte. You will learn whom
+to trust by *looking closely*: your Alchemy, Scripture, Martial and Social skills decide what you are allowed
+to see. Some nights you may find a pool under the old steps where the moon drinks, if you have put the clues
+together and are standing there on the right night.
+
+When you die, cripple yourself, get expelled or simply fall short, the cycle turns. Your next life keeps
+**knowledge, not power**: Dao Echoes that unlock new origins, mutated roots and remembered tells, never a
+flat stat bonus.
+
+**Target experience:** one complete run is **2–3 hours** across a 30-day lunar calendar of 4 Action Slots per
+day. It should be dense, tense and readable, with high replay value from builds, origins and Samsara knowledge.
+
+## 2. Design Pillars
+
+| # | Pillar | What it means in practice | Primary docs |
+|---|--------|---------------------------|--------------|
+| P1 | **The Countdown Is the Antagonist** | 116 committable slots before Day 30. Every system spends or saves slots. Rivals progress whether you watch or not. | 03, 06 |
+| P2 | **Trust Is a Skill Check** | Hidden flaws in pills, manuals, blades, ledgers and dialogue. Character skill decides what the UI may show (Perception Firewall). | 04, 06, 01 |
+| P3 | **Cultivation You Perform** | Five repeatable minigames (3 timing, 2 puzzle). Greed pays and then it hurts: Qi Deviation, meridian fractures, toxicity, Heart Demons. | 04 |
+| P4 | **Read the Telegraph, Choose the Stance** | Enemies declare intents. Four stances map to four telegraph classes. Counters trigger slotted Counter-Arts and hit-stop. Injuries warp the matrix. | 05 |
+| P5 | **Builds From Three Axes** | Manuals → stance loadouts; Spirit Root & Wu Xing → affinity and alchemy; graded gear, relics, talismans, battle pills. | 05, 06 |
+| P6 | **Samsara Remembers Knowledge** | Run ends feed a meta profile of unlocks and *memories*. Horizontal replayability only. | 06 |
+| P7 | **A Diorama You Could Hold** | Compact, dense HD-2D Outer Sect: pixel sprites in a 3D terraced diorama, tilt-shift, bloom, lantern light, procedural audio. | 02, 03 |
+
+## 3. Engineering Pillars (Claude-Code-first)
+
+1. **Headless deterministic core.** Calendar, rivals, builds, scrutiny, minigame scoring, combat and
+   persistence are pure TypeScript under `src/core`, with no DOM, Three.js, React or Web Audio. They are
+   tested by Vitest in Node. This is enforced by a DOM-free `tsconfig.core.json` and `tests/architecture`.
+2. **Seeded everything.** xoshiro128** with **named, independent streams** (`weather`, `rivals`, `combat`…).
+   The same seed and the same commands always produce the same run.
+3. **Schema-driven content.** Every origin, root, manual, telegraph, item, flaw, NPC schedule and dialogue
+   is a typed registry entry. Docs **mirror** the schema files verbatim, and a test fails on drift.
+4. **Text-first assets.** Pixel sprites are authored as text grids (TAPA), zones as ASCII height maps, and
+   music and SFX as synthesis code. An agent can author, diff and review all of it.
+5. **Inspectable runtime.** `window.__BOJS__` exposes state and readiness to Playwright, and URL parameters
+   (`?seed=&scene=&freeze=1`) make every scene reproducible headlessly.
+
+## 4. Cross-System Dependency Map
+
+```mermaid
+graph LR
+  subgraph Meta
+    SAM[Samsara / Meta State]
+  end
+  subgraph Run Setup
+    CRE[Character Creation]
+  end
+  subgraph Time
+    CAL[Calendar & Weather]
+  end
+  subgraph Sim
+    BLD[Build Calculator<br/>modifiers]
+    SCR[Scrutiny & Checks]
+    MG[5 Cultivation Minigames]
+    SET[Setbacks]
+    CMB[Combat Engine]
+    RIV[Rival Simulation]
+    ECO[Economy<br/>Merit / Stones / Favors]
+    NPC[NPC Schedules & Dialogue]
+    QST[Quests & Factions]
+    QIY[Qiyu & Inheritance Trial]
+    ASM[Day-30 Assessment]
+  end
+  subgraph Presentation
+    REN[HD-2D Renderer]
+    AUD[Procedural Audio]
+    UI[React UI]
+  end
+
+  SAM -->|unlocks, carried memories| CRE
+  CRE -->|origin, root, traits, attributes| BLD
+  CAL -->|slot, moon, weather| MG
+  CAL --> RIV
+  CAL --> NPC
+  CAL -->|window| QIY
+  BLD --> CMB
+  BLD --> MG
+  BLD --> SCR
+  SCR -->|reveal / deceive| ECO
+  SCR --> MG
+  SCR --> QST
+  MG -->|grades| SET
+  MG -->|cultivation, pills, mastery| BLD
+  SET -->|injury rules| CMB
+  SET -->|modifiers| MG
+  CMB -->|loot, merit, injuries| ECO
+  CMB --> SET
+  RIV -->|sabotage traces| SCR
+  RIV -->|merit race| ASM
+  ECO -->|merit balance| ASM
+  NPC --> QST
+  QST -->|fate tags| SAM
+  QIY -->|inheritance| BLD
+  QIY -->|echo| SAM
+  ASM -->|run end| SAM
+  Sim -. DomainEvents .-> REN
+  Sim -. DomainEvents .-> AUD
+  UI -->|GameCommands| Sim
+```
+
+**Text form (for grep and diff):**
+
+| System | Reads from | Writes to | Doc |
+|--------|------------|-----------|-----|
+| Calendar & Weather | seed (`weather` stream) | slot, day weather, moon → everyone | 03 §1–2 |
+| Character Creation | Meta unlocks, carried echoes | CharacterState, inventory, standing | 06 §2 |
+| Build Calculator | traits, root, gear, manuals, fate tags, afflictions | derived stats, minigame params, scrutiny totals | 05 §7, 06 §3 |
+| Scrutiny & Checks | skills, attributes, knowledge, `scrutiny` stream | Perceived views, clues, quest stages | 06 §4 |
+| Minigames (×5) | params × modifiers, `minigame` stream, input log | cultivation, tempering, pills, mastery, setbacks | 04 §2–5 |
+| Setbacks | minigames, combat, flaws, quests | modifiers, combat rules, run end | 04 §6 |
+| Combat | build, afflictions, encounter, `combat` stream | HP, loot, merit, injuries, counters stat | 05 |
+| Rival Simulation | calendar, `rivals` stream | rival merit/layer, traces, rumors, sabotage | 03 §5 |
+| Economy | merchants, hall, appraisers | stones, merit ledger, favors | 03 §4 |
+| NPCs, Dialogue, Quests, Factions | schedules, conditions | effects (the only mutation path) | 03 §6, 06 §5–6 |
+| Qiyu | calendar window, location, clues | inheritance, echoes | 04 §8 |
+| Assessment | merit, layer, duels, endorsements, audits | promotion / run end | 06 §7 |
+| Samsara | run end record | Meta unlocks, knowledge, history | 06 §8 |
+| Renderer / Audio / UI | DomainEvents + perceived selectors | pixels, sound, GameCommands | 02, 01 §4 |
+
+## 5. Module Index
+
+| File | Contents | Load it when you are… |
+|------|----------|------------------------|
+| [01-architecture-and-stack.md](./01-architecture-and-stack.md) | Stack, repo layout, layer rules, State Bridge, Run vs Meta persistence, determinism, testing strategy, Claude Code workflow | starting any session; adding a system; touching saves, store or tests |
+| [02-hd2d-rendering-and-audio.md](./02-hd2d-rendering-and-audio.md) | Diorama builder, sprites (TAPA), lighting, water, post stack, battle arena and transitions, game feel, Web Audio synthesis and score | working in `src/engine`, `src/audio`, or on visual/audio checks |
+| [03-calendar-economy-and-world.md](./03-calendar-economy-and-world.md) | 30-day lunar loop, weather, slot pipeline, free roam vs slots, activities, economy, rival sim, Outer Sect map, schedules, expeditions | calendar, rivals, zones, NPCs, merchants, pacing |
+| [04-cultivation-minigames-and-setbacks.md](./04-cultivation-minigames-and-setbacks.md) | Realms, gain formula, minigame framework and the 5 minigames, breakthroughs, setbacks, cultivation traps, the Drowned Moon Qiyu and Inheritance Trial | any minigame, affliction, pill or the Qiyu |
+| [05-combat-stances-and-builds.md](./05-combat-stances-and-builds.md) | Party-ready battle model, timeline, telegraphs, stances and the counter matrix, formulas, enemies, injuries in combat, the build trifecta | combat core, enemies, manuals, gear |
+| [06-crpg-creation-factions-and-samsara.md](./06-crpg-creation-factions-and-samsara.md) | Creation, origins, traits, fate tags, scrutiny and social checks, factions, NPCs, quests, dialogue, Day-30 Assessment, reincarnation | creation UI, checks, narrative, Assessment, meta |
+| [07-data-schemas.md](./07-data-schemas.md) | Verbatim mirrors of every schema file and the sample registries | writing or validating any content or state |
+| [08-implementation-roadmap.md](./08-implementation-roadmap.md) | Milestones M0–M9, verification gates, risk register, session playbook | planning work, finishing a milestone |
+
+## 6. Conventions
+
+- **IDs** are namespaced snake_case strings typed by template literals: `origin.fallen_apothecary`,
+  `tech.iron_brace_riposte`, `npc.steward_pang`. Enums are closed `as const` tuples (`STANCES`, `WEATHERS`…).
+- **Numbers in docs are initial tuning values.** The canonical value lives in code (`src/core/constants.ts`,
+  `src/data/*`). Tests pin the numbers that docs quote (e.g. 116 playable slots, cumulative realm thresholds).
+  When you change one, grep the docs.
+- **Source of truth:** `src/core/schema/*.ts` defines shapes, and docs/07 mirrors them through
+  `<!-- mirror: path -->` blocks. Run `npm run docs:sync` after editing a schema, and `npm run verify`
+  before finishing.
+- **Terminology:** *slot* = Action Slot (Dawn/Morning/Afternoon/Night); *layer* = Qi Condensation layer;
+  *telegraph* = a declared enemy intent; *counter* = matrix outcome that fires a Counter-Art; *echo* = Dao Echo
+  (meta unlock/memory); *flaw* = hidden trap on an item, ledger or blade.
+
+## 7. Glossary
+
+| Term | Hanzi | Pinyin | Meaning in this game |
+|------|-------|--------|----------------------|
+| Qi Condensation | 练气 | liànqì | First realm; layers I–IX. Assessment requires IV. |
+| Spirit Root | 灵根 | línggēn | Elemental aptitude. Single, dual, tri, mottled or variant. |
+| Wu Xing | 五行 | wǔxíng | Five Phases: Wood, Fire, Earth, Metal, Water; generating and overcoming cycles. |
+| Qi Deviation | 走火入魔 | zǒuhuǒ rùmó | Qi running backwards; stages 1–4, the fourth cripples. |
+| Heart Demon | 心魔 | xīnmó | Inner corruption; at 3+ stacks you see phantom telegraphs. |
+| Pill Toxicity | 丹毒 | dāndú | Residual poison from pills; caps max Qi. |
+| Fortuitous Encounter | 奇遇 | qíyù | Hidden, time-and-place-gated event leading to an inheritance. |
+| Inheritance | 传承 | chuánchéng | Legacy art or relic of a dead master. |
+| Merit | 贡献点 | gòngxiàn diǎn | Sect contribution points. Currency *and* promotion score. |
+| Spirit Stones | 灵石 | língshí | Money for the black market and services. |
+| Samsara | 轮回 | lúnhuí | The reincarnation meta-loop. |
+| Dao Echo | 道痕 | dàohén | Persistent unlock or memory earned at a run's end. |
+
+## 8. Status
+
+- **Milestone 0: scaffold & contracts.** Complete. See docs/08 §2 for what exists, and run `npm run verify`.
+- Next: **M1: headless run skeleton.**

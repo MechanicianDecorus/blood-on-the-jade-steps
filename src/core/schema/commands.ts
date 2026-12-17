@@ -1,0 +1,178 @@
+/**
+ * @module core/schema/commands
+ * The State Bridge contract. UI/engine send GameCommands; the pure core reducer
+ * returns a new RunSaveState plus DomainEvents that drive rendering, audio and
+ * game-feel. Events never carry hidden truth (Perception Firewall).
+ * Spec: docs/01 §4 + docs/07 §11.
+ */
+import type { BattleCommand } from './combat';
+import type { MinigameInput } from './cultivation';
+import type {
+  ArenaId,
+  ChoreId,
+  ClueId,
+  CombatantId,
+  CounterOutcome,
+  Day,
+  DialogueId,
+  ElementTag,
+  EncounterId,
+  ExpeditionId,
+  Facing,
+  FateTagId,
+  Grade,
+  InteractableId,
+  IntentId,
+  ItemId,
+  ItemInstanceId,
+  ManualId,
+  MinigameKind,
+  MoonPhase,
+  NpcId,
+  QiyuId,
+  QuestId,
+  RecipeId,
+  RunEndKind,
+  SetbackKind,
+  SlotIndex,
+  Stance,
+  StatusId,
+  TechniqueId,
+  Tick,
+  TilePos,
+  TimeSlot,
+  Weather,
+  ZoneId,
+} from './primitives';
+
+export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
+export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
+
+export type ScrutinyTarget =
+  | { readonly kind: 'item'; readonly item: ItemInstanceId }
+  | { readonly kind: 'stock'; readonly merchant: NpcId; readonly index: number }
+  | { readonly kind: 'interactable'; readonly target: InteractableId }
+  | { readonly kind: 'trace'; readonly trace: string }
+  | { readonly kind: 'opponent_weapon'; readonly opponent: NpcId };
+
+export type ActivityParams =
+  | {
+      readonly activity: 'cultivate';
+      readonly minigame: 'qi_gathering' | 'body_tempering' | 'meridian_circulation';
+      readonly tier: number;
+      readonly purpose: 'train' | 'clear' | 'breakthrough';
+    }
+  | { readonly activity: 'refine_pill'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
+  | { readonly activity: 'study_scripture'; readonly manual: ManualId; readonly copy: ItemInstanceId }
+  | { readonly activity: 'sect_chore'; readonly chore: ChoreId }
+  | { readonly activity: 'expedition'; readonly expedition: ExpeditionId }
+  | { readonly activity: 'formal_spar'; readonly opponent: NpcId }
+  | { readonly activity: 'rest' }
+  | { readonly activity: 'treatment'; readonly physician: NpcId; readonly setback: SetbackKind }
+  | { readonly activity: 'stakeout'; readonly target: InteractableId };
+
+export type GameCommand =
+  | { readonly type: 'step'; readonly dir: Facing }
+  | { readonly type: 'interact'; readonly target: InteractableId }
+  | { readonly type: 'talk'; readonly npc: NpcId }
+  | { readonly type: 'choose'; readonly choice: string }
+  | { readonly type: 'scrutinize'; readonly target: ScrutinyTarget }
+  | {
+      readonly type: 'request_appraisal';
+      readonly appraiser: NpcId;
+      readonly item: ItemInstanceId;
+      readonly payWith: 'spirit_stones' | 'favor';
+    }
+  | { readonly type: 'buy'; readonly merchant: NpcId; readonly index: number }
+  | { readonly type: 'sell'; readonly merchant: NpcId; readonly item: ItemInstanceId }
+  | { readonly type: 'equip'; readonly item: ItemInstanceId | null; readonly slot: EquipSlot }
+  | {
+      readonly type: 'slot_technique';
+      readonly stance: Stance;
+      readonly slot: StanceSlot;
+      readonly technique: TechniqueId | null;
+    }
+  | { readonly type: 'use_item'; readonly item: ItemInstanceId }
+  | { readonly type: 'commit_activity'; readonly params: ActivityParams }
+  | { readonly type: 'resolve_minigame'; readonly inputs: readonly MinigameInput[]; readonly endTick: Tick }
+  | { readonly type: 'auto_resolve_minigame' }
+  | { readonly type: 'expedition_choice'; readonly option: number }
+  | { readonly type: 'battle'; readonly command: BattleCommand }
+  | { readonly type: 'choose_inheritance'; readonly reward: number }
+  | { readonly type: 'abandon_run' };
+
+/** Battle presentation events (hit-stop, shakes, sparks are keyed off these). */
+export type BattleEvent =
+  | { readonly kind: 'turn_began'; readonly actor: CombatantId }
+  | { readonly kind: 'intent_declared'; readonly actor: CombatantId; readonly shown: IntentId }
+  | { readonly kind: 'stance_shifted'; readonly actor: CombatantId; readonly stance: Stance; readonly backlash: number }
+  | {
+      readonly kind: 'technique';
+      readonly actor: CombatantId;
+      readonly technique: TechniqueId;
+      readonly targets: readonly CombatantId[];
+    }
+  | { readonly kind: 'intent_executed'; readonly actor: CombatantId; readonly intent: IntentId }
+  | { readonly kind: 'phantom_revealed'; readonly actor: CombatantId; readonly shown: IntentId }
+  | {
+      readonly kind: 'counter';
+      readonly defender: CombatantId;
+      readonly attacker: CombatantId;
+      readonly stance: Stance | null;
+      readonly outcome: CounterOutcome;
+    }
+  | {
+      readonly kind: 'damage';
+      readonly target: CombatantId;
+      readonly amount: number;
+      readonly posture: number;
+      readonly element: ElementTag;
+    }
+  | { readonly kind: 'posture_broken'; readonly target: CombatantId }
+  | { readonly kind: 'interrupted'; readonly target: CombatantId }
+  | { readonly kind: 'status'; readonly target: CombatantId; readonly status: StatusId; readonly turns: number }
+  | { readonly kind: 'backlash'; readonly target: CombatantId; readonly amount: number }
+  | { readonly kind: 'defeated'; readonly target: CombatantId };
+
+export type PerceivedVerdict = 'genuine' | 'suspicious' | 'flawed';
+
+export type DomainEvent =
+  | {
+      readonly type: 'slot_advanced';
+      readonly from: SlotIndex;
+      readonly to: SlotIndex;
+      readonly day: Day;
+      readonly timeSlot: TimeSlot;
+    }
+  | { readonly type: 'day_began'; readonly day: Day; readonly moon: MoonPhase; readonly weather: Weather }
+  | { readonly type: 'moved'; readonly zone: ZoneId; readonly tile: TilePos; readonly facing: Facing }
+  | { readonly type: 'zone_entered'; readonly zone: ZoneId }
+  | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
+  | { readonly type: 'dialogue_closed' }
+  | { readonly type: 'scrutiny'; readonly perceived: PerceivedVerdict; readonly text: string }
+  | { readonly type: 'item_gained'; readonly item: ItemId; readonly qty: number }
+  | { readonly type: 'item_lost'; readonly item: ItemId; readonly qty: number }
+  | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }
+  | { readonly type: 'setback'; readonly setback: SetbackKind; readonly amount: number; readonly cause: string }
+  | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number }
+  | { readonly type: 'cultivation'; readonly gain: number; readonly layer: number; readonly progress: number }
+  | { readonly type: 'bottleneck'; readonly layer: number }
+  | { readonly type: 'breakthrough'; readonly layer: number }
+  | { readonly type: 'minigame_started'; readonly minigame: MinigameKind | 'inheritance_trial'; readonly tier: number }
+  | {
+      readonly type: 'minigame_resolved';
+      readonly minigame: MinigameKind | 'inheritance_trial';
+      readonly grade: Grade;
+      readonly catastrophic: boolean;
+    }
+  | { readonly type: 'battle_started'; readonly encounter: EncounterId; readonly arena: ArenaId }
+  | { readonly type: 'battle'; readonly event: BattleEvent }
+  | { readonly type: 'battle_ended'; readonly outcome: 'victory' | 'defeat' | 'fled' }
+  | { readonly type: 'rumor'; readonly text: string; readonly about: NpcId | null }
+  | { readonly type: 'clue_found'; readonly clue: ClueId }
+  | { readonly type: 'qiyu_triggered'; readonly qiyu: QiyuId }
+  | { readonly type: 'inheritance'; readonly qiyu: QiyuId; readonly reward: number }
+  | { readonly type: 'quest'; readonly quest: QuestId; readonly stage: string }
+  | { readonly type: 'fate_tag'; readonly tag: FateTagId }
+  | { readonly type: 'denied'; readonly reason: string }
+  | { readonly type: 'run_ended'; readonly kind: RunEndKind; readonly cause: string };

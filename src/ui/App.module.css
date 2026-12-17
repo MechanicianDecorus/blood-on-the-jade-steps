@@ -1,0 +1,85 @@
+.root {
+  position: fixed;
+  inset: 0;
+  background: #12141d;
+  color: #e9e2cf;
+  font-family: 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.title {
+  position: absolute;
+  top: 6vh;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 70%);
+}
+
+.title h1 {
+  margin: 0.2em 0 0;
+  font-size: clamp(1.8rem, 4vw, 3.2rem);
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+.hanzi {
+  display: block;
+  font-size: clamp(1rem, 2vw, 1.4rem);
+  letter-spacing: 0.6em;
+  color: #c9483b;
+}
+
+.tagline {
+  margin: 0.6em 0 0;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.hud {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  max-width: 22rem;
+  padding: 1rem 1.2rem;
+  background: rgb(18 20 29 / 78%);
+  border: 1px solid #6f8f7a;
+  border-radius: 4px;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.omen {
+  margin-top: 0.4rem;
+  font-style: italic;
+  color: #cfc6ad;
+}
+
+.button {
+  margin-top: 0.4rem;
+  justify-self: start;
+  padding: 0.35rem 0.9rem;
+  background: #3f5e52;
+  color: #f1ead8;
+  border: 1px solid #6f8f7a;
+  border-radius: 3px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #4f7466;
+}
+
+.meta {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}

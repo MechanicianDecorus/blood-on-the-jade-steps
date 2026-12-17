@@ -1,0 +1,192 @@
+/**
+ * @module core/schema/state
+ * The two persisted roots, kept strictly apart:
+ *   RunSaveState            — one life; self-contained; deleted when the run ends.
+ *   ReincarnationMetaState  — the profile across lives; horizontal unlocks + knowledge only.
+ * Spec: docs/01 §5 + docs/06 §8 + docs/07 §10.
+ */
+import type { BattleState } from './combat';
+import type { CharacterState } from './character';
+import type { MinigameContext } from './cultivation';
+import type { AssessmentResult } from './narrative';
+import type { ItemInstance } from './items';
+import type {
+  Attribute,
+  ClueId,
+  EchoId,
+  Element,
+  ExpeditionId,
+  Facing,
+  Faction,
+  FateTagId,
+  FlagId,
+  Grade,
+  ItemId,
+  KnowledgeId,
+  ManualId,
+  MinigameKind,
+  NpcId,
+  OriginId,
+  QiyuId,
+  QuestId,
+  RngState,
+  RngStream,
+  RunEndKind,
+  SlotActivity,
+  SlotIndex,
+  SpiritRootId,
+  TilePos,
+  TraitId,
+  ZoneId,
+} from './primitives';
+import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world';
+
+export interface LedgerEntry {
+  readonly slot: SlotIndex;
+  readonly delta: number;
+  readonly reason: string;
+  /** Hidden from UI unless the player made the forgery themselves. */
+  readonly falsified: boolean;
+}
+
+export interface MeritState {
+  earned: number;
+  spent: number;
+  falsified: number;
+  ledger: LedgerEntry[];
+}
+
+export interface InventoryState {
+  items: ItemInstance[];
+  nextSeq: number;
+  spiritStones: number;
+}
+
+export interface SocialState {
+  standing: Record<Faction, number>;
+  attitude: Record<NpcId, number>;
+  /** Positive: they owe you. Negative: you owe them. */
+  favors: Record<NpcId, number>;
+}
+
+export interface MerchantState {
+  stock: ItemInstance[];
+  restockedDay: number;
+}
+
+export interface WorldState {
+  location: { zone: ZoneId; tile: TilePos; facing: Facing };
+  flags: FlagId[];
+  clues: ClueId[];
+  knowledge: KnowledgeId[];
+  quests: Record<QuestId, string>;
+  /** Per-slot dedupe keys for free-roam interactions; cleared on slot advance. */
+  slotKeys: string[];
+  traces: TraceRecord[];
+  merchants: Record<NpcId, MerchantState>;
+  qiyu: Record<QiyuId, QiyuStatus>;
+}
+
+export type PendingActivity =
+  | {
+      readonly kind: 'minigame';
+      readonly activity: SlotActivity;
+      readonly minigame: MinigameKind | 'inheritance_trial';
+      readonly tier: number;
+      /** Derived from the 'minigame' stream at commit; the UI session replays from it. */
+      readonly seed: RngState;
+      readonly context: MinigameContext;
+    }
+  | {
+      readonly kind: 'expedition';
+      readonly expedition: ExpeditionId;
+      readonly nodes: readonly ExpeditionNodeKind[];
+      readonly cursor: number;
+    }
+  | { readonly kind: 'inheritance_choice'; readonly qiyu: QiyuId };
+
+export interface RunStats {
+  slotsByActivity: Record<SlotActivity, number>;
+  bestGrades: Record<MinigameKind, Grade | null>;
+  battlesWon: number;
+  battlesLost: number;
+  countersLanded: number;
+  setbacksSuffered: number;
+  scrutinyReveals: number;
+  timesDeceived: number;
+}
+
+export interface RunEndRecord {
+  readonly kind: RunEndKind;
+  readonly slot: SlotIndex;
+  readonly cause: string;
+  readonly assessment: AssessmentResult | null;
+}
+
+export interface RunSaveState {
+  readonly schemaVersion: number;
+  readonly runId: string;
+  readonly seed: string;
+  rng: Record<RngStream, RngState>;
+  calendar: CalendarState;
+  character: CharacterState;
+  inventory: InventoryState;
+  merit: MeritState;
+  social: SocialState;
+  rivals: Record<NpcId, RivalState>;
+  world: WorldState;
+  pending: PendingActivity | null;
+  battle: BattleState | null;
+  /** Memory echoes copied in at creation; the run never reads meta afterwards. */
+  carriedEchoes: EchoId[];
+  stats: RunStats;
+  ended: RunEndRecord | null;
+}
+
+// ── Meta (Samsara) ───────────────────────────────────────────────────────────
+export interface RunSummary {
+  readonly runId: string;
+  readonly seed: string;
+  readonly origin: OriginId;
+  readonly root: SpiritRootId;
+  readonly end: RunEndKind;
+  readonly endedAtSlot: SlotIndex;
+  readonly assessmentRank: number | null;
+  readonly echoesEarned: readonly EchoId[];
+  readonly fateTags: readonly FateTagId[];
+  readonly epitaph: string;
+}
+
+export interface ReincarnationMetaState {
+  readonly schemaVersion: number;
+  readonly profileId: string;
+  totalRuns: number;
+  /** Every echo ever earned (unlock + memory). */
+  echoes: EchoId[];
+  unlockedOrigins: OriginId[];
+  unlockedRoots: SpiritRootId[];
+  unlockedTraits: TraitId[];
+  heirlooms: ItemId[];
+  /** Knowledge available to memory echoes; never applied to a run unless carried. */
+  knowledge: KnowledgeId[];
+  scriptureFragments: Record<ManualId, number[]>;
+  cluesRemembered: ClueId[];
+  karma: { virtuous: number; ruthless: number };
+  /** Most recent first; capped at META_HISTORY_CAP. */
+  history: RunSummary[];
+}
+
+/** Choices made on the creation screens; input to core/run/createRun. */
+export interface CreationChoices {
+  readonly name: string;
+  readonly origin: OriginId;
+  readonly root: SpiritRootId;
+  /** Base elements picked for roots with elementPicks > 0. */
+  readonly rootElements: readonly Element[];
+  /** Points spent above the base value of 8 per attribute (docs/06 §2.3). */
+  readonly attributeSpend: Readonly<Partial<Record<Attribute, number>>>;
+  readonly traits: readonly TraitId[];
+  readonly carriedEchoes: readonly EchoId[];
+  readonly heirloom: ItemId | null;
+  readonly seed: string;
+}

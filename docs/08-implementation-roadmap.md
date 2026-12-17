@@ -1,0 +1,221 @@
+# 08 — Implementation Roadmap
+
+> Ten milestones from contracts to release candidate. Each one ends in a **verification gate**: commands
+> that must pass and artefacts that must exist. A milestone is done when its gate is green, not when its
+> features "seem to work".
+
+## 1. Principles
+
+1. **Headless first.** Every system lands as a pure `src/core` module with tests before it gets pixels or
+   sound. The game must be *playable by a bot* before it is playable by a person.
+2. **Vertical slices over horizontal layers** from M2 on. Each milestone produces something a human can
+   look at (Playwright screenshot) *and* something a test can prove.
+3. **Contracts before content.** Schemas, mirrors and integrity tests exist (M0), so content authoring is
+   data entry against a checker.
+4. **Burn down the pending ledger.** Each milestone names the `PENDING_REFERENCES` entries it resolves.
+
+## 2. M0 — Scaffold & Contracts ✅
+
+**Delivered:**
+
+| Area | Artefacts |
+|------|-----------|
+| Toolchain | `package.json` (Vite 8, TS 7 strict + `noUncheckedIndexedAccess`, React 19, three 0.187, R3F 9, postprocessing 6 / @react-three/postprocessing 3, Zustand 5, Vitest 5, Playwright 1.66); `tsconfig.json` + DOM-free `tsconfig.core.json`; `vite.config.ts`; `playwright.config.ts` |
+| Contracts | `src/core/schema/*`: 12 files, every type in docs/07, mirrored and test-enforced |
+| Core runtime | `rng/` (xoshiro128**, cyrb128, FNV-1a, named streams, `fork`, `deriveState`), `calendar/time.ts`, `wuxing.ts`, `content/registry.ts`, `constants.ts`, `assert.ts` |
+| Data | roots (7), stances + counter matrix, quality tiers (5), realm layers (9), typed samples for every content type, pending-reference ledger |
+| Engine | TAPA rasteriser (`sprites/pixelArt.ts`), first sprite (outer disciple), asset manifest schema, `DioramaPreview` (billboard sprite casting a silhouette shadow, flickering lantern, tilt-shift, bloom, AgX, vignette) |
+| Audio | pure pentatonic theory (`score/pentatonic.ts`) + slot → mode map |
+| UI | Zustand store stub, title/HUD, `window.__BOJS__` debug hook, `?seed=` / `?freeze=1` |
+| Tools | `tools/sync-doc-mirrors.ts` (`docs:sync` / `docs:check`) |
+| Tests | PRNG golden vectors (verified against Vigna's C reference), calendar, Wu Xing, registry, data integrity, samples reference integrity, architecture boundaries + determinism bans, TAPA, pentatonic, smoke, doc mirrors, Playwright boot probe |
+| Docs | this suite (README + 01–08) |
+
+**Gate (all green at M0 close):** `npm run typecheck` · `npm test` · `npm run docs:check` ·
+`npm run test:e2e`.
+
+## 3. Milestones M1–M9
+
+### M1 — Headless Run Skeleton
+**Goal:** a complete 116-slot run, played by a bot, with saves.
+- `core/run/createRun.ts`, `reduce.ts`, `pipeline.ts` (docs/03 §3.3); `rules/modifiers|conditions|effects.ts`.
+- Weather generation plus guarantee windows (docs/03 §2). Calendar advance with Dawn ticks.
+- Activities stubbed with **auto-resolve** outcomes (no minigames yet). Chores, rest and a stub expedition.
+- `character/derive.ts` (docs/05 §3.1). Persistence: serialise, validate, migrate (docs/01 §5).
+- `content/validate.ts`: cross-registry reference checks at build time.
+- `tools/run-sim.ts --seed X --bot cautious` prints a run summary.
+- Store bridge: `dispatch` → reduce → autosave; debug hook `state()`, `dispatch()`, `capsule()`.
+
+**Gate:**
+- Bots complete 1,000 seeds with no `InvariantError`.
+- Free actions never advance the slot (property test).
+- 3 golden replays are pinned.
+- A save round-trip deep-equals.
+- Weather guarantees hold for 10,000 seeds.
+
+### M2 — Diorama Slice
+**Goal:** walk the Bamboo Dormitories and Outer Courtyard in HD-2D, with time of day.
+- `engine/diorama/build.ts` (ASCII → instanced meshes, cliffs, stairs, roofs). Normals, billboards,
+  water shader.
+- `LightingPreset`×4, weather visuals, lantern flicker. Asset manifest plus `tools/render-sprite.ts`.
+- Free-roam tile movement (core walkability), examine labels, zone exits.
+- Audio engine skeleton: unlock on gesture, guzheng patch, slot gong.
+
+**Gate:**
+- Manifest completeness test.
+- Playwright probes: night luma < day luma; the sprite silhouette casts a shadow (probe the ground
+  under the sprite).
+- Draw calls ≤ 150.
+- Screenshots of both zones at all 4 slots attached to the PR.
+
+### M3 — Combat
+**Goal:** the stance-and-telegraph battle, end to end.
+- `core/combat/` (timeline, declare/execute, matrix resolution, formulas, statuses, posture, Flow,
+  phantoms, affliction rules). AI kinds.
+- `BattleScene` with a 3-arena MVP (stone ring, forest clearing, back alley), camera shots, intent
+  banners, timeline bar.
+- Feel v1: hit-stop, sparks, shake.
+- Content: player basic set, 6 enemies, 8 encounters. Resolves `tech.talisman_fireburst` and
+  `item.wpn_rusted_dagger`.
+
+**Gate:**
+- Golden damage tests.
+- Matrix/Counter-Art invariants.
+- Bot win-rate bands (docs/05 §9).
+- 2v3 party battles pass.
+- Firewall: no `intent` leak.
+- Playwright: battle boots, enemy-side alpha probe.
+
+### M4 — Minigames & Setbacks
+**Goal:** all five minigames, replayed by core, plus the full setback model.
+- `core/minigames/*` sims, generators, solvers. Integer sine LUT. `resolve_minigame` replay.
+  Practiced Routine.
+- React/canvas UIs for the five games, input capture at fixed ticks.
+- `core/setbacks/*` (stages, cures, natural decay, limb rules, run-ending thresholds).
+- Content: 6 recipes, 4 manuals with lattices. Resolves `item.herb_jade_lotus` and
+  `item.pill_heart_protecting`.
+
+**Gate:**
+- 1,000-seed replay determinism per minigame.
+- Perfect bot → S, idle → F.
+- Generators always solvable or unique; doctored lattices behave as specified (docs/04 §5.2).
+- Playwright: each minigame boots via `?scene=minigame:<kind>`, and a scripted input log reaches a
+  result screen.
+
+### M5 — The Living Sect
+**Goal:** rivals, economy, scrutiny, and all eight zones.
+- Rival simulation, sabotage, traces, exposure (docs/03 §5). Merchants, restock, flaw rolls.
+- `core/scrutiny/*` plus `perceive.ts` (Perception Firewall). Appraisers and bribery.
+- Remaining 6 zones, 9 NPCs plus schedules and eavesdrops, 10 chores, 3 expeditions.
+- Balance harness `tools/balance.ts` + `tests/sim/rivals.balance.test.ts`.
+- Resolves the zone, NPC and `obj.*` pending entries.
+
+**Gate:**
+- Rival balance bands (docs/03 §5.5).
+- Firewall static scan and property test.
+- Zone maps legal and reachable.
+- Playwright tour of every zone.
+
+### M6 — The cRPG Layer
+**Goal:** creation to Assessment, with dialogue and quests.
+- Creation screens plus `createRun` validation. Dialogue runner, skill checks, quest state machines.
+  Factions and endorsements.
+- 6 origins (4 playable, 2 locked), 12 traits, 6 fate tags, 6 rival arcs, 4 origin quests.
+- Day 30 Assessment: audit, Jade Steps, bracket, verdict (docs/06 §7).
+
+**Gate:**
+- A bot plays creation → Assessment on 1,000 seeds.
+- Assessment golden scores.
+- Every quest has a reachable success *and* failure (graph search over conditions).
+- Every dialogue node is reachable.
+
+### M7 — Qiyu & Samsara
+**Goal:** the Drowned Moon and the Wheel.
+- Clue sources, pool trigger, Inheritance Trial sim + UI, `arena.moon_pool`, the three rewards.
+- `concludeRun`, echo triggers, burden, meta persistence, the Wheel screen. 12 echoes.
+
+**Gate:**
+- Trial pass/fail boundaries are exact.
+- The trigger predicate is tested for every window edge.
+- No-stat-bloat test passes.
+- Meta history cap holds.
+- A two-life Playwright flow: die → Wheel → new run shows the unlock.
+
+### M8 — Audio & Feel
+**Goal:** the full code-only soundscape and game feel.
+- All patches and SFX (docs/02 §10). Motif grammar, tension director, affliction layers, phantom tell.
+- Feel polish, accessibility toggles, LUTs, Low/Medium/High presets.
+
+**Gate:**
+- Score grammar tests.
+- The audio graph builds in Playwright (muted).
+- Settings persist.
+- Reduced-motion mode verified by screenshot.
+
+### M9 — Balance, Performance & Release Candidate
+**Goal:** a 2–3 hour run that is fair, harsh and fast.
+- 10,000-seed sweeps; tune the roots, realm curve, merit income and cutoff. Pacing telemetry from bot
+  slot-time estimates.
+- Perf: instancing audit, texture atlas, 60 fps on an integrated GPU. Bundle < 1.5 MB gzipped.
+- Save migrations rehearsed (v1 → v2 fixture). Credits, title polish.
+
+**Gate:**
+- Balance bands green.
+- Perf probe ≤ 150 calls / 120k tris.
+- Bundle budget met.
+- Zero pending references.
+- A full manual playthrough log attached.
+
+## 4. Dependency Graph
+
+```
+M0 ─▶ M1 ─┬─▶ M2 ─┐
+          ├─▶ M3 ─┼─▶ M5 ─▶ M6 ─▶ M7 ─▶ M9
+          └─▶ M4 ─┘                ▲
+                  M2 ─▶ M8 ─────────┘
+```
+
+M2, M3 and M4 can proceed in parallel after M1. Separate Claude Code sessions or worktrees can take one
+each, because they touch disjoint folders.
+
+## 5. Risk Register
+
+| # | Risk | Likelihood | Impact | Mitigation |
+|---|------|-----------|--------|------------|
+| R1 | HD-2D look reads as "cheap 3D" | M | H | M0 already proves tilt-shift + billboard shadows. Lock the camera and palette early (M2 screenshots reviewed before more zones). |
+| R2 | Float drift breaks replays across browsers | L | H | Integer state; no transcendental Math in core (banned by test); LUTs; golden replays in CI. |
+| R3 | Minigame replay diverges from what the player saw | M | H | The UI runs the *same* pure sim step-by-step; the core replays the same log. A Playwright test compares the UI's final state hash with the core's. |
+| R4 | Perception Firewall leaks (UI reads truth) | M | H | Selectors are the only path; static scan; property tests; bots use perceived state only. |
+| R5 | Rival sim dominates or is irrelevant | M | M | Balance bands with a 1,000-seed harness from M5; rival knobs are data. |
+| R6 | Deception feels unfair ("gotcha") | M | H | Always 3 tiers of text; fair diegetic tells (fire poison, missing verse ambiguity); appraisers as a paid escape; late discovery gives an echo (learning carries over). |
+| R7 | 2–3 h pacing overruns | M | M | Practiced Routine auto-resolve; bot slot-time estimates; minigame durations are params. |
+| R8 | Scope creep from party combat | M | M | Party paths exist only as engine tests until post-MVP; no ally content in MVP. |
+| R9 | Docs drift from code | H (unchecked) | M | Mirror blocks plus `docs:check` in `verify`; the README module index is tested. |
+| R10 | WebGL unavailable in CI | L | M | SwiftShader flags; e2e checks are probe-based and tolerant; unit tests never need a GPU. |
+| R11 | TypeScript 7 native-compiler regressions | L | M | Pin in the lockfile; `typecheck` runs both projects; fall back to TS 5.9 if a blocker appears (no TS 7-only syntax is used). |
+
+## 6. Claude Code Session Playbook
+
+**Start of session**
+1. Read `CLAUDE.md`, then the module index (`docs/README.md`), then only the docs your task touches.
+2. Run `npm run verify` to confirm a green baseline before changing anything.
+
+**During**
+- Work milestone-gate-first: write the gate's tests (failing), then the implementation.
+- Keep files under ~400 lines and one registry per file. Data beats code branches.
+- After a schema change, run `npm run docs:sync`.
+- For visuals, start Vite and take Playwright screenshots (`deviceScaleFactor: 2` for humans), and
+  attach them to the PR.
+
+**End of session**
+1. `npm run verify` and `npm run test:e2e`.
+2. Update this roadmap's milestone status and the README status line.
+3. Commit with a message naming the milestone and gate items covered.
+
+## 7. Status
+
+| Milestone | Status |
+|-----------|--------|
+| M0 Scaffold & Contracts | ✅ complete |
+| M1 Headless Run Skeleton | ⏭ next |
+| M2–M9 | planned |
