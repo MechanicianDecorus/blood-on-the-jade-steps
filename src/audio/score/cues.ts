@@ -1,9 +1,10 @@
 /**
  * @module audio/score/cues
- * What the M2 soundscape plays for each DomainEvent (docs/02 §10.2–10.3), as
+ * What the soundscape plays for each DomainEvent (docs/02 §10.2–10.3), as
  * pure data: a list of `Cue`s (patch, MIDI note, delay, level). The director
  * renders and schedules them; tests read them directly. Phrases use the time
  * slot's pentatonic mode and a presentation PRNG (never the sim's `run.rng`).
+ * A battle's own blows are scored in `battle.ts`; here only its start and end.
  */
 import type { DomainEvent, TimeSlot } from '../../core/schema/index.ts';
 import { SLOT_MODES, scaleMidi } from './pentatonic.ts';
@@ -88,6 +89,21 @@ export function cuesFor(event: DomainEvent, slot: TimeSlot, rand: () => number):
       return [{ patch: 'bowl', midi: SLOT_GONG_MIDI.dawn, delay: 0, gain: 0.55 }, ...phrase(slot, 5, rand, 0.6, 0.22)];
     case 'run_ended':
       return [{ patch: 'bowl', midi: SLOT_GONG_MIDI.night - 12, delay: 0, gain: 0.6 }];
+    case 'battle_started':
+      // A low gong, then a falling pressed note: the stage clears for a duel.
+      return [
+        { patch: 'bowl', midi: SCORE_ROOT_MIDI - 7, delay: 0, gain: 0.55 },
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI, delay: 0.5, gain: 0.4, bend: -2, brightness: 0.5 },
+      ];
+    case 'battle_ended': {
+      if (event.outcome === 'victory') return [{ patch: 'bowl', midi: SLOT_GONG_MIDI.dawn - 12, delay: 0, gain: 0.5 }, ...phrase(slot, 4, rand, 0.5, 0.2)];
+      if (event.outcome === 'defeat') return [{ patch: 'bowl', midi: SCORE_ROOT_MIDI - 12, delay: 0, gain: 0.6 }];
+      // Fled: two dark plucks stepping down.
+      return [
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI + 5, delay: 0, gain: 0.32, brightness: 0.3 },
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI, delay: 0.28, gain: 0.3, brightness: 0.2 },
+      ];
+    }
     default:
       return [];
   }

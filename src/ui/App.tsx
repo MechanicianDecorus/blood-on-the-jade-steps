@@ -1,8 +1,9 @@
 /**
  * @module ui/App
- * The shell (docs/01 §3, docs/08 M2). One SceneDirector canvas sits under two
- * overlays: the title card (title, a seeded omen, the calendar readout, the M1
- * run panel and "Enter the Sect"), and the free-roam HUD. The title shows the
+ * The shell (docs/01 §3, docs/08 M2–M3). One SceneDirector canvas sits under
+ * three overlays: the title card (title, a seeded omen, the calendar readout,
+ * the M1 run panel and "Enter the Sect"), the free-roam HUD, and while a fight
+ * has the stage, the battle HUD. The title shows the
  * Outer Courtyard with no player; entering the sect starts or resumes the run
  * and drops the player into their zone. Before a run exists the calendar shows
  * the M0 preview slot.
@@ -10,9 +11,12 @@
 import { useCallback, useMemo } from 'react';
 import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
 import type { ZoneId } from '../core/schema/index.ts';
-import { SceneDirector } from '../engine/SceneDirector.tsx';
+import { MANIFEST } from '../engine/assets/manifest.ts';
+import { SceneDirector, type BattleStage } from '../engine/SceneDirector.tsx';
 import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
+import { BattleHud } from './combat/BattleHud.tsx';
+import { useBattleStage } from './combat/useBattleStage.ts';
 import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
 import { devCreation } from './devRun.ts';
 import { RunPanel } from './RunPanel.tsx';
@@ -50,7 +54,15 @@ export function App() {
   const frozen = useMemo(() => readSceneParams(window.location.search).freeze, []);
   const omen = useMemo(() => Rng.fromSeed(seed).fork('title-omen').pick(OMENS), [seed]);
   const exploring = scene === 'diorama' && view !== null;
-  useDioramaControls(exploring);
+  const fight = useBattleStage(frozen);
+  const fighting = exploring && fight !== null;
+  const battleShot = useAppStore((s) => s.battleShot);
+  useDioramaControls(exploring && !fighting);
+  const arena = fight ? MANIFEST.arenas[fight.battle.arena] : undefined;
+  const stage = useMemo<BattleStage | null>(
+    () => (fighting && fight && arena ? { battle: fight.battle, arena, batch: fight.batch, shot: battleShot } : null),
+    [fighting, fight, arena, battleShot],
+  );
 
   const slot = view?.calendar.slot ?? previewSlot;
   const zone = (exploring ? gameContent.zones.find(view.world.location.zone) : undefined) ?? gameContent.zones.get(TITLE_ZONE);
@@ -72,11 +84,14 @@ export function App() {
           moon={moonPhaseOf(dayOf(slot))}
           pose={pose}
           frozen={frozen}
+          battle={stage}
           onExamine={examine}
           onReady={markReady}
         />
       </div>
-      {exploring ? (
+      {fighting && fight ? (
+        <BattleHud stage={fight} />
+      ) : exploring ? (
         <DioramaHud frozen={frozen} />
       ) : (
         <>
@@ -102,7 +117,7 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 2
+              seed <code>{seed}</code> · Milestone 3
             </div>
           </aside>
         </>

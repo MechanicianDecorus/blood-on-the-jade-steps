@@ -38,6 +38,12 @@ export interface DioramaSceneProps {
   /** Where the ink labels go (a positioned element over the canvas). */
   readonly labelRoot: HTMLElement | null;
   readonly onExamine?: (id: string) => void;
+  /**
+   * A battle has the stage: the zone stays mounted (its columns, sprites and
+   * textures survive the fight) but is hidden, and hands the camera, the
+   * lights, the labels and the post stack to the battle scene.
+   */
+  readonly hidden?: boolean;
 }
 
 /** docs/02 §1: 18–26. The far end shows a room and its surroundings at once. */
@@ -55,7 +61,7 @@ export function labelSpecs(zone: ZoneDef): LabelSpec[] {
   });
 }
 
-export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen, labelRoot, onExamine }: DioramaSceneProps) {
+export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen, labelRoot, onExamine, hidden = false }: DioramaSceneProps) {
   const plan = useMemo(() => planDiorama(zone), [zone]);
   const focus = useMemo(() => {
     // The title (no player) frames the middle of the zone.
@@ -76,21 +82,27 @@ export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen
 
   return (
     <>
-      <group ref={fadeRoot} key={zone.id}>
-        <Terrain plan={plan} />
-        <Roofs roofs={plan.roofs} />
+      <group name="diorama" visible={!hidden}>
+        <group ref={fadeRoot} key={zone.id}>
+          <Terrain plan={plan} />
+          <Roofs roofs={plan.roofs} />
+        </group>
+        <Water key={`water:${zone.id}`} plan={plan} uniforms={water} frozen={frozen} />
+        <Billboards key={`props:${zone.id}`} plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} />
+        {location ? (
+          <Player zone={zone} tile={location.tile} facing={location.facing} pose={pose} frozen={frozen} focus={focus} />
+        ) : null}
+        <WeatherParticles weather={weather} width={plan.width} depth={plan.depth} frozen={frozen} flash={flash} />
+        <Framing width={plan.width} depth={plan.depth} />
       </group>
-      <Water key={`water:${zone.id}`} plan={plan} uniforms={water} frozen={frozen} />
-      <Billboards key={`props:${zone.id}`} plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} />
-      {location ? (
-        <Player zone={zone} tile={location.tile} facing={location.facing} pose={pose} frozen={frozen} focus={focus} />
-      ) : null}
-      <CameraRig focus={focus} bounds={bounds} frozen={frozen} distance={CAMERA_DISTANCE} />
-      <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} />
-      <WeatherParticles weather={weather} width={plan.width} depth={plan.depth} frozen={frozen} flash={flash} />
-      <Framing width={plan.width} depth={plan.depth} />
-      {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} /> : null}
-      <PostFX lighting={lighting} frozen={frozen} flash={flash} />
+      {hidden ? null : (
+        <>
+          <CameraRig focus={focus} bounds={bounds} frozen={frozen} distance={CAMERA_DISTANCE} />
+          <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} />
+          {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} /> : null}
+          <PostFX lighting={lighting} frozen={frozen} flash={flash} />
+        </>
+      )}
     </>
   );
 }

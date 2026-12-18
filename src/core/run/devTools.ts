@@ -1,14 +1,16 @@
 /**
  * @module core/run/devTools
- * Dev-only run patches behind `window.__BOJS__.teleport()` / `setSlot()` and
- * the diorama URL params (docs/01 §4.3, docs/08 M2). They bypass the reducer
+ * Dev-only run patches behind `window.__BOJS__.teleport()` / `setSlot()` /
+ * `startBattle()` and the diorama and battle-test URL params (docs/01 §4.3,
+ * docs/08 M2–M3). They bypass the reducer
  * on purpose: no command, no Effect, no event. A patched run is therefore no
  * longer a faithful replay, and the UI drops its repro capsule when it applies
  * one. Pure: a new run is returned, the input is untouched, and bad input is a
  * reason string, never a throw.
  */
 import { TOTAL_SLOTS } from '../constants.ts';
-import type { ContentDB, RunSaveState, TilePos, ZoneId } from '../schema/index.ts';
+import { applyEffects } from '../rules/effects.ts';
+import type { ContentDB, EncounterId, RunSaveState, TilePos, ZoneId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { exitAt, isWalkable } from '../world/zones.ts';
 
@@ -36,4 +38,19 @@ export function devSetSlot(run: RunSaveState, slot: number): DevPatch {
   next.calendar.slot = slot;
   next.world.slotKeys = [];
   return { ok: true, run: next };
+}
+
+/**
+ * Opens an encounter on the spot, as its `start_battle` Effect would (the
+ * encounter's real combatants, the run's own disciple and RNG). Refused
+ * mid-activity, mid-battle or after the end.
+ */
+export function devStartBattle(run: RunSaveState, encounter: EncounterId, content: ContentDB): DevPatch {
+  if (!content.encounters.find(encounter)) return { ok: false, reason: `unknown encounter ${encounter}` };
+  if (run.pending) return { ok: false, reason: 'finish the pending activity first' };
+  if (run.battle) return { ok: false, reason: 'a battle is already under way' };
+  if (run.ended) return { ok: false, reason: 'the run has ended' };
+  const result = applyEffects(run, [{ kind: 'start_battle', encounter }], content);
+  if (!result.run.battle) return { ok: false, reason: `${encounter} did not open` };
+  return { ok: true, run: result.run };
 }

@@ -1,0 +1,491 @@
+/* Battle HUD (docs/05 §2, docs/08 M3): ink-and-lacquer panels over the stage. */
+.root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  color: #efe6cf;
+}
+
+.root button {
+  pointer-events: auto;
+  font: inherit;
+  cursor: pointer;
+}
+
+.root button:disabled {
+  cursor: default;
+}
+
+/* ── Top: plaque, timeline, sound ─────────────────────────────────────────── */
+.top {
+  position: absolute;
+  top: 0.9rem;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.plaque {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.8rem 0.5rem;
+  background: rgb(20 18 26 / 82%);
+  border: 1px solid rgb(201 162 74 / 55%);
+  border-radius: 3px;
+  min-width: 12rem;
+  max-width: 19rem;
+}
+
+.plaqueTag {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9a24a;
+}
+
+.plaqueName {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.plaqueWhere {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: #b8ae96;
+}
+
+.timeline {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  list-style: none;
+  background: rgb(20 18 26 / 70%);
+  border-radius: 3px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  min-height: 2.6rem;
+}
+
+.timelineRule {
+  width: 1px;
+  height: 1.6rem;
+  margin: 0 0.3rem;
+  background: rgb(201 162 74 / 60%);
+}
+
+.token {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.friend {
+  background: #2f5a4c;
+  border: 1px solid #7fc8a4;
+}
+
+.foe {
+  background: #5a2a26;
+  border: 1px solid #d07a66;
+}
+
+.now {
+  width: 2.3rem;
+  height: 2.3rem;
+  font-size: 1.1rem;
+  box-shadow: 0 0 0 2px #f0d58a, 0 0 12px rgb(240 213 138 / 50%);
+}
+
+.moved {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 2px #7fe0b0;
+}
+
+.tokenGlyph {
+  line-height: 1;
+}
+
+.tokenIntent {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.35rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 2px;
+  font-size: 0.65rem;
+  line-height: 1rem;
+  text-align: center;
+  color: #16141b;
+}
+
+/* ── Bottom panel ─────────────────────────────────────────────────────────── */
+.panel {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 0.9rem;
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) 1fr minmax(12rem, 18rem);
+  gap: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  background: linear-gradient(180deg, rgb(24 21 30 / 90%), rgb(14 13 18 / 94%));
+  border: 1px solid rgb(201 162 74 / 45%);
+  border-radius: 4px;
+  pointer-events: auto;
+}
+
+.panel[data-my-turn='0'] .actions {
+  opacity: 0.65;
+}
+
+.vitals {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.heroName {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr 4.2rem;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+}
+
+.barLabel {
+  color: #b8ae96;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.barTrack {
+  position: relative;
+  display: flex;
+  height: 0.55rem;
+  background: rgb(0 0 0 / 55%);
+  border: 1px solid rgb(0 0 0 / 70%);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  transition: width 260ms ease;
+}
+
+.barLost {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, #5b5866 0 3px, #3c3a44 3px 6px);
+}
+
+.barValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.pip {
+  width: 0.6rem;
+  height: 0.6rem;
+  transform: rotate(45deg);
+  border: 1px solid #7fe0b0;
+}
+
+.pipOn {
+  background: #7fe0b0;
+  box-shadow: 0 0 6px #7fe0b0;
+}
+
+.status {
+  padding: 0 0.35rem;
+  font-size: 0.68rem;
+  border-radius: 2px;
+  background: rgb(154 99 224 / 35%);
+  border: 1px solid rgb(154 99 224 / 70%);
+}
+
+.actions {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+
+.threat {
+  font-size: 0.82rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.threatGlyph {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 2px;
+  color: #16141b;
+  font-weight: 700;
+}
+
+.threatHint {
+  flex-basis: 100%;
+  font-style: italic;
+  color: #b8ae96;
+  font-size: 0.74rem;
+}
+
+.stances {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.stance {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'glyph name' 'glyph cost' 'arts arts';
+  column-gap: 0.45rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem 0.4rem;
+  text-align: left;
+  background: rgb(40 36 48 / 90%);
+  color: #efe6cf;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 3px;
+}
+
+.stance:hover:not(:disabled) {
+  border-color: #c9a24a;
+}
+
+.held {
+  background: rgb(63 94 82 / 95%);
+  border-color: #7fc8a4;
+}
+
+.stanceGlyph {
+  grid-area: glyph;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.stanceName {
+  grid-area: name;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.stanceCost {
+  grid-area: cost;
+  font-size: 0.7rem;
+  color: #c9a24a;
+}
+
+.counterArt {
+  grid-area: arts;
+  font-size: 0.72rem;
+  color: #b8ae96;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.counterOff {
+  color: #8a6b6b;
+  text-decoration: line-through;
+}
+
+.outcome {
+  position: absolute;
+  top: -0.55rem;
+  right: 0.3rem;
+  padding: 0 0.3rem;
+  font-size: 0.62rem;
+  border-radius: 2px;
+  color: #16141b;
+  font-weight: 700;
+}
+
+.counter {
+  background: #7fe0b0;
+}
+
+.mitigate {
+  background: #c9d6a2;
+}
+
+.neutral {
+  background: #9aa0a6;
+}
+
+.exposed {
+  background: #ff7a52;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tech {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.3rem 0.65rem;
+  text-align: left;
+  background: rgb(56 44 34 / 92%);
+  color: #f1ead8;
+  border: 1px solid #a07a4a;
+  border-radius: 3px;
+}
+
+.tech:hover:not(:disabled) {
+  background: rgb(80 60 42 / 95%);
+}
+
+.tech:disabled,
+.belt:disabled,
+.ghost:disabled {
+  opacity: 0.45;
+}
+
+.techMeta {
+  font-size: 0.68rem;
+  color: #c9b28a;
+}
+
+.belt {
+  padding: 0.3rem 0.6rem;
+  background: rgb(40 50 62 / 92%);
+  color: #e8eef4;
+  border: 1px solid #6f8fa8;
+  border-radius: 3px;
+}
+
+.ghost {
+  padding: 0.3rem 0.7rem;
+  background: rgb(20 18 26 / 70%);
+  color: #e9e2cf;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 3px;
+}
+
+.chip {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  background: rgb(90 42 38 / 70%);
+  color: #f1ead8;
+  border: 1px solid rgb(208 122 102 / 60%);
+  border-radius: 2px;
+}
+
+.chipOn {
+  background: #8a3a30;
+  border-color: #ffb09a;
+}
+
+.muted {
+  font-size: 0.75rem;
+  color: #b8ae96;
+}
+
+.log {
+  margin: 0;
+  padding: 0 0 0 0.9rem;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: #d8cfb8;
+  border-left: 1px solid rgb(255 255 255 / 10%);
+  list-style: none;
+  display: grid;
+  align-content: end;
+  gap: 0.15rem;
+}
+
+.log li:last-child {
+  color: #f6eedb;
+}
+
+/* ── Toast and result ─────────────────────────────────────────────────────── */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 13.5rem;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  background: rgb(60 20 18 / 90%);
+  border: 1px solid #c8463a;
+  border-radius: 3px;
+  font-size: 0.85rem;
+}
+
+.result {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 1.6rem;
+  font-size: 2rem;
+  letter-spacing: 0.12em;
+  background: rgb(14 13 18 / 80%);
+  border-top: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  animation: callout 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.resultGlyph {
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.victory {
+  color: #f0d58a;
+}
+
+.defeat {
+  color: #e0604a;
+}
+
+.fled {
+  color: #b8c8d8;
+}
+
+@keyframes callout {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+}

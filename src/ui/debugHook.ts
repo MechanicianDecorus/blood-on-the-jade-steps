@@ -18,20 +18,24 @@
  *                     zone (for pixel probes such as the shadow check)
  *       dev only:   teleport(zone, x?, y?) · setSlot(i): devTools patches that
  *                   bypass the reducer and drop the repro capsule
+ *   M3  battle()      the perceived battle (shown telegraphs only) or null
+ *       dev only:   startBattle(enc) opens an encounter on the spot (a devTools
+ *                   patch) · battleShot(shot | null) holds the battle camera
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioStatus } from '../audio/engine.ts';
 import type { CreateRunResult } from '../core/run/createRun.ts';
-import { devSetSlot, devTeleport, type DevPatch } from '../core/run/devTools.ts';
+import { devSetSlot, devStartBattle, devTeleport, type DevPatch } from '../core/run/devTools.ts';
 import type { ReplayCapsule } from '../core/run/replay.ts';
 import type { PerceivedRun } from '../core/scrutiny/perceive.ts';
-import type { CreationChoices, DomainEvent, GameCommand, RunSaveState, ZoneId } from '../core/schema/index.ts';
+import type { PerceivedBattle } from '../core/scrutiny/perceiveBattle.ts';
+import type { CreationChoices, DomainEvent, EncounterId, GameCommand, RunSaveState, ZoneId } from '../core/schema/index.ts';
 import { standPoint } from '../engine/diorama/plan.ts';
 import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
 import { audioStatus } from './audio.ts';
 import { selectPerceived } from './bridge/selectors.ts';
 import { devCreation } from './devRun.ts';
-import type { SceneKind } from './sceneParams.ts';
+import type { BattleShot, SceneKind } from './sceneParams.ts';
 import { gameContent, gameStore, useAppStore, type StampedEvent } from './store.ts';
 
 export interface BojsDebugHook {
@@ -58,6 +62,12 @@ export interface BojsDebugHook {
   teleport?(zone: ZoneId, x?: number, y?: number): DevPatch;
   /** Dev builds only: jump the calendar to slot i (0 = Day 1 Dawn). */
   setSlot?(slot: number): DevPatch;
+  /** The battle through the Perception Firewall, or null outside one. */
+  battle(): PerceivedBattle | null;
+  /** Dev builds only: open an encounter now. */
+  startBattle?(encounter: EncounterId): DevPatch;
+  /** Dev builds only: hold the battle camera on a shot (null: let it choose). */
+  battleShot?(shot: BattleShot | null): void;
 }
 
 declare global {
@@ -87,6 +97,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
       const [, wy] = standPoint(zone, { x, y });
       return projectWorld(x + dx, wy, y + dz);
     },
+    battle: () => selectPerceived(gameStore.getState().run)?.battle ?? null,
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });
@@ -94,6 +105,8 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     hook.teleport = (zone, x, y) =>
       gameStore.getState().devPatch((run) => devTeleport(run, zone, x === undefined || y === undefined ? null : { x, y }, gameContent));
     hook.setSlot = (slot) => gameStore.getState().devPatch((run) => devSetSlot(run, slot));
+    hook.startBattle = (encounter) => gameStore.getState().devPatch((run) => devStartBattle(run, encounter, gameContent));
+    hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
   }
   window.__BOJS__ = hook;
 }

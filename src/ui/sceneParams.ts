@@ -3,6 +3,9 @@
  * URL parameters for scripted checks and screenshots (docs/08 M2, docs/01 §7.3):
  *
  *   ?scene=title|diorama   start on the title card (default) or in the diorama
+ *   ?scene=battle-test     dev: a fresh quick-start run thrown straight into a fight
+ *   ?enc=<EncounterId>     …which encounter (default enc.spar_zhao)
+ *   ?shot=establishing|command|counter   dev: hold the battle camera on one shot
  *   ?zone=<ZoneId>         dev: teleport the run to that zone's spawn
  *   ?at=<x>,<y>            dev: …or to that tile of it
  *   ?slot=<n>              dev: jump the calendar to slot n (0 = Day 1 Dawn)
@@ -14,10 +17,15 @@
  */
 import { WEATHERS, type Weather } from '../core/schema/primitives.ts';
 
+/** What the app shows over the one canvas (a battle is the diorama's run, on stage). */
 export type SceneKind = 'title' | 'diorama';
+export const BATTLE_SHOTS = ['establishing', 'command', 'counter'] as const;
+export type BattleShot = (typeof BATTLE_SHOTS)[number];
 
 export interface SceneParams {
-  readonly scene: SceneKind;
+  readonly scene: SceneKind | 'battle-test';
+  readonly encounter: string | null;
+  readonly shot: BattleShot | null;
   readonly zone: string | null;
   readonly at: { readonly x: number; readonly y: number } | null;
   readonly slot: number | null;
@@ -33,8 +41,13 @@ export function readSceneParams(search: string): SceneParams {
   const weather = q.get('weather');
   const freeze = q.get('freeze') === '1';
   const at = /^(\d+),(\d+)$/.exec(q.get('at') ?? '');
+  const scene = q.get('scene');
+  const enc = q.get('enc');
+  const shot = q.get('shot');
   return {
-    scene: q.get('scene') === 'diorama' ? 'diorama' : 'title',
+    scene: scene === 'diorama' || scene === 'battle-test' ? scene : 'title',
+    encounter: enc !== null && /^enc\.[a-z0-9_]+$/.test(enc) ? enc : null,
+    shot: shot !== null && (BATTLE_SHOTS as readonly string[]).includes(shot) ? (shot as BattleShot) : null,
     zone: q.get('zone'),
     at: at ? { x: Number(at[1]), y: Number(at[2]) } : null,
     slot,

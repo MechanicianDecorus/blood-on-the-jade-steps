@@ -3,9 +3,11 @@
  * The Zustand State Bridge (docs/01 §4). Two stores:
  *
  *  - `useAppStore`: shell state (URL seed, M0 preview slot, scene readiness, and
- *    from M2 the current scene, the examine toast and the URL weather override).
+ *    from M2 the current scene, the examine toast and the URL weather override;
+ *    from M3 the dev battle-camera hold).
  *  - `gameStore` / `useGameStore`: the run. `dispatch(cmd)` → core `reduce` →
- *    append events to a 256-entry ring buffer with a monotonic `eventSeq` →
+ *    append events to a 256-entry ring buffer with a monotonic `eventSeq`
+ *    (and keep the last dispatch's events alone, one battle batch) →
  *    autosave on `slot_advanced` and `run_ended` (docs/01 §5). Every dispatched
  *    command, denials included, is logged for the repro capsule.
  *
@@ -35,7 +37,7 @@ import type {
 } from '../core/schema/index.ts';
 import { buildContentDB } from '../data/index.ts';
 import { browserStore, loadRun, memoryStore, saveRun, type KeyValueStore, type SaveResult } from './bridge/storage.ts';
-import { readSceneParams, type SceneKind } from './sceneParams.ts';
+import { readSceneParams, type BattleShot, type SceneKind } from './sceneParams.ts';
 
 // ── Shell ────────────────────────────────────────────────────────────────────
 export interface Toast {
@@ -57,6 +59,8 @@ export interface AppState {
   readonly weatherOverride: Weather | null;
   /** Master mute (`?mute=1` and `?freeze=1` start muted). */
   readonly muted: boolean;
+  /** Dev `?shot=`: hold the battle camera on one shot (screenshots). */
+  readonly battleShot: BattleShot | null;
   setSeed(seed: string): void;
   advancePreviewSlot(): void;
   markSceneReady(): void;
@@ -64,6 +68,7 @@ export interface AppState {
   showToast(title: string, text: string, seal?: boolean): void;
   clearToast(): void;
   setMuted(muted: boolean): void;
+  setBattleShot(shot: BattleShot | null): void;
 }
 
 function initialSeed(): string {
@@ -83,6 +88,7 @@ export const useAppStore = create<AppState>()((set) => ({
   toast: null,
   weatherOverride: initialParams()?.weather ?? null,
   muted: initialParams()?.mute ?? false,
+  battleShot: initialParams()?.shot ?? null,
   setSeed: (seed) => set({ seed }),
   advancePreviewSlot: () => set((s) => ({ previewSlot: (s.previewSlot + 1) % TOTAL_SLOTS })),
   markSceneReady: () => set({ sceneReady: true }),
@@ -90,6 +96,7 @@ export const useAppStore = create<AppState>()((set) => ({
   showToast: (title, text, seal = false) => set((s) => ({ toast: { id: (s.toast?.id ?? 0) + 1, title, text, seal } })),
   clearToast: () => set({ toast: null }),
   setMuted: (muted) => set({ muted }),
+  setBattleShot: (battleShot) => set({ battleShot }),
 }));
 
 // ── Run bridge ───────────────────────────────────────────────────────────────
@@ -109,6 +116,8 @@ export interface GameState {
   /** The newest EVENT_BUFFER_CAP events; `seq` is monotonic for the store's life. */
   readonly events: readonly StampedEvent[];
   readonly eventSeq: number;
+  /** The events of the last dispatch alone (one battle batch, for choreography). */
+  readonly lastEvents: readonly DomainEvent[];
   readonly lastSave: SaveResult | null;
   newRun(choices: CreationChoices, meta?: ReincarnationMetaState): CreateRunResult;
   /** Resume the autosave, if any. Returns the load status. */
@@ -158,20 +167,21 @@ export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<G
     capsule: null,
     events: [],
     eventSeq: 0,
+    lastEvents: [],
     lastSave: null,
 
     newRun(choices, meta = createMeta(REPLAY_PROFILE)) {
       const result = createRun(choices, meta, content);
       if (!result.ok) return result;
       const capsule: ReplayCapsule = { seed: choices.seed, creation: choices, commands: [] };
-      set({ run: result.run, capsule, lastSave: autosave(result.run, capsule) });
+      set({ run: result.run, capsule, lastEvents: [], lastSave: autosave(result.run, capsule) });
       return result;
     },
 
     resume() {
       const loaded = loadRun(storage);
       if (loaded.status !== 'loaded') return loaded.status;
-      set({ run: loaded.value, capsule: readCapsule(storage, loaded.value) });
+      set({ run: loaded.value, capsule: readCapsule(storage, loaded.value), lastEvents: [] });
       return 'loaded';
     },
 
@@ -179,7 +189,7 @@ export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<G
       const { run, capsule, events, eventSeq } = get();
       if (!run) {
         const denied: DomainEvent = { type: 'denied', reason: 'no run in progress' };
-        set({ events: stamp(events, eventSeq, [denied]), eventSeq: eventSeq + 1 });
+        set({ events: stamp(events, eventSeq, [denied]), eventSeq: eventSeq + 1, lastEvents: [denied] });
         return [denied];
       }
       const result = reduce(run, cmd, content);
@@ -190,6 +200,7 @@ export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<G
         capsule: nextCapsule,
         events: stamp(events, eventSeq, result.events),
         eventSeq: eventSeq + result.events.length,
+        lastEvents: result.events,
         lastSave: save,
       });
       return result.events;
@@ -205,7 +216,7 @@ export function createGameStore({ content, storage }: GameStoreDeps): StoreApi<G
       } catch {
         // Best effort: a stale capsule is refused on resume anyway (seed + command check).
       }
-      set({ run: result.run, capsule: null });
+      set({ run: result.run, capsule: null, lastEvents: [] });
       return result;
     },
   }));

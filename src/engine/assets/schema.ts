@@ -6,6 +6,7 @@
  * a PNG sprite sheet without touching sim data. Spec: docs/02 §8 + docs/07 §13.
  */
 import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives.ts';
+import type { TerrainKind } from '../../core/schema/world.ts';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 /** CSS hex colour "#rrggbb". */
@@ -94,17 +95,39 @@ export interface CameraShot {
   readonly bokehScale: number;
 }
 
+/**
+ * A battle stage as a tiny text-authored map, built by the same column builder
+ * as the zone dioramas (docs/02 §3.1, §4). The map's centre is the world
+ * origin; one height digit is 0.5 units.
+ */
+export interface ArenaStage {
+  readonly legend: Readonly<Record<string, { readonly terrain: TerrainKind; readonly roof?: string }>>;
+  /** `depth` rows (north to south) of `width` legend keys. */
+  readonly terrain: readonly string[];
+  /** Height digits 0–9, same shape as `terrain`. */
+  readonly heights: readonly string[];
+}
+
+/** How an arena bends the time-of-day light: the slot still sets colour and strength. */
+export interface ArenaLighting {
+  readonly sunAzimuthDeg?: number;
+  readonly sunElevationDeg?: number;
+  /** Lanterns burn at least this bright (an alley lit at every hour). */
+  readonly lanternFloor?: number;
+}
+
 export interface ArenaDef {
   readonly id: ArenaId;
   readonly name: string;
   readonly biome: 'stone_ring' | 'forest_clearing' | 'back_alley' | 'jade_summit' | 'moon_pool';
-  readonly ground: Hex;
+  readonly stage: ArenaStage;
+  /** Sprite props; `position` is centred world x/z, y is the lift above the ground under it. */
   readonly props: readonly { readonly prop: string; readonly position: Vec3 }[];
   /** World positions per formation slot (allies on the right, enemies on the left). */
   readonly allySlots: readonly Vec3[];
   readonly enemySlots: readonly Vec3[];
   readonly shots: { readonly establishing: CameraShot; readonly command: CameraShot; readonly counter: CameraShot };
-  readonly lighting?: Partial<LightingPreset>;
+  readonly lighting?: ArenaLighting;
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 

@@ -6,20 +6,29 @@
  * slot's mode. Phrasing uses a presentation PRNG seeded from the run seed and
  * the slot (docs/02 §10.3), so a run sounds the same twice; it never touches
  * the sim's RNG.
+ *
+ * In battle (docs/08 M3) a dispatch's BattleEvents are scored as one batch by
+ * `score/battle.ts` (parry clang, Qi burst, talisman ignition, impacts, timed
+ * to the stage's beats) and the ambient line gives way to a war drum whose
+ * pulse follows the battle's tension.
  */
 import { fnv1a32 } from '../core/rng/hash.ts';
-import type { DomainEvent, TimeSlot } from '../core/schema/index.ts';
+import type { BattleEvent, DomainEvent, TimeSlot } from '../core/schema/index.ts';
 import type { AudioEngine } from './engine.ts';
 import { renderBowl } from './patches/gong.ts';
 import { renderPluck } from './patches/guzheng.ts';
+import { renderStrike, type StrikePatch } from './patches/strike.ts';
+import { battleCues, drumPulse, type BattleSoundContext, type StrikeCue } from './score/battle.ts';
 import { ambientPhrase, cuesFor, presentationRng, type Cue } from './score/cues.ts';
 import { midiToHz } from './score/pentatonic.ts';
 
 export interface AudioDirector {
-  /** Plays the cues for freshly dispatched events. */
-  handle(events: readonly DomainEvent[], slot: TimeSlot): void;
+  /** Plays the cues for freshly dispatched events (`battle` scores their blows). */
+  handle(events: readonly DomainEvent[], slot: TimeSlot, battle?: BattleSoundContext | null): void;
   /** Starts or stops the ambient line (on while exploring). */
   ambience(on: boolean, slot: TimeSlot): void;
+  /** Runs the battle drum at a tension 0–1, or stops it (null). */
+  score(tension: number | null): void;
   /** Re-seeds the phrasing for a run seed and slot index. */
   reseed(seed: string, slot: number): void;
   dispose(): void;
@@ -27,12 +36,17 @@ export interface AudioDirector {
 
 const PLUCK_SECONDS = 2.4;
 const BOWL_SECONDS = 6;
+/** The drum waits this long after a battle starts, under the opening gong. */
+const DRUM_LEAD_IN_MS = 1400;
 
 export function createAudioDirector(engine: AudioEngine): AudioDirector {
   const cache = new Map<string, Float32Array>();
   let rand = presentationRng(1);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let ambientSlot: TimeSlot = 'dawn';
+  let drum: ReturnType<typeof setTimeout> | null = null;
+  let tension = 0;
+  let beat = 0;
 
   const render = (cue: Cue): Float32Array => {
     const sr = engine.sampleRate();
@@ -55,10 +69,32 @@ export function createAudioDirector(engine: AudioEngine): AudioDirector {
     return samples;
   };
 
+  const strike = (patch: StrikePatch, pitch: number): Float32Array => {
+    const sr = engine.sampleRate();
+    // Pitch is quantised so a flurry of slightly different blows shares buffers.
+    const q = Math.round(pitch * 50) / 50;
+    const key = `strike:${patch}:${q}:${sr}`;
+    let samples = cache.get(key);
+    if (!samples) {
+      samples = renderStrike({ patch, sampleRate: sr, pitch: q });
+      cache.set(key, samples);
+    }
+    return samples;
+  };
+
+  const running = () => engine.status().state === 'running';
+
   const play = (cues: readonly Cue[]) => {
-    if (engine.status().state !== 'running') return;
+    if (!running()) return;
     for (const cue of cues) {
       engine.play(render(cue), { delay: cue.delay, gain: cue.gain, pan: cue.pan ?? 0, reverb: cue.patch === 'bowl' ? 0.5 : 0.35 });
+    }
+  };
+
+  const playStrikes = (cues: readonly StrikeCue[]) => {
+    if (!running()) return;
+    for (const cue of cues) {
+      engine.play(strike(cue.patch, cue.pitch), { delay: cue.delay, gain: cue.gain, pan: cue.pan, reverb: cue.patch === 'clang' ? 0.45 : 0.18 });
     }
   };
 
@@ -73,20 +109,51 @@ export function createAudioDirector(engine: AudioEngine): AudioDirector {
     timer = setTimeout(tick, rest * 1000);
   };
 
+  const pulse = () => {
+    const p = drumPulse(tension);
+    if (running()) {
+      // Every fourth beat is accented; when desperate a ghost note follows each beat.
+      const accent = beat % 4 === 0;
+      engine.play(strike('drum', p.pitch), { gain: p.gain * (accent ? 1.15 : 0.85), reverb: 0.22 });
+      if (p.double) engine.play(strike('drum', p.pitch * 1.12), { delay: p.interval * 0.5, gain: p.gain * 0.45, reverb: 0.22 });
+    }
+    beat++;
+    drum = setTimeout(pulse, p.interval * 1000);
+  };
+
+  const stopDrum = () => {
+    if (drum !== null) clearTimeout(drum);
+    drum = null;
+  };
+
   return {
-    handle(events, slot) {
-      for (const e of events) play(cuesFor(e, slot, rand));
+    handle(events, slot, battle) {
+      const blows: BattleEvent[] = [];
+      for (const e of events) {
+        if (e.type === 'battle') blows.push(e.event);
+        else play(cuesFor(e, slot, rand));
+      }
+      if (blows.length > 0 && battle) playStrikes(battleCues(blows, battle));
     },
     ambience(on, slot) {
       ambientSlot = slot;
       if (!on) return stop();
       if (timer === null) timer = setTimeout(tick, 2500);
     },
+    score(t) {
+      if (t === null) return stopDrum();
+      tension = Math.min(1, Math.max(0, t));
+      if (drum === null) {
+        beat = 0;
+        drum = setTimeout(pulse, DRUM_LEAD_IN_MS);
+      }
+    },
     reseed(seed, slot) {
       rand = presentationRng(fnv1a32(`${seed}:${slot}`));
     },
     dispose() {
       stop();
+      stopDrum();
       cache.clear();
     },
   };
