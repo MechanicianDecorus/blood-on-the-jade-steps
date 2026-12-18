@@ -1,16 +1,40 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { devSetSlot, devTeleport } from './core/run/devTools.ts';
+import type { ZoneId } from './core/schema/index.ts';
 import { App } from './ui/App.tsx';
+import { installAudio } from './ui/audio.ts';
 import { installDebugHook } from './ui/debugHook.ts';
 import { devCreation } from './ui/devRun.ts';
-import { gameStore, useAppStore } from './ui/store.ts';
+import { readSceneParams } from './ui/sceneParams.ts';
+import { gameContent, gameStore, useAppStore } from './ui/store.ts';
 
 installDebugHook();
+installAudio();
+
 // Ironman: resume the autosave if there is one. `?run=new` starts the dev quick-start run instead.
-if (new URLSearchParams(window.location.search).get('run') === 'new') {
-  gameStore.getState().newRun(devCreation(useAppStore.getState().seed));
-} else {
-  gameStore.getState().resume();
+const params = readSceneParams(window.location.search);
+const query = new URLSearchParams(window.location.search);
+const game = gameStore.getState();
+if (query.get('run') === 'new') game.newRun(devCreation(useAppStore.getState().seed));
+else game.resume();
+
+// `?scene=diorama` walks straight in (starting the quick-start run if needed);
+// in dev builds `?zone=` (`&at=x,y`) and `?slot=` then patch the run for screenshots and probes.
+if (params.scene === 'diorama') {
+  if (!gameStore.getState().run) gameStore.getState().newRun(devCreation(useAppStore.getState().seed));
+  if (import.meta.env.DEV) {
+    const store = gameStore.getState();
+    if (params.zone !== null) {
+      const r = store.devPatch((run) => devTeleport(run, params.zone as ZoneId, params.at, gameContent));
+      if (!r.ok) console.warn(`?zone=${params.zone}: ${r.reason}`);
+    }
+    if (params.slot !== null) {
+      const r = gameStore.getState().devPatch((run) => devSetSlot(run, params.slot ?? 0));
+      if (!r.ok) console.warn(`?slot=${params.slot}: ${r.reason}`);
+    }
+  }
+  useAppStore.getState().setScene('diorama');
 }
 
 const container = document.getElementById('root');

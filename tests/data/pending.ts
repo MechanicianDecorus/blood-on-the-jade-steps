@@ -6,6 +6,9 @@
  *
  * M1 authored: item.wpn_rusted_dagger, item.manual_nameless_fragment,
  * manual.nameless_fragment (src/data/originGear.ts).
+ * M2 authored: zone.outer_courtyard (src/data/zones.ts, with the Bamboo
+ * Dormitories). The other zones, their obj.* interactables and the NPCs stay
+ * pending until M5.
  */
 export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   // items
@@ -36,7 +39,6 @@ export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   'echo.moon_inheritor',
   'echo.ledger_sight',
   // world
-  'zone.outer_courtyard',
   'zone.contribution_hall',
   'zone.black_market',
   'zone.mountain_gate',

@@ -68,10 +68,12 @@ never disagree about where the player can stand.
 - Material: `MeshStandardMaterial` with `map`, `normalMap` (§3.3), `alphaTest: 0.5`, `transparent: false`.
   Alpha-tested quads sort correctly and **cast and receive shadows**.
 - Shadows: `customDepthMaterial = MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaTest: 0.5 })`,
-  so the shadow is the sprite's silhouette and not a rectangle. Already proven in `DioramaPreview.tsx` at M0.
+  so the shadow is the sprite's silhouette and not a rectangle (`diorama/Billboards.tsx`; first proven at M0).
 - Animation: frames are packed into one atlas row per animation (`rasterizeAtlas`). The UV offset steps at
   `fps` using the engine clock, which hit-stop can pause.
-- Facing: 4 directions. MVP sprites author `S` and `E` only; `N`/`W` mirror via `scale.x = -1`.
+- Facing: 4 directions. The camera looks from the south-east, so `S` and `E` both show a three-quarter
+  **front** and `N` and `W` a three-quarter **back**. MVP sprites author the front view only:
+  `paperDoll.ts` derives the back view from it, and `E`/`W` mirror `S`/`N` via `scale.x = -1`.
 
 ### 3.3 Procedural normal & roughness maps
 

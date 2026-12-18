@@ -8,6 +8,7 @@ import { STORAGE_KEYS, stateHash, type GameCommand } from '../../src/core';
 import { replay } from '../../src/core/run/replay';
 import { tmpKey, memoryStore } from '../../src/ui/bridge/storage';
 import { selectPerceived } from '../../src/ui/bridge/selectors';
+import { devSetSlot, devTeleport } from '../../src/core/run/devTools';
 import { devCreation } from '../../src/ui/devRun';
 import { CAPSULE_KEY, EVENT_BUFFER_CAP, createGameStore } from '../../src/ui/store';
 import { content } from '../helpers/run';
@@ -88,6 +89,22 @@ describe('game store', () => {
     expect(createGameStore({ content, storage: memoryStore() }).getState().resume()).toBe('empty');
     const broken = memoryStore({ [STORAGE_KEYS.run]: '{"schemaVersion":99}' });
     expect(createGameStore({ content, storage: broken }).getState().resume()).toBe('refused');
+  });
+
+  it('devPatch applies a dev patch and drops the capsule; a refused patch changes nothing', () => {
+    const { store, storage } = fresh();
+    store.getState().dispatch(REST);
+    expect(storage.data.has(CAPSULE_KEY)).toBe(true);
+    const before = store.getState().run;
+    expect(store.getState().devPatch((r) => devSetSlot(r, 999)).ok).toBe(false);
+    expect(store.getState().run).toBe(before);
+    expect(store.getState().capsule).not.toBeNull();
+
+    const moved = store.getState().devPatch((r) => devTeleport(r, 'zone.outer_courtyard', null, content));
+    expect(moved.ok).toBe(true);
+    expect(store.getState().run?.world.location.zone).toBe('zone.outer_courtyard');
+    expect(store.getState().capsule).toBeNull();
+    expect(storage.data.has(CAPSULE_KEY)).toBe(false);
   });
 
   it('selectors serve the perceived view, memoised per run', () => {

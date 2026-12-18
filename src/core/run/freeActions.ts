@@ -1,13 +1,13 @@
 /**
  * @module core/run/freeActions
- * Commands that cost no slot (docs/03 §3.1): stepping, equipping, arranging
- * stance loadouts and swallowing pills. Each handler mutates the reducer's
- * private draft and returns null, or returns a denial reason (the reducer then
- * discards the draft). Handlers validate their input defensively: commands
- * come from players, bots and the debug hook.
+ * Commands that cost no slot (docs/03 §3.1): stepping, examining, equipping,
+ * arranging stance loadouts and swallowing pills. Each handler mutates the
+ * reducer's private draft and returns null, or returns a denial reason (the
+ * reducer then discards the draft). Handlers validate their input
+ * defensively: commands come from players, bots and the debug hook.
  *
- * M1 movement stays inside the current zone on walkable tiles; zone exits,
- * heights and interactables arrive with the M2 diorama.
+ * Movement and examining are pure rules in core/world/zones.ts (M2: heights,
+ * stairs, zone exits, interactables); these handlers only apply them.
  */
 import { TOXICITY_MAX } from '../constants.ts';
 import { roll, emit, type EffectContext } from '../rules/context.ts';
@@ -17,15 +17,16 @@ import type {
   Effect,
   EquipSlot,
   Facing,
+  InteractableId,
   ItemInstanceId,
   Loadout,
   RunSaveState,
   Stance,
   StanceSlot,
   TechniqueId,
-  ZoneDef,
 } from '../schema/index.ts';
 import { FACINGS, STANCES } from '../schema/index.ts';
+import { examineInteractable, examineKey, tryStep } from '../world/zones.ts';
 import { findInstance } from './selectors.ts';
 
 export const EQUIP_SLOTS: readonly EquipSlot[] = ['weapon', 'relic0', 'relic1', 'belt0', 'belt1', 'belt2', 'belt3'];
@@ -34,28 +35,32 @@ export const STANCE_SLOTS: readonly StanceSlot[] = ['technique0', 'technique1', 
 /** Pill saturation (docs/04 §6.3): at toxicity ≥ 90 each further pill risks Qi Deviation. */
 export const PILL_SATURATION = { atLeast: 90, chance: 0.5 } as const;
 
-const STEP: Readonly<Record<Facing, { readonly dx: number; readonly dy: number }>> = {
-  n: { dx: 0, dy: -1 },
-  e: { dx: 1, dy: 0 },
-  s: { dx: 0, dy: 1 },
-  w: { dx: -1, dy: 0 },
-};
-
-export function isWalkable(zone: ZoneDef, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= zone.map.width || y >= zone.map.height) return false;
-  const key = zone.map.terrain[y]?.[x];
-  return key !== undefined && zone.map.legend[key]?.walkable === true;
-}
-
 export function step(draft: RunSaveState, ctx: EffectContext, dir: Facing): string | null {
   if (!FACINGS.includes(dir)) return 'unknown direction';
-  const loc = draft.world.location;
-  loc.facing = dir;
-  const zone = ctx.content.zones.find(loc.zone);
-  const x = loc.tile.x + STEP[dir].dx;
-  const y = loc.tile.y + STEP[dir].dy;
-  if (zone && isWalkable(zone, x, y)) loc.tile = { x, y };
-  emit(ctx, { type: 'moved', zone: loc.zone, tile: { ...loc.tile }, facing: dir });
+  const outcome = tryStep(draft, dir, ctx.content);
+  draft.world.location = outcome.location;
+  const loc = outcome.location;
+  if (outcome.kind === 'exited') emit(ctx, { type: 'zone_entered', zone: loc.zone });
+  emit(ctx, { type: 'moved', zone: loc.zone, tile: { ...loc.tile }, facing: loc.facing });
+  return null;
+}
+
+/** `interact` in M2: a free examine of an interactable within reach. */
+export function interact(draft: RunSaveState, ctx: EffectContext, target: InteractableId): string | null {
+  if (typeof target !== 'string') return 'unknown interactable';
+  const result = examineInteractable(draft, target, ctx.content);
+  if (!result.ok) return result.reason;
+  const obj = result.interactable;
+  if (result.firstThisSlot) draft.world.slotKeys.push(examineKey(obj.id));
+  emit(ctx, {
+    type: 'examined',
+    target: obj.id,
+    name: obj.name,
+    kind: obj.kind,
+    text: result.text,
+    available: result.available,
+    consumesSlot: result.consumesSlot,
+  });
   return null;
 }
 

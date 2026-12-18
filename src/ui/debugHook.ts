@@ -11,15 +11,28 @@
  *       capsule()   { seed, creation, commands } repro capsule, or null
  *       events()    the stamped event ring buffer; eventSeq() its cursor
  *       dev only:   newRun(overrides?) quick-start · rawRun() the raw save
+ *   M2  renderInfo()  { calls, triangles, frames } of the last rendered frame
+ *       scene()       'title' | 'diorama'
+ *       audio()       { state, muted, voices, sampleRate } of the Web Audio engine
+ *       projectTile(x, y)  page pixel of a tile's walking surface in the current
+ *                     zone (for pixel probes such as the shadow check)
+ *       dev only:   teleport(zone, x?, y?) · setSlot(i): devTools patches that
+ *                   bypass the reducer and drop the repro capsule
  */
 import { CORE_API_VERSION } from '../core/index.ts';
+import type { AudioStatus } from '../audio/engine.ts';
 import type { CreateRunResult } from '../core/run/createRun.ts';
+import { devSetSlot, devTeleport, type DevPatch } from '../core/run/devTools.ts';
 import type { ReplayCapsule } from '../core/run/replay.ts';
 import type { PerceivedRun } from '../core/scrutiny/perceive.ts';
-import type { CreationChoices, DomainEvent, GameCommand, RunSaveState } from '../core/schema/index.ts';
+import type { CreationChoices, DomainEvent, GameCommand, RunSaveState, ZoneId } from '../core/schema/index.ts';
+import { standPoint } from '../engine/diorama/plan.ts';
+import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
+import { audioStatus } from './audio.ts';
 import { selectPerceived } from './bridge/selectors.ts';
 import { devCreation } from './devRun.ts';
-import { gameStore, useAppStore, type StampedEvent } from './store.ts';
+import type { SceneKind } from './sceneParams.ts';
+import { gameContent, gameStore, useAppStore, type StampedEvent } from './store.ts';
 
 export interface BojsDebugHook {
   readonly coreApiVersion: string;
@@ -32,10 +45,19 @@ export interface BojsDebugHook {
   capsule(): ReplayCapsule | null;
   events(): readonly StampedEvent[];
   eventSeq(): number;
+  renderInfo(): RenderInfo;
+  scene(): SceneKind;
+  audio(): AudioStatus;
+  /** `dx`, `dz` (0–1) pick a point within the tile; the centre by default. */
+  projectTile(x: number, y: number, dx?: number, dz?: number): { x: number; y: number } | null;
   /** Dev builds only. */
   newRun?(overrides?: Partial<CreationChoices>): CreateRunResult;
   /** Dev builds only: hidden truth included. Never use it to drive gameplay. */
   rawRun?(): RunSaveState | null;
+  /** Dev builds only: move to a zone (its spawn unless x and y are given). */
+  teleport?(zone: ZoneId, x?: number, y?: number): DevPatch;
+  /** Dev builds only: jump the calendar to slot i (0 = Day 1 Dawn). */
+  setSlot?(slot: number): DevPatch;
 }
 
 declare global {
@@ -55,10 +77,23 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     capsule: () => gameStore.getState().capsule,
     events: () => gameStore.getState().events,
     eventSeq: () => gameStore.getState().eventSeq,
+    renderInfo,
+    scene: () => useAppStore.getState().scene,
+    audio: audioStatus,
+    projectTile: (x, y, dx = 0.5, dz = 0.5) => {
+      const run = gameStore.getState().run;
+      const zone = gameContent.zones.find(selectPerceived(run)?.world.location.zone ?? 'zone.outer_courtyard');
+      if (!zone) return null;
+      const [, wy] = standPoint(zone, { x, y });
+      return projectWorld(x + dx, wy, y + dz);
+    },
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });
     hook.rawRun = () => gameStore.getState().run;
+    hook.teleport = (zone, x, y) =>
+      gameStore.getState().devPatch((run) => devTeleport(run, zone, x === undefined || y === undefined ? null : { x, y }, gameContent));
+    hook.setSlot = (slot) => gameStore.getState().devPatch((run) => devSetSlot(run, slot));
   }
   window.__BOJS__ = hook;
 }

@@ -2267,6 +2267,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
+import type { InteractableKind } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -2370,6 +2371,16 @@ export type DomainEvent =
   | { readonly type: 'day_began'; readonly day: Day; readonly moon: MoonPhase; readonly weather: Weather }
   | { readonly type: 'moved'; readonly zone: ZoneId; readonly tile: TilePos; readonly facing: Facing }
   | { readonly type: 'zone_entered'; readonly zone: ZoneId }
+  /** A free examine (docs/03 §3.1): public text only; `consumesSlot` marks the ⧗ seal. */
+  | {
+      readonly type: 'examined';
+      readonly target: InteractableId;
+      readonly name: string;
+      readonly kind: InteractableKind;
+      readonly text: string;
+      readonly available: boolean;
+      readonly consumesSlot: boolean;
+    }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
   | { readonly type: 'dialogue_closed' }
   | { readonly type: 'scrutiny'; readonly perceived: PerceivedVerdict; readonly text: string }
@@ -3003,7 +3014,6 @@ import type {
   SetbackDef,
   TechniqueDef,
   TraitDef,
-  ZoneDef,
 } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
@@ -3630,89 +3640,8 @@ export const SAMPLE_FATE_TAGS: readonly FateTagDef[] = [
 ];
 
 // ── World ────────────────────────────────────────────────────────────────────
-const DORM_LEGEND = {
-  '#': { terrain: 'wall', walkable: false },
-  '.': { terrain: 'wood_deck', walkable: true, roof: 'dorm_hall' },
-  ',': { terrain: 'packed_earth', walkable: true },
-  b: { terrain: 'bamboo', walkable: false },
-  '=': { terrain: 'stairs', walkable: true },
-  '~': { terrain: 'shallow_water', walkable: false },
-} as const;
-
-export const SAMPLE_ZONES: readonly ZoneDef[] = [
-  {
-    id: 'zone.bamboo_dormitories',
-    name: 'Bamboo Dormitories (excerpt)',
-    hanzi: '竹舍',
-    summary: 'Rows of bamboo cells on a low terrace. Your mat, your locked chest, thin walls.',
-    map: {
-      width: 16,
-      height: 10,
-      legend: DORM_LEGEND,
-      terrain: [
-        'bbbbbbbbbbbbbbbb',
-        'b##############b',
-        'b#............#b',
-        'b#............#b',
-        'b######==######b',
-        'b,,,,,,,,,,,,,,b',
-        'b,,,,~~~,,,,,,,b',
-        'b,,,,~~~,,,,,,,,',
-        'b,,,,,,,,,,,,,,,',
-        'bbbbbbbbbbbbbbbb',
-      ],
-      heights: [
-        '4444444444444444',
-        '4333333333333334',
-        '4222222222222224',
-        '4222222222222224',
-        '4222222112222224',
-        '4111111111111114',
-        '4111100011111114',
-        '4111100011111111',
-        '4111111111111111',
-        '4444444444444444',
-      ],
-    },
-    props: [
-      { prop: 'meditation_mat', at: { x: 4, y: 3 } },
-      { prop: 'paper_lantern', at: { x: 7, y: 5 } },
-      { prop: 'stone_basin', at: { x: 6, y: 7 } },
-    ],
-    interactables: [
-      {
-        id: 'obj.dorm_meditation_mat',
-        name: 'Your Meditation Mat',
-        kind: 'activity',
-        at: { x: 4, y: 3 },
-        prop: 'meditation_mat',
-        activity: 'cultivate',
-        minigame: 'qi_gathering',
-      },
-      {
-        id: 'obj.dorm_thin_wall',
-        name: 'Thin Bamboo Wall',
-        kind: 'examine',
-        at: { x: 12, y: 2 },
-        examineText: 'Voices carry through the slats at night.',
-        check: {
-          domain: 'social',
-          concealment: 35,
-          reveal: 'Zhao Tiehan, whispering: "the needle goes in the hilt wrap, not the guard."',
-          suspicion: 'Two voices, low and urgent. You catch "hilt" and "tomorrow".',
-          deceived: 'Just someone snoring.',
-          onReveal: [{ kind: 'quest_stage', quest: 'quest.spiked_blade', stage: 'overheard' }],
-          onSuspicion: [],
-        },
-        available: { kind: 'time_slot', slots: ['night'] },
-      },
-    ],
-    exits: [{ tiles: [{ x: 15, y: 7 }, { x: 15, y: 8 }], to: 'zone.outer_courtyard', arrive: { x: 1, y: 10 }, facing: 'e' }],
-    arena: 'arena.back_alley',
-    spawn: { x: 13, y: 7 },
-    ambience: 'dormitory',
-  },
-];
+// Zones moved to src/data/zones.ts at M2 (the Bamboo Dormitories and the Outer
+// Courtyard); the remaining six zones arrive with M5.
 
 export const SAMPLE_NPCS: readonly NpcDef[] = [
   {

@@ -10,7 +10,7 @@
  * reason names the milestone that delivers a missing feature). Content bugs and
  * broken invariants still throw `InvariantError`: they must fail loudly.
  *
- * Free actions (step, equip, slot_technique, use_item) never advance the slot
+ * Free actions (step, interact, equip, slot_technique, use_item) never advance the slot
  * unless content explicitly fires `consume_slot`. While an activity is pending,
  * only its resolution commands and `abandon_run` are accepted.
  */
@@ -19,7 +19,7 @@ import { clampVitals } from '../rules/vitals.ts';
 import type { ContentDB, DomainEvent, GameCommand, RunSaveState } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { commitActivity, expeditionChoice } from './activities.ts';
-import { equip, slotTechnique, step, useItem } from './freeActions.ts';
+import { equip, interact, slotTechnique, step, useItem } from './freeActions.ts';
 import { autoResolveMinigame } from './minigameStub.ts';
 import { endSlot } from './pipeline.ts';
 
@@ -29,7 +29,6 @@ export interface ReduceResult {
 }
 
 const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
-  interact: 'interacting with the world arrives with the M2 diorama',
   talk: 'dialogue arrives with the M6 cRPG layer',
   choose: 'dialogue arrives with the M6 cRPG layer',
   scrutinize: 'scrutiny arrives with M5',
@@ -60,6 +59,8 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
   switch (cmd.type) {
     case 'step':
       return step(draft, ctx, cmd.dir);
+    case 'interact':
+      return interact(draft, ctx, cmd.target);
     case 'equip':
       return equip(draft, ctx, cmd.item, cmd.slot);
     case 'slot_technique':
@@ -75,7 +76,6 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
     case 'abandon_run':
       endRun(draft, ctx, 'abandoned', 'abandoned by the disciple');
       return null;
-    case 'interact':
     case 'talk':
     case 'choose':
     case 'scrutinize':
