@@ -16,12 +16,14 @@ export const ENEMIES: readonly EnemyDef[] = [
     realmLayer: 3,
     element: 'metal',
     stats: { maxHp: 200, maxQi: 60, maxPosture: 70, attack: 28, defense: 14, qiAttack: 14, qiDefense: 8, speed: 18 },
-    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab'],
+    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab', 'intent.yin_qi_palm'],
     ai: {
       kind: 'rules',
       rules: [
         // Punishes turtling: two turns in Guard invites the feint.
         { when: { kind: 'target_stance', stance: 'guard', heldTurns: 2 }, intent: 'intent.feint_leg_sweep', weight: 6 },
+        // A half-remembered sect palm for anyone dancing in Cloud Footwork.
+        { when: { kind: 'target_stance', stance: 'evade', heldTurns: 1 }, intent: 'intent.yin_qi_palm', weight: 4 },
         { when: { kind: 'target_stance', stance: 'sword', heldTurns: 1 }, intent: 'intent.fierce_sabre_cleave', weight: 4 },
         { when: { kind: 'self_hp_below', ratio: 0.3 }, intent: 'intent.fierce_sabre_cleave', weight: 5 },
       ],
