@@ -85,20 +85,49 @@ export const CAULDRON: PixelArtDef = propArt(
   { emissive: ['L', 'l'] },
 );
 
-/** A raised herb bed: a timber kerb full of spirit herbs. */
+/**
+ * A terraced herb bed seen from above (a ground decal, like the meditation mat):
+ * a timber kerb, dark tilled soil, furrows and rows of spirit-herb tufts.
+ */
 export const HERB_BED: PixelArtDef = propArt(
   'sprite.prop_herb_bed',
-  box([
-    '...g.....G....g....G.....g..',
-    '..gGg...gGg..gGg..gGg...gGg.',
-    '.gGgGg.gGgGggGgGggGgGg.gGgGg',
-    'gGgfGgggGgGgGgfGgGgGgggGgfGg',
-    'oooooooooooooooooooooooooooo',
-    'oWWWWWWWWWWWWWWWWWWWWWWWWWwo',
-    'owwwwwwwwwwwwwwwwwwwwwwwwwwo',
-    'oooooooooooooooooooooooooooo',
-  ]),
-  { ...INK, ...WOOD, g: '#4f8a4a', G: '#7dba5e', f: '#e8d36a' },
+  [
+    'oooooooooooooooooooooooooooooooo',
+    'oWWWWWwWWWWWWwWWWWWWwWWWWWWwWWWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWeGgeeGgeeGgeeGgeeGgeeGgeeGgeWo',
+    'oWeggeeggeeggeeggeeggeeggeeggeWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeewo',
+    'owEEEEEEEEEEEEEEEEEEEEEEEEEEEEWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWeGgeeGgeeGgeeGgeeGgeeGgeeGgeWo',
+    'oWeggeeggeeggeeggeeggeeggeeggeWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWEEEEEEEEEEEEEEEEEEEEEEEEEEEEWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeewo',
+    'oweGgeeGgeeGgeeGgeeGgeeGfeeGgeWo',
+    'oWeggeeggeeggeeggeeggeeggeeggeWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWEEEEEEEEEEEEEEEEEEEEEEEEEEEEWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWeGgeeGgeeGfeeGgeeGgeeGgeeGgeWo',
+    'oWeggeeggeeggeeggeeggeeggeegfewo',
+    'oweeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWEEEEEEEEEEEEEEEEEEEEEEEEEEEEWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWeGgeeGgeeGgeeGgeeGgeefgeeGgeWo',
+    'oWeggeeggeeggeegfeeggeeggeeggeWo',
+    'oWeeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWEEEEEEEEEEEEEEEEEEEEEEEEEEEEwo',
+    'oweeeeeeeeeeeeeeeeeeeeeeeeeeeeWo',
+    'oWeGgeeGgeefgeeGgeeGgeeGgeeGgeWo',
+    'oWegfeeggeeggeeggeeggeeggeefgeWo',
+    'oWWWWwWWWWWWwWWWWWWwWWWWWWwWWWWo',
+    'oooooooooooooooooooooooooooooooo',
+  ],
+  { ...INK, ...WOOD, e: '#4a3a2a', E: '#3a2c20', g: '#4f8a4a', G: '#8cc96a', f: '#e8d36a' },
+  // Anchored a half-tile south of centre: the decal spans its tile and the one north of it.
+  { anchor: { x: 16, y: 24 }, normals: 'sphere', castsShadow: false },
 );
 
 /** Mo's garden stall: a striped awning on poles over a counter of herb baskets. */

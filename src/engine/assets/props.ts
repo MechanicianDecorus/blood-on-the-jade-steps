@@ -50,7 +50,7 @@ const LIST: readonly PropDef[] = [
   sprite('drum'),
   sprite('appraisal_table'),
   sprite('cauldron', { light: EMBER_GLOW }),
-  sprite('herb_bed'),
+  sprite('herb_bed', { billboard: false, castsShadow: false }),
   sprite('garden_stall'),
   sprite('compost_heap'),
   sprite('copy_desk'),

@@ -31,6 +31,9 @@
  *                   do not run the fixed-step loop) · minigameInput(input)
  *                   presses/releases a key (stamped at the next tick) or makes
  *                   a puzzle move
+ *   M5  sect()        the living sect as the UI shows it: the folk in this zone
+ *                     (name, tile, doing, eavesdrop), the shimmering subjects and
+ *                     the open panel (npc card, trade, activity picker, ledger)
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioStatus } from '../audio/engine.ts';
@@ -61,6 +64,8 @@ import { audioStatus } from './audio.ts';
 import { selectPerceived, selectPerceivedSession } from './bridge/selectors.ts';
 import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
+import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
+import { usePanelStore, type SectPanel } from './sect/panelStore.ts';
 import { gameContent, gameStore, minigameDriver, useAppStore, type StampedEvent } from './store.ts';
 
 export interface MinigameProbe {
@@ -138,6 +143,23 @@ export interface BojsDebugHook {
   minigameAdvance?(ticks: number): number;
   /** Dev builds only: a key change (timing; `tick` is ignored, the next tick stamps it) or a puzzle move. */
   minigameInput?(input: MinigameInput | { kind: 'press' | 'release'; key: string }): void;
+  /** The living sect as shown: folk, shimmer subjects and the open panel (perceived only). */
+  sect(): SectProbe;
+}
+
+export interface SectProbe {
+  readonly folk: readonly { readonly id: string; readonly name: string; readonly x: number; readonly y: number; readonly doing: string; readonly eavesdrop: boolean }[];
+  readonly shimmer: readonly string[];
+  readonly panel: SectPanel | null;
+}
+
+function sectProbe(): SectProbe {
+  const view = selectPerceived(gameStore.getState().run);
+  return {
+    folk: folkSpecs(view).map((f) => ({ id: f.id, name: f.name, x: f.tile.x, y: f.tile.y, doing: f.doing, eavesdrop: f.eavesdrop })),
+    shimmer: shimmerSubjects(view),
+    panel: usePanelStore.getState().panel,
+  };
 }
 
 declare global {
@@ -170,6 +192,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     battle: () => selectPerceived(gameStore.getState().run)?.battle ?? null,
     fighters: fighterBoxes,
     minigame: minigameProbe,
+    sect: sectProbe,
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });
