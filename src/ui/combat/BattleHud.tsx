@@ -71,7 +71,7 @@ export function BattleHud({ stage }: { stage: BattleStageView }) {
           {where ? <span className={styles.plaqueWhere}>{where}</span> : null}
         </div>
         <Timeline battle={battle} preview={preview} />
-        <button type="button" className={styles.ghost} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="battle-sound">
+        <button type="button" className={styles.sound} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="battle-sound">
           {muted ? 'Sound off' : 'Sound on'}
         </button>
       </header>

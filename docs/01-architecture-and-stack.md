@@ -212,9 +212,12 @@ animation clock** only. The turn-based sim has already resolved, so the presenta
 | `scene()` → `'title' \| 'diorama'`; `audio()` → `{ state, muted, voices, sampleRate }` | M2 |
 | `projectTile(x, y, dx?, dz?)` → page pixel of a tile's walking surface (pixel probes) | M2 |
 | `teleport(zone, x?, y?)` / `setSlot(i)` (dev only; bypass the reducer and drop the capsule) | M2 |
+| `battle()` → the perceived battle (shown telegraphs only) or null; `fighters()` → each fighter's sprite quad in page pixels | M3 |
+| `startBattle(enc)` / `battleShot(shot \| null)` / `hideFighters(ids)` (dev only; a devTools patch, a held camera shot, fighters off the stage for pixel diffs) | M3 |
 
 URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`, muted) ·
-`?scene=title|diorama` (M2; `battle-test` and `minigame:<kind>` arrive with M3/M4) ·
+`?scene=title|diorama` (M2) · `?scene=battle-test&enc=<EncounterId>&shot=establishing|command|counter`
+(M3, dev: a fresh run straight into a battle; `minigame:<kind>` arrives with M4) ·
 `?zone=<ZoneId>&at=<x>,<y>&slot=<n>` (M2, dev: patch the run) · `?weather=<Weather>` (presentation
 override) · `?mute=1`.
 

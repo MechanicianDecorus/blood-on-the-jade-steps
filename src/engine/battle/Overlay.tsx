@@ -4,7 +4,8 @@
  * owns above the canvas. Over every living combatant: a name plate with HP
  * and posture, and while it telegraphs, the intent banner (斩 heavy in
  * vermilion, 诈 feint amber, 掌 qi violet, 咒 chant teal, 击 strike grey),
- * its shown name and the turns of charge left. Number and glyph pops float up
+ * its shown name and the turns of charge left; a jade ◆ marks whoever acts
+ * now. Number and glyph pops float up
  * where blows land; a red vignette bleeds in on a Qi-deviation backlash.
  * Plain DOM (the engine may not import react-dom), moved every frame.
  */
@@ -144,13 +145,15 @@ export interface PopRequest {
 export interface BattleOverlayProps {
   readonly container: HTMLElement | null;
   readonly combatants: readonly PerceivedCombatant[];
+  /** Whoever acts now: a jade ◆ on their plate. */
+  readonly active: CombatantId | null;
   readonly anchors: ReadonlyMap<CombatantId, THREE.Vector3>;
   readonly director: StageDirector;
   /** Filled by the scene with pops that fired this frame; drained here. */
   readonly pops: PopRequest[];
 }
 
-export function BattleOverlay({ container, combatants, anchors, director, pops }: BattleOverlayProps) {
+export function BattleOverlay({ container, combatants, active, anchors, director, pops }: BattleOverlayProps) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const plates = useRef(new Map<CombatantId, Plate>());
@@ -191,13 +194,16 @@ export function BattleOverlay({ container, combatants, anchors, director, pops }
         p = makePlate(container, c.id);
         plates.current.set(c.id, p);
       }
-      p.name.textContent = c.name;
+      const now = c.id === active;
+      p.name.textContent = now ? `◆ ${c.name}` : c.name;
+      p.name.style.color = now ? '#8ff0c4' : '';
+      p.root.dataset['active'] = now ? '1' : '0';
       p.hp.style.width = `${Math.round((100 * Math.max(0, c.hp)) / Math.max(1, c.stats.maxHp))}%`;
       p.posture.style.width = `${Math.round((100 * Math.max(0, c.posture)) / Math.max(1, c.stats.maxPosture))}%`;
       fillBanner(p.banner, c);
       p.root.dataset['defeated'] = c.defeated ? '1' : '0';
     }
-  }, [combatants, container]);
+  }, [combatants, active, container]);
 
   useFrame((_, delta) => {
     camera.updateMatrixWorld();
@@ -245,7 +251,7 @@ export function BattleOverlay({ container, combatants, anchors, director, pops }
       const big = pop.tone === 'counter' || pop.tone === 'break';
       // Stagger simultaneous pops on one target so they do not print over each other.
       const stack = live.current.filter((l) => l.target === pop.target && l.age < 0.25).length;
-      live.current.push({ el, target: pop.target, x: sx + ((pop.text.length * 7) % 23) - 11, y: sy + 26 - stack * 22, age: 0, life: big ? POP_LIFE.big : POP_LIFE.small });
+      live.current.push({ el, target: pop.target, x: sx + ((pop.text.length * 7) % 23) - 11, y: sy + 52 - stack * 22, age: 0, life: big ? POP_LIFE.big : POP_LIFE.small });
     }
     // Pops run on real time (not the hit-stopped clock): they read as UI.
     const dt = Math.min(delta, 0.1);

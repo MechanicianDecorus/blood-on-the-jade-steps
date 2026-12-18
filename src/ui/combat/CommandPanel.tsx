@@ -12,7 +12,7 @@ import type { PerceivedBattle, PerceivedCombatant, PerceivedPlayerOptions } from
 import type { BattleCommand, CombatantId, CounterOutcome, Stance } from '../../core/schema/index.ts';
 import { STANCES } from '../../core/schema/index.ts';
 import { INTENT_STYLE, STANCE_GLYPH } from '../../engine/battle/stage.ts';
-import styles from './BattleHud.module.css';
+import styles from './CommandPanel.module.css';
 
 const STANCE_NAME: Readonly<Record<Stance, string>> = { sword: 'Sword', guard: 'Guard', evade: 'Evade', disrupt: 'Disrupt' };
 const OUTCOME_LABEL: Readonly<Record<CounterOutcome, string>> = { counter: 'counters', mitigate: 'mitigates', neutral: 'neutral', exposed: 'exposed' };
@@ -74,7 +74,7 @@ function Stances({ player, threat, onCommand }: { player: PerceivedPlayerOptions
             <span className={styles.stanceCost}>{held ? 'held' : cost}</span>
             <span className={`${styles.counterArt} ${counter.disabled ? styles.counterOff : ''}`}>
               {counter.disabled ? '✕ ' : ''}
-              {counter.counterArt ? `${answers} ${counter.name}` : 'stance counter'}
+              {answers ? `${answers} ${counter.name}` : counter.name}
             </span>
             {outcome ? <span className={`${styles.outcome} ${styles[outcome]}`}>{OUTCOME_LABEL[outcome]}</span> : null}
           </button>
@@ -124,7 +124,10 @@ export function CommandPanel({ battle, target, onTarget, onPreview, onCommand }:
             </span>
             {threat.name} readies <b>{threat.telegraph.name}</b>
             {threat.telegraph.chargeLeft > 0 ? ` · ${threat.telegraph.chargeLeft} turn${threat.telegraph.chargeLeft === 1 ? '' : 's'} to charge` : ' · next turn'}
-            <span className={styles.threatHint}>{threat.telegraph.telegraph}</span>
+            {/* Telegraph text is a predicate written to follow the actor's name. */}
+            <span className={styles.threatHint}>
+              {threat.name.split(',')[0]} {threat.telegraph.telegraph}
+            </span>
           </div>
         ) : null}
         <Stances player={player} threat={threat} onCommand={onCommand} />

@@ -11,7 +11,7 @@
  * The scene reads only the perceived battle (the Perception Firewall: a
  * telegraph is its shown face) and the event stream.
  */
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { PerceivedBattle } from '../../core/scrutiny/perceiveBattle.ts';
@@ -31,6 +31,7 @@ import { createSparkField, Sparks } from '../feel/Sparks.tsx';
 import { PostFX } from '../PostFX.tsx';
 import { BattleCamera, createLens } from './BattleCamera.tsx';
 import { Fighters } from './Fighters.tsx';
+import { hideFighters, registerRedraw } from './probe.ts';
 import { BattleOverlay, type PopRequest } from './Overlay.tsx';
 import { planArena, stageActors } from './stage.ts';
 
@@ -75,6 +76,14 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
   const lighting = useMemo(() => resolveLighting(slot, weather, moon, arena.lighting), [slot, weather, moon, arena]);
   const centre = useMemo(() => new THREE.Vector3(arenaPlan.origin.x, 0, arenaPlan.origin.z), [arenaPlan]);
   const bounds = useMemo(() => ({ width: plan.width, depth: plan.depth }), [plan]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    registerRedraw(() => invalidate());
+    return () => {
+      registerRedraw(null);
+      hideFighters([]);
+    };
+  }, [invalidate]);
 
   // Choreograph each new batch against the battle as it stood before it.
   const before = useRef<PerceivedBattle>(battle);
@@ -119,7 +128,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
       <Water plan={plan} uniforms={water} frozen={frozen} />
       <Billboards plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} faceCamera />
       <Framing width={plan.width} depth={plan.depth} />
-      <Fighters actors={actors} telegraphs={telegraphs} active={battle.active} director={director} anchors={anchors} />
+      <Fighters actors={actors} telegraphs={telegraphs} director={director} anchors={anchors} />
       <Sparks field={sparks} />
       <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={centre} frozen={frozen} water={water} flash={flash} arena={arena.lighting} />
       <WeatherParticles weather={weather} width={bounds.width} depth={bounds.depth} frozen={frozen} flash={flash} />
@@ -133,7 +142,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
         shot={shot}
         focus={battle.combatants.find((c) => c.side === 'enemies' && !c.defeated)?.id ?? null}
       />
-      <BattleOverlay container={overlayRoot} combatants={battle.combatants} anchors={anchors} director={director} pops={pops} />
+      <BattleOverlay container={overlayRoot} combatants={battle.combatants} active={battle.active} anchors={anchors} director={director} pops={pops} />
       <PostFX lighting={lighting} frozen={frozen} flash={flash} lens={lens} />
     </group>
   );

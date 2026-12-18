@@ -196,4 +196,9 @@ graph LR
   Dormitories and the Outer Courtyard in HD-2D (WASD/arrows, E/Space to examine, Rest ⧗ to advance the
   slot) through four lighting presets and five weathers, with a guzheng and singing-bowl score. Both zones
   draw about 50 calls and 13k triangles. See docs/08 §3 M2 for what was delivered and its screenshots.
-- Next: **M3: combat.**
+- **Milestone 3: combat.** Complete. The stance-and-telegraph battle runs end to end: a pure, party-ready
+  core (timeline, counter matrix, Counter-Arts, statuses, phantoms), six enemies in eight encounters, and an
+  HD-2D battle stage in three arenas with camera shots, intent banners, hit-stop, sparks, shake and battle
+  sound. Try `npm run dev` with `?scene=battle-test&enc=enc.spar_zhao`. See docs/08 §3 M3 for what was
+  delivered and its screenshots.
+- Next: **M4: minigames and setbacks.**

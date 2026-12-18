@@ -1,6 +1,7 @@
 /**
  * The State Bridge (docs/01 §4, docs/08 M1): dispatch → reduce → event ring
- * buffer (cap 256, monotonic eventSeq) → autosave on slot_advanced/run_ended;
+ * buffer (cap 256, monotonic eventSeq) → autosave on slot_advanced, battle start
+ * and end, and run_ended;
  * the capsule replays to the live state.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,7 +9,7 @@ import { STORAGE_KEYS, stateHash, type GameCommand } from '../../src/core';
 import { replay } from '../../src/core/run/replay';
 import { tmpKey, memoryStore } from '../../src/ui/bridge/storage';
 import { selectPerceived } from '../../src/ui/bridge/selectors';
-import { devSetSlot, devTeleport } from '../../src/core/run/devTools';
+import { devSetSlot, devStartBattle, devTeleport } from '../../src/core/run/devTools';
 import { devCreation } from '../../src/ui/devRun';
 import { CAPSULE_KEY, EVENT_BUFFER_CAP, createGameStore } from '../../src/ui/store';
 import { content } from '../helpers/run';
@@ -105,6 +106,23 @@ describe('game store', () => {
     expect(store.getState().run?.world.location.zone).toBe('zone.outer_courtyard');
     expect(store.getState().capsule).toBeNull();
     expect(storage.data.has(CAPSULE_KEY)).toBe(false);
+  });
+
+  it('autosaves when a battle ends, not on every blow', () => {
+    const { store, storage } = fresh();
+    expect(store.getState().devPatch((r) => devStartBattle(r, 'enc.spar_zhao', content)).ok).toBe(true);
+    const saved = storage.data.get(STORAGE_KEYS.run);
+    let ended = false;
+    for (let i = 0; i < 200 && !ended; i++) {
+      const battle = selectPerceived(store.getState().run)?.battle;
+      const foe = battle?.combatants.find((c) => c.side === 'enemies' && !c.defeated);
+      if (!foe) break;
+      const events = store.getState().dispatch({ type: 'battle', command: { kind: 'basic_attack', target: foe.id } });
+      ended = events.some((e) => e.type === 'battle_ended');
+      if (!ended) expect(storage.data.get(STORAGE_KEYS.run)).toBe(saved);
+    }
+    expect(ended).toBe(true);
+    expect(JSON.parse(storage.data.get(STORAGE_KEYS.run)!).battle).toBeNull();
   });
 
   it('selectors serve the perceived view, memoised per run', () => {

@@ -8,8 +8,9 @@
  *  - `gameStore` / `useGameStore`: the run. `dispatch(cmd)` → core `reduce` →
  *    append events to a 256-entry ring buffer with a monotonic `eventSeq`
  *    (and keep the last dispatch's events alone, one battle batch) →
- *    autosave on `slot_advanced` and `run_ended` (docs/01 §5). Every dispatched
- *    command, denials included, is logged for the repro capsule.
+ *    autosave on `slot_advanced`, entering or leaving a battle, and `run_ended`
+ *    (docs/01 §5). Every dispatched command, denials included, is logged for
+ *    the repro capsule.
  *
  * `devPatch` applies a `core/run/devTools` patch (teleport, set slot). Patches
  * bypass the reducer, so the repro capsule is dropped (in memory and storage).
@@ -132,7 +133,7 @@ export interface GameStoreDeps {
   readonly storage: KeyValueStore;
 }
 
-const AUTOSAVE_ON: ReadonlySet<DomainEvent['type']> = new Set(['slot_advanced', 'run_ended']);
+const AUTOSAVE_ON: ReadonlySet<DomainEvent['type']> = new Set(['slot_advanced', 'battle_started', 'battle_ended', 'run_ended']);
 
 function stamp(events: readonly StampedEvent[], seq: number, fresh: readonly DomainEvent[]): StampedEvent[] {
   const next = [...events, ...fresh.map((event, i) => ({ seq: seq + i + 1, event }))];

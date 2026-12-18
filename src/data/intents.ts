@@ -49,7 +49,7 @@ export const INTENTS: readonly IntentDef[] = [
       { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.5 },
     ],
     delayMult: 1.0,
-    telegraph: 'a cold mist gathers in an open palm…',
+    telegraph: 'gathers a cold mist in an open palm…',
     interruptible: false,
   },
   {
@@ -119,7 +119,7 @@ export const INTENTS: readonly IntentDef[] = [
       { kind: 'apply_status', status: 'poison', turns: 2, chance: 0.5 },
     ],
     delayMult: 1.0,
-    telegraph: 'its breath thickens into a green haze…',
+    telegraph: 'breathes out a thickening green haze…',
     interruptible: false,
   },
   {
@@ -174,7 +174,7 @@ export const INTENTS: readonly IntentDef[] = [
       { kind: 'apply_status', status: 'burn', turns: 1, chance: 0.6 },
     ],
     delayMult: 1.0,
-    telegraph: 'heat-shimmer gathers in a cupped palm…',
+    telegraph: 'cups a palm; heat-shimmer gathers in it…',
     interruptible: false,
   },
 
@@ -190,7 +190,7 @@ export const INTENTS: readonly IntentDef[] = [
       { kind: 'apply_status', status: 'poison', turns: 2, chance: 0.8 },
     ],
     delayMult: 0.85,
-    telegraph: 'a glint between two fingers, eyes on your footwork…',
+    telegraph: 'shows a glint between two fingers, eyes on your footwork…',
     interruptible: false,
   },
   {
@@ -204,7 +204,7 @@ export const INTENTS: readonly IntentDef[] = [
       { kind: 'apply_status', status: 'chill', turns: 1, chance: 0.5 },
     ],
     delayMult: 1.0,
-    telegraph: 'the air goes damp and still around one open hand…',
+    telegraph: 'opens one hand; the air around it goes damp and still…',
     interruptible: false,
   },
   {

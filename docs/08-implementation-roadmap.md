@@ -58,7 +58,7 @@
 | Area | Artefacts |
 |------|-----------|
 | Rules | `rules/modifiers.ts` (all sources, `when` filter, highest faction rank only), `conditions.ts`, `effects.ts` (the one mutation path) with `inventory.ts`, `setbacks.ts`, `cultivation.ts`, `vitals.ts`, `context.ts` |
-| Run | `run/createRun.ts` + `creation.ts` (validation), `reduce.ts`, `pipeline.ts` (`endSlot`), `activities.ts`, `freeActions.ts`, `minigameStub.ts`, `battleStub.ts`, `assessmentStub.ts`, `yields.ts`, `selectors.ts`, `invariants.ts`, `replay.ts` |
+| Run | `run/createRun.ts` + `creation.ts` (validation), `reduce.ts`, `pipeline.ts` (`endSlot`), `activities.ts`, `freeActions.ts`, `minigameStub.ts`, `battleStub.ts` (replaced by `run/battle.ts` at M3), `assessmentStub.ts`, `yields.ts`, `selectors.ts`, `invariants.ts`, `replay.ts` |
 | Calendar | `calendar/weather.ts` (Markov table + guarantee post-pass), `calendar/advance.ts` |
 | Character | `character/derive.ts` (docs/05 §3.1), `character/afflictions.ts` |
 | Content | `content/validate.ts` (namespaces, every reference, structural rules); `src/data/contentDb.ts` `buildContentDB()`; authored `setbacks.ts` (5 M1 setbacks), `minigames.ts` (Meridian Circulation), `originGear.ts` |
@@ -132,7 +132,7 @@
 - Deferred: footstep and UI SFX beyond the gong and guzheng (M8); NPC schedules on the map (M5).
 - Under SwiftShader (software GL in CI) the live diorama runs at about 3 fps; checks use `?freeze=1`.
 
-### M3 — Combat
+### M3 — Combat ✅
 **Goal:** the stance-and-telegraph battle, end to end.
 - `core/combat/` (timeline, declare/execute, matrix resolution, formulas, statuses, posture, Flow,
   phantoms, affliction rules). AI kinds.
@@ -149,6 +149,45 @@
 - 2v3 party battles pass.
 - Firewall: no `intent` leak.
 - Playwright: battle boots, enemy-side alpha probe.
+
+**Delivered (M3 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `combat/` `timeline` (CTB, `TIMELINE_BASE` 10,000), `formulas` (damage, pierce-guard, posture, Stagger, Wu Xing riders, Flow), `resolve` (matrix, Counter-Arts incl. the reflected-moon art), `turn` (declare/execute, phantoms, statuses), `ai` (sequence / weighted / rules, ally brains), `player`, `setup`, `stats`, `invariants`; `run/battle.ts` replaces the M1 stub (start, commands, belt items, spars, rewards, loot, lethal defeat); `scrutiny/perceiveBattle.ts` (shown faces only); `devStartBattle`; `CORE_API_VERSION` 0.4.0 |
+| Data | `techniques.ts`, `manuals.ts`, `intents.ts` (telegraphs written as predicates that follow the actor's name), `enemies.ts` (6), `encounters.ts` (8 across 3 arenas), `items.ts` (weapons, talismans, belt pills); `tech.talisman_fireburst` leaves the pending ledger |
+| Assets | `sprites/poses.ts` + `discipleCombat.ts` (stance poses, attack, hurt, stagger, cast), `enemies.ts` (four new enemy sprites, TAPA frames), arena props as sprites (`props/arena.ts`); `arenas.ts`: three 24 × 16 text-authored stages with formation slots, shots and arena lighting |
+| Engine | `battle/` `BattleScene` (stage built by the diorama's own builder), `stage` (pure staging), `Fighters` (sheets, charge rings), `Overlay` (plates, intent banners 斩诈掌咒击, pops, backlash vignette), `BattleCamera` (establishing → command → counter, DepthOfField focus pulls, trauma shake), `probe`; `feel/` `clock` (hit-stop 90 / 140 / +50 ms, 1.15× catch-up), `trauma`, `beats` (choreography), `director`, `Sparks`; `SceneDirector` ink-wash swap that keeps the diorama mounted |
+| Audio | `patches/strike.ts` (parry clang, Qi burst, talisman ignition, impact, war drum); `score/battle.ts` (cues timed to the stage's beats and hit-stops, perceived tension, drum pulse); battle start/end stingers in `score/cues.ts`; the drum replaces the ambient line in battle |
+| UI | `combat/` `BattleHud` (plaque, result hold 胜败遁, toasts), `Timeline` (turn order with hover reorder preview), `CommandPanel` (vitals with the toxicity-capped Qi bar, Flow pips, four stances with cost, Counter-Art and outcome against the incoming telegraph, techniques, belt, wait, flee, targets, log), `useBattleStage`; autosave on battle start and end; `?scene=battle-test&enc=&shot=`; debug hook `battle()`, `fighters()`, dev `startBattle()` / `battleShot()` / `hideFighters()` |
+| Tests | `core/combat/` (timeline, formulas, party 2v3), `core/scrutiny/perceiveBattle` (firewall with phantoms), `data/integrity`, `sim/combat.balance` (1,000 seeds per band), `engine/feel`, `engine/battleStage`, `audio/battle`, `ui/store` (battle autosave); `tests/e2e/battle.spec.ts` |
+
+![The three arenas in the command phase, and the counter shot](./media/m3/arenas.jpg)
+![A live Counter-Art: the counter shot with 反, 崩 and vermilion sparks; then Zhao staggered](./media/m3/counter.jpg)
+
+**M3 notes:**
+- Gate results at close: `npm run verify` green (53 Vitest files, 577 tests; both typechecks; 19 doc
+  mirrors in sync); `npm run test:e2e` 21/21. Every arena and shot draws 46–62 calls and about 8.1k
+  triangles (budget 150 / 120k).
+- Balance (1,000 seeds per band): a perfect telegraph reader wins 100 % of the outer-court spar, the
+  foothill ambush and the Assessment-tier duel; a uniform-random policy wins 28.9 %, 17.0 % and 3.1 %.
+  The gate asks for a gap of at least 50 pp with zero battle-invariant errors.
+- Enemy-side alpha probe: `battle.spec.ts` diffs the canvas with the enemies taken off the stage
+  (`hideFighters`). Over 95 % of the changed pixels lie left of centre, and inside each enemy's sprite quad
+  only part of it changes (alpha-cut sprites, not opaque cards). The hero's diff lies on the right.
+- Hit-stop holds the stage clock, not the HUD: pops and plates run on real time. Battle sound mirrors the
+  stage clock (`stageToReal`), so a clang lands on the frame its sparks fly; a test pins the two timing
+  tables equal.
+- One EffectComposer at a time: the diorama's post stack unmounts while a battle is shown, and the battle
+  swaps TiltShift for a DepthOfField focus pull (half resolution).
+- The ink-wash crossfade is 400 ms (200 ms in, swap under full ink, 200 ms out) and instant under
+  `?freeze=1`. When the core ends a battle with the final blow, the stage holds the last perceived battle
+  for 2.2 s behind the result banner.
+- Screenshots: the 2× captures live in `artifacts/battle/` (written by the spec) and `artifacts/m3/`
+  (git-ignored), with the compact sheets above. `?scene=battle-test&enc=<id>&freeze=1&shot=<shot>`
+  reproduces the frozen ones.
+- Deferred: party allies in the HUD (the engine and staging are party-ready); keyboard shortcuts for
+  commands; the full M8 score.
 
 ### M4 — Minigames & Setbacks
 **Goal:** all five minigames, replayed by core, plus the full setback model.
@@ -283,5 +322,6 @@ each, because they touch disjoint folders.
 | M0 Scaffold & Contracts | ✅ complete |
 | M1 Headless Run Skeleton | ✅ complete |
 | M2 Diorama Slice | ✅ complete |
-| M3 Combat | ⏭ next |
-| M4–M9 | planned |
+| M3 Combat | ✅ complete |
+| M4 Minigames & Setbacks | ⏭ next |
+| M5–M9 | planned |

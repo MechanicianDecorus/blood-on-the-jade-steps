@@ -7,7 +7,8 @@
  * stage director plays beats over it (wind-up and lunge, hurt flash and
  * knock-back, the stagger shudder, the fade of the defeated). Under each
  * fighter sit a soft contact shadow and, while it telegraphs, the charging
- * ring in its intent colour. Head anchors are written for the DOM overlays.
+ * ring in its intent colour. Head anchors are written for the DOM overlays
+ * (whose name plate also marks whoever acts now).
  */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
@@ -19,6 +20,7 @@ import { PX } from '../diorama/Billboards.tsx';
 import { actorOverride, type StageDirector } from '../feel/director.ts';
 import { rasterizeAtlas } from '../sprites/pixelArt.ts';
 import { toTexture } from '../three/textures.ts';
+import { fighterHidden, registerFighter } from './probe.ts';
 import { INTENT_STYLE, type StagedActor } from './stage.ts';
 
 interface Sheet {
@@ -51,13 +53,12 @@ const HEAD_LIFT = 0.25;
 export interface FighterProps {
   readonly actor: StagedActor;
   readonly telegraph: { readonly cls: IntentClass; readonly chargeLeft: number } | null;
-  readonly active: boolean;
   readonly director: StageDirector;
   /** Written every frame: the point above the fighter's head. */
   readonly anchors: Map<CombatantId, THREE.Vector3>;
 }
 
-function Fighter({ actor, telegraph, active, director, anchors }: FighterProps) {
+function Fighter({ actor, telegraph, director, anchors }: FighterProps) {
   const sheet = fighterSheet(actor.sprite);
   const tex = useMemo(() => {
     const t = sheet.tex.clone();
@@ -88,6 +89,7 @@ function Fighter({ actor, telegraph, active, director, anchors }: FighterProps) 
       anchors.delete(actor.id);
     };
   }, [anchors, actor.id, head]);
+  useEffect(() => (mesh.current ? registerFighter(actor.id, actor.side, mesh.current) : undefined), [actor.id, actor.side]);
   const ringColor = telegraph ? INTENT_STYLE[telegraph.cls].color : '#ffffff';
 
   useFrame(({ camera }) => {
@@ -105,7 +107,8 @@ function Fighter({ actor, telegraph, active, director, anchors }: FighterProps) 
 
     const gone = actor.defeated && !director.fades.has(actor.id);
     const opacity = gone ? 0 : o.opacity;
-    node.visible = opacity > 0.01;
+    const offStage = fighterHidden(actor.id);
+    node.visible = opacity > 0.01 && !offStage;
     material.transparent = opacity < 1;
     material.opacity = opacity;
     material.alphaTest = opacity < 1 ? 0.02 : 0.5;
@@ -131,7 +134,7 @@ function Fighter({ actor, telegraph, active, director, anchors }: FighterProps) 
     }
     if (ring.current) {
       ring.current.position.set(x, y + 0.02, z);
-      ring.current.visible = telegraph !== null && !actor.defeated;
+      ring.current.visible = telegraph !== null && !actor.defeated && !offStage;
       ring.current.rotation.y = t * (telegraph && telegraph.chargeLeft > 0 ? 0.9 : 2.2);
       const pulse = 0.55 + 0.35 * Math.sin(t * 5);
       ring.current.children.forEach((c, i) => {
@@ -164,38 +167,22 @@ function Fighter({ actor, telegraph, active, director, anchors }: FighterProps) 
           </mesh>
         ) : null}
       </group>
-      {active ? <ActiveMarker x={actor.position[0]} y={actor.position[1]} z={actor.position[2]} /> : null}
     </group>
-  );
-}
-
-/** A small jade lozenge over whoever acts now. */
-function ActiveMarker({ x, y, z }: { x: number; y: number; z: number }) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.set(x, y + 1.78 + Math.sin(clock.elapsedTime * 3) * 0.04, z);
-  });
-  return (
-    <mesh ref={ref} rotation={[0, 0, Math.PI / 4]}>
-      <planeGeometry args={[0.16, 0.16]} />
-      <meshBasicMaterial color="#7fe0b0" toneMapped={false} side={THREE.DoubleSide} />
-    </mesh>
   );
 }
 
 export interface FightersProps {
   readonly actors: readonly StagedActor[];
   readonly telegraphs: ReadonlyMap<CombatantId, { readonly cls: IntentClass; readonly chargeLeft: number }>;
-  readonly active: CombatantId | null;
   readonly director: StageDirector;
   readonly anchors: Map<CombatantId, THREE.Vector3>;
 }
 
-export function Fighters({ actors, telegraphs, active, director, anchors }: FightersProps) {
+export function Fighters({ actors, telegraphs, director, anchors }: FightersProps) {
   return (
     <group name="fighters">
       {actors.map((a) => (
-        <Fighter key={a.id} actor={a} telegraph={telegraphs.get(a.id) ?? null} active={active === a.id} director={director} anchors={anchors} />
+        <Fighter key={a.id} actor={a} telegraph={telegraphs.get(a.id) ?? null} director={director} anchors={anchors} />
       ))}
     </group>
   );

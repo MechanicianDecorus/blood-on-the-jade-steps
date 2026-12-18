@@ -34,7 +34,7 @@
 | `commands.ts` | §11 | GameCommand, DomainEvent, BattleEvent | docs/01 §4 |
 | `content.ts` + `index.ts` | §12 | Registry, ContentDB, barrel | docs/01 §3.1 |
 | `engine/assets/schema.ts` | §13 | AssetManifest (presentation only) | docs/02 §8 |
-| `src/data/*` | §14 | M0 registries + typed samples | this doc |
+| `src/data/*` | §14 | registries (M0 tables, M2 zones, M3 combat content) + typed samples | this doc |
 
 ## 2. Primitives
 
@@ -2755,7 +2755,12 @@ export interface AssetManifest {
 | `src/data/qualityTiers.ts` | **final** | 5 gear grades (docs/05 §7.3) |
 | `src/data/realms.ts` | **final shape**, tuned at M4 | 9 Qi Condensation layers (docs/04 §1) |
 | `src/data/index.ts` | M0 | registries built with `createRegistry` |
-| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M3–M7). |
+| `src/data/zones.ts` | M2 | the Bamboo Dormitories and the Outer Courtyard (docs/03 §7) |
+| `src/data/techniques.ts`, `manuals.ts`, `intents.ts` | M3 | the disciple's basic set and Counter-Arts, the stance manuals, and every enemy intent. A `telegraph` is a predicate that follows the actor's name ("raises the sabre high…") because the battle log and the HUD print `<name> <telegraph>` (docs/05 §3) |
+| `src/data/enemies.ts`, `encounters.ts` | M3 | 6 enemies (sequence, weighted and rules AI) and 8 encounters across the three arenas (docs/05 §9) |
+| `src/data/items.ts` | M3 | weapons, talismans and belt pills |
+| `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
+| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
 
 ### 14.2 The pending-reference ledger
 
@@ -3053,9 +3058,10 @@ export const REALM_LAYERS: readonly RealmLayerDef[] = [
 
 ### 14.4 Sample content
 
-Each sample is cited by the design docs: the Bandit Cultivator's habit-punishing AI (docs/05 §5.2), the
-doctored Azure Cloud manual (docs/04 §5.2), the Drowned Moon (docs/04 §8), Steward Pang's dialogue and
-*Ledger of Lies* (docs/06 §6.3), and the Bamboo Dormitories map excerpt (docs/03 §7).
+Each sample is cited by the design docs: the doctored Azure Cloud manual copy (docs/04 §5.2), Steward
+Pang's dialogue and *Ledger of Lies* (docs/06 §6.3), and the hidden flaws of forged goods. Content that has
+landed lives in its own registry: the Bamboo Dormitories map in `zones.ts` (M2), and the Bandit
+Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
 
 <!-- mirror: src/data/samples.ts -->
 ```ts
