@@ -48,8 +48,9 @@ export function accuse(draft: RunSaveState, ctx: EffectContext, judge: NpcId, ri
   if (upheld) {
     trace.spent = true;
     exposeRival(draft, ctx, rival, 'player');
-    effects.push({ kind: 'fate_tag', tag: WHISTLEBLOWER });
+    // The reward lands before the tag: Whistleblower's modifier sours LATER Stewardry gains, not this one.
     if (faction) effects.push({ kind: 'standing', faction, delta: ACCUSE_STANDING.upheld });
+    effects.push({ kind: 'fate_tag', tag: WHISTLEBLOWER });
   } else {
     r.paranoia = Math.min(100, r.paranoia + FALSE_ACCUSATION_PARANOIA);
     if (faction) effects.push({ kind: 'standing', faction, delta: ACCUSE_STANDING.backfire });

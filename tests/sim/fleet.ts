@@ -9,8 +9,11 @@ import type { BotName } from '../../tools/lib/bots';
 import { simulateRun, type SimSummary } from '../../tools/lib/sim';
 
 export const FLEET_SEEDS = 1000;
-/** Generous: 1,000 runs take a few seconds; slow CI machines get headroom. */
-export const FLEET_TIMEOUT_MS = 120_000;
+/**
+ * Generous: since M5 a run carries the whole sect (rivals, traces, markets), and three fleets of
+ * 1,000 months share the machine with the rest of the suite: about 80–110 s each under `verify`.
+ */
+export const FLEET_TIMEOUT_MS = 300_000;
 
 export interface FleetReport {
   readonly errors: readonly string[];

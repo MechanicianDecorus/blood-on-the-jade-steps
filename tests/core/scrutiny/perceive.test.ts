@@ -1,6 +1,6 @@
 /**
  * Perception Firewall (docs/01 §4.1): perceived views carry no hidden truth.
- * M1 checks the run snapshot; M5 adds the 1,000-item tell property.
+ * M1 checks the run snapshot; the M5 1,000-seed property is firewall.property.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { applyEffects } from '../../../src/core/rules/effects';
