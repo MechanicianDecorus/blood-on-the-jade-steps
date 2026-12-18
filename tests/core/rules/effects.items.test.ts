@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEffects } from '../../../src/core/rules/effects';
 import type { Effect, HiddenFlaw } from '../../../src/core/schema';
-import { FLAW_HEAVY_METAL } from '../../../src/data/samples';
+import { FLAW_HEAVY_METAL } from '../../../src/data/flaws';
 import { content, frozenRun, newRun } from '../../helpers/run';
 
 const give = (qty: number, extra: Partial<Extract<Effect, { kind: 'give_item' }>> = {}): Effect => ({

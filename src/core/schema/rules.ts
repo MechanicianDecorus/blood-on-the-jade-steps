@@ -5,7 +5,7 @@
  * Spec: docs/07-data-schemas.md §3.
  */
 import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
-import type { RivalAction } from './world.ts';
+import type { RivalAction } from './rivals.ts';
 import type {
   AnyElement,
   Attribute,

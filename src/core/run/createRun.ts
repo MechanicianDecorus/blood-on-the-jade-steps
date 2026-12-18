@@ -11,6 +11,8 @@
  * (mastery 0 techniques learned); starting items and heirloom (provenance
  * 'origin'), the first weapon equipped; full HP and Qi; the first zone's spawn.
  */
+import { restockMerchants } from '../world/merchants.ts';
+import { resolveSchedules } from '../world/schedules.ts';
 import { invariant } from '../assert.ts';
 import { generateWeather } from '../calendar/weather.ts';
 import {
@@ -206,5 +208,8 @@ export function createRun(
   const weapon = run.inventory.items.find((i) => content.items.find(i.def)?.kind === 'weapon');
   if (weapon) run.character.loadout.weapon = weapon.id;
   restoreVitals(run, content);
+  // The world wakes: markets stock their counters, everyone takes their Dawn place.
+  restockMerchants(run, content);
+  resolveSchedules(run, content);
   return { ok: true, run };
 }

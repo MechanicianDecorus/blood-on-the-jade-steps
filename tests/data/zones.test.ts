@@ -1,5 +1,5 @@
 /**
- * M2 gate (docs/08 M2, docs/03 §7): the authored zone maps are legal. Rows are
+ * M2/M5 gate (docs/08 M2, M5, docs/03 §7): all eight zone maps are legal. Rows are
  * rectangular and fully legended, heights are digits, walkable neighbours stay
  * climbable (≤ 1 step, ≤ 2 beside stairs), exits are walkable, bidirectional
  * and land beside the way back, and the spawn reaches every exit, walkable
@@ -15,10 +15,9 @@ import {
   reachableTiles,
   stairsProfile,
   tileAt,
-  validateZone,
-  validateZoneLinks,
 } from '../../src/core/world/zones';
-import { BAMBOO_DORMITORIES, OUTER_COURTYARD, ZONES } from '../../src/data/zones';
+import { validateZone, validateZoneLinks } from '../../src/core/world/zoneValidate';
+import { BAMBOO_DORMITORIES, MARTIAL_GROUNDS, MOUNTAIN_GATE, OUTER_COURTYARD, SCRIPTURE_PAVILION, ZONES } from '../../src/data/zones';
 import { content } from '../helpers/run';
 
 const withRow = (zone: ZoneDef, layer: 'terrain' | 'heights', y: number, x: number, ch: string): ZoneDef => {
@@ -28,9 +27,18 @@ const withRow = (zone: ZoneDef, layer: 'terrain' | 'heights', y: number, x: numb
   return { ...zone, map: { ...zone.map, [layer]: rows } };
 };
 
-describe('M2 zones', () => {
-  it('both zones are in the ContentDB, the dormitories first (new runs start there)', () => {
-    expect(content.zones.all.map((z) => z.id)).toEqual(['zone.bamboo_dormitories', 'zone.outer_courtyard']);
+describe('the eight zones', () => {
+  it('all eight are in the ContentDB, the dormitories first (new runs start there)', () => {
+    expect(content.zones.all.map((z) => z.id)).toEqual([
+      'zone.bamboo_dormitories',
+      'zone.outer_courtyard',
+      'zone.martial_grounds',
+      'zone.herb_garden',
+      'zone.scripture_pavilion',
+      'zone.contribution_hall',
+      'zone.black_market',
+      'zone.mountain_gate',
+    ]);
   });
 
   it.each(ZONES.map((z) => [z.id, z] as const))('%s is legal and fully reachable', (_id, zone) => {
@@ -64,14 +72,78 @@ describe('M2 zones', () => {
     }
   });
 
-  it('exits connect the two zones in both directions, beside the way back', () => {
+  it('exits connect the map of docs/03 §7 in both directions, beside the way back', () => {
     expect(validateZoneLinks(ZONES)).toEqual([]);
-    const [toCourt] = BAMBOO_DORMITORIES.exits;
-    const [toDorm] = OUTER_COURTYARD.exits;
-    expect(toCourt?.to).toBe('zone.outer_courtyard');
-    expect(toDorm?.to).toBe('zone.bamboo_dormitories');
+    const links = (z: ZoneDef) => z.exits.map((e) => e.to).sort();
+    // The Courtyard is the hub; the Dormitories also open onto the Black Market.
+    expect(links(OUTER_COURTYARD)).toEqual(
+      [
+        'zone.bamboo_dormitories',
+        'zone.black_market',
+        'zone.contribution_hall',
+        'zone.herb_garden',
+        'zone.martial_grounds',
+        'zone.mountain_gate',
+        'zone.scripture_pavilion',
+      ].sort(),
+    );
+    expect(links(BAMBOO_DORMITORIES)).toEqual(['zone.black_market', 'zone.outer_courtyard']);
+    for (const z of ZONES.filter((z) => !['zone.outer_courtyard', 'zone.bamboo_dormitories', 'zone.black_market'].includes(z.id)))
+      expect(links(z), z.id).toEqual(['zone.outer_courtyard']);
     // The whole ContentDB agrees (validate.ts runs the same checks).
     expect(validateZoneLinks(content.zones.all)).toEqual([]);
+  });
+
+  it('each zone offers the activities of docs/03 §7', () => {
+    const activities = (z: ZoneDef) => new Set(z.interactables.flatMap((o) => (o.activity ? [o.activity] : [])));
+    const byId = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+    const expected: Record<string, string[]> = {
+      'zone.bamboo_dormitories': ['cultivate', 'rest', 'sect_chore'],
+      'zone.outer_courtyard': ['treatment', 'sect_chore'],
+      'zone.martial_grounds': ['formal_spar', 'sect_chore'],
+      'zone.herb_garden': ['refine_pill', 'sect_chore'],
+      'zone.scripture_pavilion': ['study_scripture', 'sect_chore'],
+      'zone.contribution_hall': ['sect_chore'],
+      'zone.black_market': ['sect_chore'],
+      'zone.mountain_gate': ['expedition', 'sect_chore'],
+    };
+    for (const [id, acts] of Object.entries(expected)) for (const a of acts) expect(activities(byId[id]!), `${id} ${a}`).toContain(a);
+    // Markets stand where their keepers trade.
+    const stalls = ZONES.flatMap((z) => z.interactables.filter((o) => o.kind === 'stall').map((o) => [z.id, o.merchant] as const));
+    expect(stalls).toEqual(
+      expect.arrayContaining([
+        ['zone.herb_garden', 'npc.mo_xianling'],
+        ['zone.herb_garden', 'npc.pill_master_ouyang'],
+        ['zone.contribution_hall', 'npc.steward_pang'],
+        ['zone.black_market', 'npc.lame_feng'],
+      ]),
+    );
+  });
+
+  it('the Moon-Drinking Pool lies on the ninth landing, at the Drowned Moon’s spot', () => {
+    const pool = MOUNTAIN_GATE.interactables.find((o) => o.id === 'obj.moon_drinking_pool');
+    expect(pool?.kind).toBe('qiyu_spot');
+    const qiyu = content.qiyu.get('qiyu.drowned_moon');
+    expect(qiyu.zone).toBe('zone.mountain_gate');
+    for (const t of qiyu.spot) {
+      expect(tileAt(MOUNTAIN_GATE, t.x, t.y)?.walkable, `${t.x},${t.y}`).toBe(true);
+      expect(heightAt(MOUNTAIN_GATE, t.x, t.y)).toBe(9);
+      expect(Math.max(Math.abs(t.x - pool!.at.x), Math.abs(t.y - pool!.at.y))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('the 99 Jade Steps climb flight by flight from the gate plaza to the ninth landing', () => {
+    const rows = [14, 13, 11, 10, 8, 7, 5];
+    const profiles = rows.map((y) => stairsProfile(MOUNTAIN_GATE, 13, y));
+    expect(profiles.map((p) => [p?.low, p?.high, p?.toward])).toEqual([
+      [2, 3, 'n'],
+      [3, 4, 'n'],
+      [4, 5, 'n'],
+      [5, 6, 'n'],
+      [6, 7, 'n'],
+      [7, 8, 'n'],
+      [8, 9, 'n'],
+    ]);
   });
 
   it('the dormitories hold the M2 set pieces', () => {
@@ -81,7 +153,7 @@ describe('M2 zones', () => {
       'obj.dorm_meditation_mat': 'activity',
       'obj.dorm_chest': 'container',
       'obj.dorm_thin_wall': 'examine',
-      'obj.dorm_stone_basin': 'examine',
+      'obj.dorm_stone_basin': 'activity',
     });
     const terrains = new Set(Object.values(z.map.legend).map((t) => t.terrain));
     for (const t of ['bamboo', 'wall', 'wood_deck', 'stairs', 'shallow_water', 'water', 'flagstone'] as const) expect(terrains).toContain(t);
@@ -109,12 +181,24 @@ describe('M2 zones', () => {
     expect(stairsProfile(OUTER_COURTYARD, 12, 14)).toEqual({ low: 2, high: 4, toward: 'n' });
     expect(stairsProfile(OUTER_COURTYARD, 5, 8)).toEqual({ low: 2, high: 4, toward: 'e' });
     expect(stairsProfile(OUTER_COURTYARD, 20, 6)).toEqual({ low: 2, high: 4, toward: 'w' });
+    // The sparring ring and the Pavilion's upper floor.
+    expect(stairsProfile(MARTIAL_GROUNDS, 14, 12)).toEqual({ low: 2, high: 4, toward: 'n' });
+    expect(stairsProfile(MARTIAL_GROUNDS, 10, 8)).toEqual({ low: 2, high: 4, toward: 'e' });
+    expect(stairsProfile(SCRIPTURE_PAVILION, 19, 6)).toEqual({ low: 3, high: 5, toward: 'n' });
   });
 
   it('BFS reach is pinned (a map edit that strands ground fails loudly)', () => {
     const count = (z: ZoneDef) => reachableTiles(z, z.spawn).filter(Boolean).length;
-    expect(count(BAMBOO_DORMITORIES)).toBe(279);
-    expect(count(OUTER_COURTYARD)).toBe(333);
+    expect(Object.fromEntries(ZONES.map((z) => [z.id, count(z)]))).toEqual({
+      'zone.bamboo_dormitories': 283,
+      'zone.outer_courtyard': 352,
+      'zone.martial_grounds': 377,
+      'zone.herb_garden': 310,
+      'zone.scripture_pavilion': 297,
+      'zone.contribution_hall': 337,
+      'zone.black_market': 227,
+      'zone.mountain_gate': 174,
+    });
   });
 });
 
@@ -146,7 +230,10 @@ describe('zone validator catches broken maps', () => {
   it('one-way exits', () => {
     const court = { ...OUTER_COURTYARD, exits: [] };
     expect(validateZoneLinks([dorm, court]).join('\n')).toMatch(/no exit leads back/);
-    expect(validateZoneLinks([dorm])).toEqual([`zone.bamboo_dormitories exit 0 → zone.outer_courtyard: unknown zone`]);
+    expect(validateZoneLinks([dorm])).toEqual([
+      `zone.bamboo_dormitories exit 0 → zone.outer_courtyard: unknown zone`,
+      `zone.bamboo_dormitories exit 1 → zone.black_market: unknown zone`,
+    ]);
     expect(validateZoneLinks([dorm], () => true)).toEqual([]);
   });
 });

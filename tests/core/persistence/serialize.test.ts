@@ -8,7 +8,7 @@ import { createMeta, reduce } from '../../../src/core';
 import { deserializeMeta, deserializeRun, parseJson, serializeMeta, serializeRun } from '../../../src/core/persistence/serialize';
 import { applyEffects } from '../../../src/core/rules/effects';
 import type { GameCommand, RunSaveState } from '../../../src/core/schema';
-import { FLAW_HEAVY_METAL } from '../../../src/data/samples';
+import { FLAW_HEAVY_METAL } from '../../../src/data/flaws';
 import { content, newRun } from '../../helpers/run';
 
 const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };

@@ -45,7 +45,8 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { InteractableKind, SabotageMethod } from './world.ts';
+import type { SabotageMethod } from './rivals.ts';
+import type { InteractableKind } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';

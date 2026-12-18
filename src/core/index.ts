@@ -82,13 +82,13 @@ export {
   standingHeight,
   tileAt,
   tryStep,
-  validateZone,
-  validateZoneLinks,
+  chebyshev,
   type ExamineOutcome,
   type Location,
   type StairsProfile,
   type StepOutcome,
 } from './world/zones.ts';
+export { validateZone, validateZoneLinks } from './world/zoneValidate.ts';
 
 /**
  * Bumped when the public core API changes shape (not content).

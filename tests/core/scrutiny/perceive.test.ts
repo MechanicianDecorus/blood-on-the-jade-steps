@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyEffects } from '../../../src/core/rules/effects';
 import { perceiveItem, perceiveRun } from '../../../src/core/scrutiny/perceive';
 import type { ItemInstance, RunSaveState } from '../../../src/core/schema';
-import { FLAW_HEAVY_METAL, FLAW_POISON_NEEDLE } from '../../../src/data/samples';
+import { FLAW_HEAVY_METAL, FLAW_POISON_NEEDLE } from '../../../src/data/flaws';
 import { content, deepFreeze, draftOf, newRun } from '../../helpers/run';
 
 /** Keys that hold hidden truth and must never appear in a perceived view. */
@@ -92,7 +92,7 @@ describe('perceiveRun', () => {
     run.pending = { kind: 'expedition', expedition: 'exp.misty_foothills', nodes: ['herbs', 'beast', 'shrine'], cursor: 1, ambush: null };
     const view = perceiveRun(deepFreeze(run), content);
     expect(hiddenLeaks(view)).toEqual([]);
-    expect(view.pending).toEqual({ kind: 'expedition', expedition: 'exp.misty_foothills', step: 1, steps: 3 });
+    expect(view.pending).toEqual({ kind: 'expedition', expedition: 'exp.misty_foothills', step: 1, steps: 3, path: ['herbs', 'beast', 'shrine'] });
     expect(JSON.stringify(view)).not.toContain(FLAW_HEAVY_METAL.tell);
   });
 

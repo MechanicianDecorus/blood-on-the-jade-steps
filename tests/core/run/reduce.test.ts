@@ -28,16 +28,26 @@ describe('reduce: routing and denials', () => {
   const run = frozenRun();
 
   const notYet: [GameCommand, string][] = [
-    [{ type: 'talk', npc: 'npc.steward_pang' }, 'M6'],
     [{ type: 'choose', choice: 'x' }, 'M6'],
-    [{ type: 'scrutinize', target: { kind: 'item', item: 'ii.1' } }, 'M5'],
-    [{ type: 'request_appraisal', appraiser: 'npc.steward_pang', item: 'ii.1' } as never, 'M5'],
-    [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'M5'],
-    [{ type: 'sell', merchant: 'npc.steward_pang', item: 'ii.1', qty: 1 } as never, 'M5'],
     [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
   ];
   it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
     expect(deniedReason(run, cmd)).toContain(milestone);
+  });
+
+  // M5 routes the social and trade commands; at Dawn in the Dormitories they are refused
+  // for reasons of the world, not of the milestone.
+  const refused: [GameCommand, string][] = [
+    [{ type: 'talk', npc: 'npc.steward_pang' }, 'Steward Pang Fu is not here'],
+    [{ type: 'eavesdrop', npc: 'npc.sweeper_bai' }, 'Old Sweeper Bai is not here'],
+    [{ type: 'scrutinize', target: { kind: 'item', item: 'ii.999' } }, 'you do not hold that'],
+    [{ type: 'request_appraisal', appraiser: 'npc.steward_pang', item: 'ii.1', payWith: 'spirit_stones' }, 'they do not appraise goods'],
+    [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'Steward Pang Fu is not trading now'],
+    [{ type: 'sell', merchant: 'npc.lame_feng', item: 'ii.1' }, 'Lame Feng is not trading now'],
+    [{ type: 'accuse', judge: 'npc.steward_pang', rival: 'npc.lan_qiuye', evidence: 'tr.1' }, 'Steward Pang Fu is not here'],
+  ];
+  it.each(refused)('denies %j for a reason of the world (M5)', (cmd, reason) => {
+    expect(deniedReason(run, cmd)).toBe(reason);
   });
 
   it.each([null, undefined, 7, 'step', {}, { type: 5 }, { type: 'teleport' }])('denies malformed command %j', (cmd) => {
@@ -69,7 +79,7 @@ describe('reduce: routing and denials', () => {
       'there is no injury to treat',
       'Steward Pang Fu cannot treat Injury',
       'there is no such rival to spar',
-      'stakeouts arrive with the M5 rival simulation',
+      'there is no such place to watch',
       'unknown activity',
     ]);
   });

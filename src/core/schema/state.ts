@@ -42,16 +42,14 @@ import type {
 } from './primitives.ts';
 import type {
   AppraiserBribe,
-  CalendarState,
-  ExpeditionNodeKind,
   LookRecord,
   PendingSabotage,
   PresentNpc,
-  QiyuStatus,
   RivalState,
   StakeoutRecord,
   TraceRecord,
-} from './world.ts';
+} from './rivals.ts';
+import type { CalendarState, ExpeditionNodeKind, QiyuStatus } from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;

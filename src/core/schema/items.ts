@@ -138,6 +138,7 @@ export type ProvenanceSource =
   | 'origin'
   | 'hall'
   | 'black_market'
+  | 'stall'
   | 'loot'
   | 'gift'
   | 'crafted'

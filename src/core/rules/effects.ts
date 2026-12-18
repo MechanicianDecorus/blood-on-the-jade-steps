@@ -19,6 +19,7 @@
  *                 `falsified` on a debit is ignored; ledger −amount
  *   Forged credits are not scaled by `merit_gain` (the ink says what it says).
  */
+import { exposeRival } from '../rivals/expose.ts';
 import { assertNever, invariant } from '../assert.ts';
 import { SKILL_MAX } from '../constants.ts';
 import { netMerit } from '../run/selectors.ts';
@@ -247,11 +248,9 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       if (rival) rival.merit = Math.max(0, rival.merit + Math.round(e.delta));
       return;
     }
-    case 'expose_rival': {
-      const rival = draft.rivals[e.rival];
-      if (rival) rival.exposed = true;
+    case 'expose_rival':
+      exposeRival(draft, ctx, e.rival, 'player');
       return;
-    }
     case 'consume_slot':
       ctx.consumeSlot ??= e.reason;
       return;

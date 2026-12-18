@@ -81,7 +81,7 @@ describe('applyEffects: every variant, zero mutation', () => {
     expect(run.world.knowledge).toContain('know.azure_cloud_inversion');
     expect(run.world.clues).toEqual(['clue.yue_ballad']);
     expect(run.world.quests['quest.ledger_of_lies']).toBe('rumor');
-    expect(run.rivals['npc.zhao_tiehan']).toMatchObject({ merit: 55, exposed: true });
+    expect(run.rivals['npc.zhao_tiehan']).toMatchObject({ merit: 5, falsifiedMerit: 0, exposed: true, exposures: 1 });
     expect(consumeSlot).toBe('test');
     expect(events.map((e) => e.type)).toContain('fate_tag');
   });

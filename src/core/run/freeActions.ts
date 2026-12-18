@@ -16,11 +16,13 @@ import { consumeInstance, unequip } from '../rules/inventory.ts';
 import type {
   Effect,
   EquipSlot,
+  FlagId,
   HiddenFlaw,
   PillDef,
   PillRefinement,
   Facing,
   InteractableId,
+  ItemId,
   ItemInstanceId,
   Loadout,
   RunSaveState,
@@ -30,7 +32,7 @@ import type {
 } from '../schema/index.ts';
 import { FACINGS, STANCES } from '../schema/index.ts';
 import { examineInteractable, examineKey, tryStep } from '../world/zones.ts';
-import { findInstance } from './selectors.ts';
+import { currentDay, findInstance } from './selectors.ts';
 
 export const EQUIP_SLOTS: readonly EquipSlot[] = ['weapon', 'relic0', 'relic1', 'belt0', 'belt1', 'belt2', 'belt3'];
 export const STANCE_SLOTS: readonly StanceSlot[] = ['technique0', 'technique1', 'counter_art', 'passive'];
@@ -138,12 +140,23 @@ export function useItem(draft: RunSaveState, ctx: EffectContext, item: ItemInsta
   if (def.kind === 'talisman') return 'talismans are burned in battle';
   if (def.kind === 'manual') return 'manuals are studied (study_scripture)';
   if (def.kind !== 'pill') return `${def.name} cannot be used`;
+  const daily = def.tags.includes(ONCE_PER_DAY_TAG) ? dailyUseFlag(def.id, currentDay(draft)) : null;
+  if (daily && draft.world.flags.includes(daily)) return `you have already used ${def.name} today`;
 
   const taken: SwallowedPill = { flaws: inst.flaws, refined: inst.refined };
   const saturated = draft.character.afflictions.toxicity >= PILL_SATURATION.atLeast;
   if (!consumeInstance(draft, ctx, inst.id, 1)) return 'you do not have that item';
+  if (daily) draft.world.flags.push(daily);
   applyEffectsTo(draft, [...pillEffects(def.effects, taken.refined), ...ingestion(draft, def, taken, saturated)], ctx);
   return null;
+}
+
+/** Items tagged so (Calm-Heart Incense, docs/04 §6.5) can be used once each day. */
+export const ONCE_PER_DAY_TAG = 'once_per_day';
+
+/** The flag a once-a-day item leaves for the day it was used. */
+export function dailyUseFlag(item: ItemId, day: number): FlagId {
+  return `flag.used:${item}:day${day}`;
 }
 
 /** The instance-level facts of a swallowed pill: hidden flaws and, if refined by the disciple, its quality. */

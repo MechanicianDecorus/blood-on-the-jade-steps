@@ -5,11 +5,15 @@
  * react within a slot to sabotage that happens in it.
  *
  *   0. record the activity that consumed the slot (stats, rest streaks)
- *   1. rivals act                         — M5 (docs/03 §5), nothing in M1
- *   2. pending sabotage lands             — M5
+ *   1. rivals act (core/rivals/simulate.ts, docs/03 §5) on the 'rivals' stream;
+ *      covert acts lay their traces
+ *   2. covert acts land (core/rivals/sabotage.ts): the sect may catch the
+ *      actor, else the effect applies; a stakeout kept this slot then watches
  *   3. if the next slot is Dawn: daily ticks (SetbackDef `natural_decay`
- *      cures, e.g. toxicity −5; merchant restock and quest timers arrive M5/M6)
- *   4. slot += 1                          (schedules M2/M5, Qiyu windows M7)
+ *      cures, e.g. toxicity −5; quest timers arrive M6)
+ *   4. slot += 1; lapsed sabotage and bribes drop; on a new day the markets
+ *      that are due restock (core/world/merchants.ts); schedules resolve
+ *      into `world.present` (core/world/schedules.ts; Qiyu windows M7)
  *   5. world.slotKeys = []; emit day_began (on Dawn), then slot_advanced
  *   6. slot === ASSESSMENT_FIRST_SLOT → the Day 30 Assessment (M1 stub)
  */
@@ -19,6 +23,12 @@ import { ASSESSMENT_FIRST_SLOT } from '../constants.ts';
 import { emit, type EffectContext } from '../rules/context.ts';
 import { applyCure } from '../rules/setbacks.ts';
 import type { RunSaveState, SlotActivity } from '../schema/index.ts';
+import { pruneSabotage } from '../rivals/pendingSabotage.ts';
+import { landAct } from '../rivals/sabotage.ts';
+import { rivalsAct } from '../rivals/simulate.ts';
+import { resolveStakeout } from '../rivals/stakeout.ts';
+import { restockMerchants } from '../world/merchants.ts';
+import { resolveSchedules } from '../world/schedules.ts';
 import { runStubAssessment } from './assessmentStub.ts';
 import { weatherOn } from './selectors.ts';
 
@@ -48,9 +58,16 @@ export function dawnTicks(draft: RunSaveState, ctx: EffectContext): void {
 export function endSlot(draft: RunSaveState, ctx: EffectContext, activity: SlotActivity | null): void {
   if (draft.ended) return;
   recordActivity(draft, activity);
+  const acts = rivalsAct(draft, ctx);
+  for (const act of acts) landAct(draft, ctx, act);
+  resolveStakeout(draft, ctx);
   const step = nextSlot(draft.calendar.slot);
   if (step.newDay) dawnTicks(draft, ctx);
   advanceCalendar(draft, step);
+  pruneSabotage(draft);
+  draft.world.bribes = draft.world.bribes.filter((b) => draft.calendar.slot < b.until);
+  if (step.newDay) restockMerchants(draft, ctx.content);
+  resolveSchedules(draft, ctx.content);
   if (step.newDay) {
     emit(ctx, { type: 'day_began', day: step.day, moon: moonPhaseOf(step.day), weather: weatherOn(draft, step.day) });
   }

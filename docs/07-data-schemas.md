@@ -327,7 +327,7 @@ export type RngState = readonly [number, number, number, number];
  * Spec: docs/07-data-schemas.md §3.
  */
 import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
-import type { RivalAction } from './world.ts';
+import type { RivalAction } from './rivals.ts';
 import type {
   AnyElement,
   Attribute,
@@ -636,6 +636,7 @@ export type ProvenanceSource =
   | 'origin'
   | 'hall'
   | 'black_market'
+  | 'stall'
   | 'loot'
   | 'gift'
   | 'crafted'
@@ -1506,8 +1507,9 @@ Zone maps are text: `terrain` legend rows plus `heights` digit rows (docs/02 §3
 /**
  * @module core/schema/world
  * Calendar, Outer Sect zones (text-authored height maps), NPC schedules,
- * merchants/appraisers, the rival simulation, expeditions, chores and the
- * Fortuitous Encounter (Qiyu). Spec: docs/03 + docs/04 §8 + docs/07 §8.
+ * merchants/appraisers, expeditions, chores and the Fortuitous Encounter
+ * (Qiyu). The rival simulation's types live in rivals.ts. Spec: docs/03 +
+ * docs/04 §8 + docs/07 §8.
  */
 import type { HiddenFlaw, ItemKind } from './items.ts';
 import type { ScrutinyCheckDef, SkillCheckDef } from './narrative.ts';
@@ -1519,7 +1521,6 @@ import type {
   DialogueId,
   EchoId,
   EncounterId,
-  EnemyId,
   ExpeditionId,
   Facing,
   Faction,
@@ -1531,9 +1532,7 @@ import type {
   MoonPhase,
   NpcId,
   QiyuId,
-  QuestId,
   Ratio,
-  RootGrade,
   ScrutinyDomain,
   Skill,
   SlotActivity,
@@ -1546,8 +1545,8 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { RootState } from './character.ts';
 import type { Condition, Effect } from './rules.ts';
+import type { SabotageMethod } from './rivals.ts';
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 export interface CalendarState {
@@ -1683,6 +1682,8 @@ export interface AppraiserProfile {
   readonly feeFavor: number;
   /** 0..100. Below 50 the appraiser can be bribed by rivals to lie. */
   readonly honesty: number;
+  /** The appraisal table: where a rival's bribe leaves its coin purse (docs/03 §5.3). */
+  readonly table: InteractableId;
 }
 
 export interface StockEntry {
@@ -1726,7 +1727,132 @@ export interface NpcDef {
   readonly personality: Personality;
   readonly appraiser?: AppraiserProfile;
   readonly merchant?: MerchantProfile;
+  /** Hears accusations against rivals (Steward Pang, the elders; docs/03 §5.4). */
+  readonly judge?: boolean;
 }
+
+// ── Expeditions & chores ─────────────────────────────────────────────────────
+export type ExpeditionNodeKind = 'herbs' | 'beast' | 'ruins' | 'wanderer' | 'ambush' | 'shrine';
+
+export interface ExpeditionNodeDef {
+  readonly kind: ExpeditionNodeKind;
+  readonly weight: number;
+  readonly encounter?: EncounterId;
+  readonly check?: SkillCheckDef;
+  readonly effects: readonly Effect[];
+  readonly failEffects?: readonly Effect[];
+}
+
+export interface ExpeditionDef {
+  readonly id: ExpeditionId;
+  readonly name: string;
+  readonly minLayer: number;
+  readonly danger: 1 | 2 | 3 | 4 | 5;
+  readonly nodes: IntRange;
+  readonly table: readonly ExpeditionNodeDef[];
+}
+
+export interface ChoreDef {
+  readonly id: ChoreId;
+  readonly name: string;
+  readonly zone: ZoneId;
+  readonly merit: IntRange;
+  readonly skill: Skill | null;
+  readonly skillXp: number;
+  /** Chance the chore surfaces a rumor/eavesdrop opportunity. */
+  readonly rumorChance: Ratio;
+  readonly available?: Condition;
+  readonly risk?: readonly Effect[];
+  /** The chore is played as this minigame (Martial Forms → Body Tempering, docs/04 §4.2). */
+  readonly minigame?: 'body_tempering';
+  /** Sabotage traces this chore lets the disciple see (`copy_ledgers` → `ledger_forgery`), with a look bonus. */
+  readonly uncovers?: { readonly methods: readonly SabotageMethod[]; readonly bonus: number };
+}
+
+// ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────
+export interface QiyuWindow {
+  readonly days: IntRange;
+  readonly slots: readonly TimeSlot[];
+  readonly weathers: readonly Weather[];
+  readonly moons?: readonly MoonPhase[];
+}
+
+export interface InheritanceTrialParams {
+  readonly strokes: number;
+  readonly showTicksPerStroke: Tick;
+  readonly inputWindowTicks: Tick;
+  /** Mistakes tolerated (before clue bonuses). */
+  readonly tolerance: number;
+  /** Total moonlight; the trial fails when it runs out. */
+  readonly moonlightTicks: Tick;
+}
+
+export type InheritanceReward =
+  | { readonly kind: 'manual'; readonly manual: ManualId }
+  | { readonly kind: 'relic'; readonly item: ItemId }
+  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId };
+
+export interface ClueDef {
+  readonly id: ClueId;
+  readonly title: string;
+  readonly text: string;
+  readonly qiyu: QiyuId | null;
+  readonly trialBonus?: { readonly kind: 'tolerance' | 'preview' | 'moonlight'; readonly amount: number };
+  /** Can be retained across reincarnation as a memory echo. */
+  readonly memorable: boolean;
+}
+
+export interface QiyuDef {
+  readonly id: QiyuId;
+  readonly name: string;
+  readonly hanzi: string;
+  readonly zone: ZoneId;
+  readonly spot: readonly TilePos[];
+  readonly interactable: InteractableId;
+  readonly window: QiyuWindow;
+  /** Weather generation must leave ≥1 valid window (docs/03 §2.3). */
+  readonly guaranteeWindow: boolean;
+  readonly clues: readonly ClueId[];
+  readonly trial: InheritanceTrialParams;
+  readonly rewards: readonly InheritanceReward[];
+  readonly onFail: readonly Effect[];
+  readonly echoOnDiscover: EchoId;
+  readonly echoOnSuccess: EchoId;
+}
+
+export type QiyuStatus = 'dormant' | 'triggered' | 'succeeded' | 'failed';
+```
+
+### 8.1 The rival simulation (M5)
+
+Rival profiles and state, the seven sabotage methods, traces and the slot-scoped world records live in
+their own file since M5 (docs/03 §5–§6).
+
+<!-- mirror: src/core/schema/rivals.ts -->
+```ts
+/**
+ * @module core/schema/rivals
+ * The rival simulation (docs/03 §5): rival profiles and state, the seven
+ * sabotage methods, traces (evidence), pending sabotage on the disciple and
+ * bought appraisers; plus the slot-scoped world records of M5 (who stands
+ * where, the stakeout, the disciple's looks). Spec: docs/03 §5–§6, docs/07 §8.
+ */
+import type { RootState } from './character.ts';
+import type { HiddenFlaw } from './items.ts';
+import type { ScrutinyCheckDef } from './narrative.ts';
+import type {
+  EncounterId,
+  EnemyId,
+  IntRange,
+  InteractableId,
+  NpcId,
+  QuestId,
+  Ratio,
+  RootGrade,
+  SlotIndex,
+  TilePos,
+  ZoneId,
+} from './primitives.ts';
 
 // ── Rival simulation ─────────────────────────────────────────────────────────
 export const RIVAL_ACTIONS = [
@@ -1753,6 +1879,41 @@ export const SABOTAGE_METHODS = [
 ] as const;
 export type SabotageMethod = (typeof SABOTAGE_METHODS)[number];
 
+/**
+ * How one sabotage method plays out (docs/03 §5.3): where its trace lies, how
+ * it is found, and what it does. One entry per method in `ContentDB.sabotage`.
+ */
+export interface SabotageMethodDef {
+  readonly method: SabotageMethod;
+  readonly name: string;
+  /** Where the trace lies; `bribe_appraiser` uses the bought appraiser's table instead. */
+  readonly site: InteractableId;
+  /**
+   * How the disciple can find the trace: a look at the site (scrutinize, stakeout),
+   * an eavesdrop in the site's zone, or a chore that `uncovers` the method.
+   */
+  readonly via: 'look' | 'eavesdrop' | 'chore';
+  /** The trace's scrutiny check; a rival's paranoia/5 is added to its concealment. */
+  readonly check: ScrutinyCheckDef;
+  /** Flaws planted on the disciple's things (one is drawn per planting). */
+  readonly flaws?: readonly HiddenFlaw[];
+  /** Pending uses on the disciple (purchases, a copy, an expedition), and for how many days. */
+  readonly uses?: number;
+  readonly days?: number;
+  /** `false_rumor`: standing lost with one faction. */
+  readonly standing?: number;
+  /** `ledger_forgery` and bribes: falsified merit the actor gains. */
+  readonly falsified?: IntRange;
+  /** `hire_ambush`: the fight that replaces the first expedition node. */
+  readonly encounter?: EncounterId;
+  /** Spirit Stones the actor spends (bribes, hired thugs), when they have them. */
+  readonly cost?: number;
+  /** Chance the sect catches the actor in the act (an exposure without the disciple). */
+  readonly caught: Ratio;
+  /** What it does to a RIVAL target. */
+  readonly vsRival: { readonly injury?: number; readonly progress?: number; readonly merit?: number };
+}
+
 export interface RivalDef {
   /** Same id as the rival's NpcDef. */
   readonly id: NpcId;
@@ -1772,6 +1933,8 @@ export interface RivalDef {
     readonly aggression: number;
     readonly methods: readonly SabotageMethod[];
     readonly targeting: 'leader' | 'player' | 'nearest_above';
+    /** Never sabotages unless the disciple betrayed a pact with them (Ren Jiu, docs/06 §6.1). */
+    readonly onlyIfBetrayed?: boolean;
   };
   readonly arc: QuestId | null;
 }
@@ -1865,95 +2028,6 @@ export interface LookRecord {
   readonly slot: SlotIndex;
   readonly verdict: 'genuine' | 'suspicious' | 'flawed';
 }
-
-// ── Expeditions & chores ─────────────────────────────────────────────────────
-export type ExpeditionNodeKind = 'herbs' | 'beast' | 'ruins' | 'wanderer' | 'ambush' | 'shrine';
-
-export interface ExpeditionNodeDef {
-  readonly kind: ExpeditionNodeKind;
-  readonly weight: number;
-  readonly encounter?: EncounterId;
-  readonly check?: SkillCheckDef;
-  readonly effects: readonly Effect[];
-  readonly failEffects?: readonly Effect[];
-}
-
-export interface ExpeditionDef {
-  readonly id: ExpeditionId;
-  readonly name: string;
-  readonly minLayer: number;
-  readonly danger: 1 | 2 | 3 | 4 | 5;
-  readonly nodes: IntRange;
-  readonly table: readonly ExpeditionNodeDef[];
-}
-
-export interface ChoreDef {
-  readonly id: ChoreId;
-  readonly name: string;
-  readonly zone: ZoneId;
-  readonly merit: IntRange;
-  readonly skill: Skill | null;
-  readonly skillXp: number;
-  /** Chance the chore surfaces a rumor/eavesdrop opportunity. */
-  readonly rumorChance: Ratio;
-  readonly available?: Condition;
-  readonly risk?: readonly Effect[];
-  /** The chore is played as this minigame (Martial Forms → Body Tempering, docs/04 §4.2). */
-  readonly minigame?: 'body_tempering';
-}
-
-// ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────
-export interface QiyuWindow {
-  readonly days: IntRange;
-  readonly slots: readonly TimeSlot[];
-  readonly weathers: readonly Weather[];
-  readonly moons?: readonly MoonPhase[];
-}
-
-export interface InheritanceTrialParams {
-  readonly strokes: number;
-  readonly showTicksPerStroke: Tick;
-  readonly inputWindowTicks: Tick;
-  /** Mistakes tolerated (before clue bonuses). */
-  readonly tolerance: number;
-  /** Total moonlight; the trial fails when it runs out. */
-  readonly moonlightTicks: Tick;
-}
-
-export type InheritanceReward =
-  | { readonly kind: 'manual'; readonly manual: ManualId }
-  | { readonly kind: 'relic'; readonly item: ItemId }
-  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId };
-
-export interface ClueDef {
-  readonly id: ClueId;
-  readonly title: string;
-  readonly text: string;
-  readonly qiyu: QiyuId | null;
-  readonly trialBonus?: { readonly kind: 'tolerance' | 'preview' | 'moonlight'; readonly amount: number };
-  /** Can be retained across reincarnation as a memory echo. */
-  readonly memorable: boolean;
-}
-
-export interface QiyuDef {
-  readonly id: QiyuId;
-  readonly name: string;
-  readonly hanzi: string;
-  readonly zone: ZoneId;
-  readonly spot: readonly TilePos[];
-  readonly interactable: InteractableId;
-  readonly window: QiyuWindow;
-  /** Weather generation must leave ≥1 valid window (docs/03 §2.3). */
-  readonly guaranteeWindow: boolean;
-  readonly clues: readonly ClueId[];
-  readonly trial: InheritanceTrialParams;
-  readonly rewards: readonly InheritanceReward[];
-  readonly onFail: readonly Effect[];
-  readonly echoOnDiscover: EchoId;
-  readonly echoOnSuccess: EchoId;
-}
-
-export type QiyuStatus = 'dormant' | 'triggered' | 'succeeded' | 'failed';
 ```
 
 ## 9. Narrative: Checks, Dialogue, Quests, Factions, Knowledge, Echoes, Assessment
@@ -2225,16 +2299,14 @@ import type {
 } from './primitives.ts';
 import type {
   AppraiserBribe,
-  CalendarState,
-  ExpeditionNodeKind,
   LookRecord,
   PendingSabotage,
   PresentNpc,
-  QiyuStatus,
   RivalState,
   StakeoutRecord,
   TraceRecord,
-} from './world.ts';
+} from './rivals.ts';
+import type { CalendarState, ExpeditionNodeKind, QiyuStatus } from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;
@@ -2459,7 +2531,8 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { InteractableKind, SabotageMethod } from './world.ts';
+import type { SabotageMethod } from './rivals.ts';
+import type { InteractableKind } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -2708,7 +2781,15 @@ import type {
   TraitId,
   ZoneId,
 } from './primitives.ts';
-import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world.ts';
+import type { RivalDef, SabotageMethod, SabotageMethodDef } from './rivals.ts';
+import type {
+  ChoreDef,
+  ClueDef,
+  ExpeditionDef,
+  NpcDef,
+  QiyuDef,
+  ZoneDef,
+} from './world.ts';
 
 /** Immutable id-indexed collection. Implementation: core/content/registry.ts. */
 export interface Registry<Id extends string, T extends { readonly id: Id }> {
@@ -2753,6 +2834,8 @@ export interface ContentDB {
   readonly knowledge: Registry<KnowledgeId, KnowledgeDef>;
   readonly echoes: Registry<EchoId, DaoEchoDef>;
   readonly assessment: AssessmentConfig;
+  /** One entry per sabotage method (docs/03 §5.3). */
+  readonly sabotage: Readonly<Record<SabotageMethod, SabotageMethodDef>>;
 }
 ```
 
@@ -2770,6 +2853,7 @@ export * from './combat.ts';
 export * from './character.ts';
 export * from './cultivation.ts';
 export * from './world.ts';
+export * from './rivals.ts';
 export * from './narrative.ts';
 export * from './state.ts';
 export * from './commands.ts';
@@ -3259,60 +3343,20 @@ Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
  */
 import type {
   AssessmentConfig,
-  ChoreDef,
   ClueDef,
   DaoEchoDef,
   DialogueTree,
-  ExpeditionDef,
   FactionDef,
   FateTagDef,
-  HiddenFlaw,
   ItemDef,
-  KnowledgeDef,
-  NpcDef,
   OriginDef,
   QiyuDef,
   QuestDef,
-  RivalDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
-export const FLAW_HEAVY_METAL: HiddenFlaw = {
-  kind: 'heavy_metal',
-  domain: 'alchemical',
-  concealment: 45,
-  severity: 2,
-  consequences: [{ kind: 'setback', setback: 'pill_toxicity', amount: 25, cause: 'cinnabar-laced pill' }],
-  tell: 'A faint mirror-sheen of cinnabar under the coating — mercury salts.',
-  suspicion: 'The coating is a shade too glossy.',
-};
-
-export const FLAW_INVERTED_MERIDIAN: HiddenFlaw = {
-  kind: 'inverted_meridian',
-  domain: 'scriptural',
-  concealment: 55,
-  severity: 3,
-  consequences: [
-    { kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'studied an inverted meridian line' },
-    { kind: 'setback', setback: 'meridian_damage', amount: 1, meridian: 'liver', cause: 'reversed circulation' },
-  ],
-  tell: 'Verse seven routes Qi up the Liver channel — the authentic canon sends it down.',
-  suspicion: 'The ink of the seventh verse is fresher than the rest.',
-};
-
-export const FLAW_POISON_NEEDLE: HiddenFlaw = {
-  kind: 'poison_needle',
-  domain: 'martial',
-  concealment: 50,
-  severity: 2,
-  consequences: [
-    { kind: 'setback', setback: 'injury', amount: 1, cause: 'needle hidden in the sparring hilt' },
-    { kind: 'setback', setback: 'pill_toxicity', amount: 15, cause: 'needle venom' },
-  ],
-  tell: 'A hair-thin needle glints in the hilt wrapping, tip blackened.',
-  suspicion: 'The hilt wrapping has been re-tied by someone else’s hand.',
-};
+// Moved to src/data/flaws.ts at M5 with the market and sabotage flaw pools.
 
 // ── Combat ───────────────────────────────────────────────────────────────────
 // Moved to their own registries at M3: src/data/intents.ts, enemies.ts,
@@ -3457,111 +3501,9 @@ export const SAMPLE_FATE_TAGS: readonly FateTagDef[] = [
 ];
 
 // ── World ────────────────────────────────────────────────────────────────────
-// Zones moved to src/data/zones.ts at M2 (the Bamboo Dormitories and the Outer
-// Courtyard); the remaining six zones arrive with M5.
-
-export const SAMPLE_NPCS: readonly NpcDef[] = [
-  {
-    id: 'npc.steward_pang',
-    name: 'Steward Pang Fu',
-    hanzi: '庞福',
-    title: 'Outer Steward of the Contribution Hall',
-    faction: 'stewardry',
-    sprite: 'sprite.steward_pang',
-    schedule: {
-      base: {
-        dawn: 'absent',
-        morning: { zone: 'zone.contribution_hall', at: { x: 9, y: 4 }, doing: 'tallying merit' },
-        afternoon: { zone: 'zone.contribution_hall', at: { x: 9, y: 4 }, doing: 'assigning chores' },
-        night: {
-          zone: 'zone.black_market',
-          at: { x: 18, y: 6 },
-          doing: 'drinking alone',
-          eavesdrop: {
-            check: { label: 'Listen in', skill: 'subterfuge', attribute: 'agility', difficulty: 45, revealOdds: true },
-            lines: ['"…the Lan girl pays in silver. Silver doesn’t show up in a ledger, does it?"'],
-            effects: [{ kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'rumor' }],
-          },
-        },
-      },
-      overrides: [
-        { when: { kind: 'day_between', min: 29, max: 30 }, slot: 'night', entry: 'absent' },
-      ],
-    },
-    dialogue: 'dlg.steward_pang',
-    personality: { greed: 80, honor: 25, ambition: 55, paranoia: 60 },
-  },
-];
-
-export const SAMPLE_RIVALS: readonly RivalDef[] = [
-  {
-    id: 'npc.zhao_tiehan',
-    archetype: 'Brute',
-    root: { grade: 'dual', state: { def: 'root.dual', elements: ['earth', 'metal'] } },
-    startLayer: 2,
-    startMerit: 40,
-    growth: { cultivationPerSlot: [22, 34], meritPerChore: [15, 25], meritPerSpar: [30, 50] },
-    combatant: 'enemy.rival_zhao_tiehan',
-    weights: {
-      cultivate: 30,
-      chore: 15,
-      alchemy: 0,
-      spar: 25,
-      expedition: 10,
-      bribe: 0,
-      sabotage: 10,
-      scheme: 0,
-      rest: 10,
-    },
-    sabotage: { aggression: 60, methods: ['spike_blade', 'hire_ambush'], targeting: 'nearest_above' },
-    arc: 'quest.spiked_blade',
-  },
-];
-
-export const SAMPLE_CHORES: readonly ChoreDef[] = [
-  {
-    id: 'chore.copy_ledgers',
-    name: 'Copy the Merit Ledgers',
-    zone: 'zone.contribution_hall',
-    merit: [20, 30],
-    skill: 'social_perception',
-    skillXp: 6,
-    rumorChance: 0.25,
-    available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
-  },
-  {
-    id: 'chore.martial_forms',
-    name: 'Drill the Martial Forms',
-    zone: 'zone.outer_courtyard',
-    merit: [15, 25],
-    skill: 'martial_insight',
-    skillXp: 5,
-    rumorChance: 0.1,
-    minigame: 'body_tempering',
-  },
-];
-
-export const SAMPLE_EXPEDITIONS: readonly ExpeditionDef[] = [
-  {
-    id: 'exp.misty_foothills',
-    name: 'Misty Foothills',
-    minLayer: 1,
-    danger: 1,
-    nodes: [3, 4],
-    table: [
-      { kind: 'herbs', weight: 4, effects: [{ kind: 'give_item', item: 'item.herb_dewdrop_grass', qty: 2, source: 'loot' }] },
-      { kind: 'beast', weight: 2, encounter: 'enc.boar_thicket', effects: [] },
-      { kind: 'ambush', weight: 1, encounter: 'enc.foothill_ambush', effects: [] },
-      {
-        kind: 'shrine',
-        weight: 1,
-        check: { label: 'Read the weathered stele', skill: 'scripture_insight', difficulty: 40, revealOdds: true },
-        effects: [{ kind: 'clue', clue: 'clue.stele_rubbing' }],
-        failEffects: [],
-      },
-    ],
-  },
-];
+// Zones moved to src/data/zones/ at M2 and M5. The M0 sample NPC (Steward
+// Pang), rival (Zhao Tiehan), chores and expedition grew into the full M5
+// registries: data/npcs.ts, rivalNpcs.ts, rivals.ts, chores.ts, expeditions.ts.
 
 // ── Fortuitous Encounter: The Drowned Moon ───────────────────────────────────
 export const SAMPLE_CLUES: readonly ClueDef[] = [
@@ -3762,24 +3704,7 @@ export const SAMPLE_FACTIONS: readonly FactionDef[] = [
   },
 ];
 
-export const SAMPLE_KNOWLEDGE: readonly KnowledgeDef[] = [
-  {
-    id: 'know.cinnabar_sheen',
-    name: 'Cinnabar Sheen',
-    kind: 'poison_tell',
-    text: 'Mercury salts leave a mirror-gloss under pill coatings.',
-    scrutinyBonus: { domain: 'alchemical', flaws: ['heavy_metal'], bonus: 20 },
-  },
-  {
-    id: 'know.azure_cloud_inversion',
-    name: 'Azure Cloud Errata',
-    kind: 'scripture_pattern',
-    text: 'Authentic Azure Cloud verses always send Qi down the Liver channel.',
-    scrutinyBonus: { domain: 'scriptural', flaws: ['inverted_meridian'], bonus: 25 },
-    manual: 'manual.azure_cloud_breathing',
-    prefilledCells: 6,
-  },
-];
+// SAMPLE_KNOWLEDGE moved to src/data/knowledge.ts at M5 (scrutiny bonuses, docs/06 §4.2).
 
 export const SAMPLE_ECHOES: readonly DaoEchoDef[] = [
   {
