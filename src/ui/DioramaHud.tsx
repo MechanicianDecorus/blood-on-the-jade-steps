@@ -12,6 +12,7 @@ import type { DomainEvent, GameCommand, Weather } from '../core/schema/index.ts'
 import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
 import { RunPanel } from './RunPanel.tsx';
+import { SectOverlay } from './sect/SectOverlay.tsx';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 import { examineAhead } from './useDioramaControls.ts';
 
@@ -144,7 +145,8 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
         </details>
       </aside>
 
-      <footer className={styles.hint}>WASD / arrows walk · E or Space examine · M sound · click a label to examine it</footer>
+      <SectOverlay />
+      <footer className={styles.hint}>WASD / arrows walk · E or Space examine or speak · M sound · click a label or a name · Esc closes</footer>
     </>
   );
 }

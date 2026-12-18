@@ -97,6 +97,8 @@ export function SceneDirector({ onReady, battle = null, ...scene }: SceneDirecto
     weather,
     moon,
     pose,
+    (scene.folk ?? []).map((f) => `${f.id}@${f.tile.x},${f.tile.y}`).join(','),
+    (scene.shimmer ?? []).join(','),
     b ? `${b.encounter}:${b.turn}:${b.phase}:${b.active}:${b.clock}:${shown?.shot}` : 'explore',
   ].join('|');
   return (

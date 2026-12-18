@@ -14,6 +14,7 @@ import { applyEffects } from '../rules/effects.ts';
 import type { ContentDB, EncounterId, MinigameContext, RunSaveState, SlotActivity, TilePos, ZoneId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { exitAt, isWalkable } from '../world/zones.ts';
+import { resolveSchedules } from '../world/schedules.ts';
 
 export type DevPatch = { readonly ok: true; readonly run: RunSaveState } | { readonly ok: false; readonly reason: string };
 
@@ -29,8 +30,11 @@ export function devTeleport(run: RunSaveState, zoneId: ZoneId, tile: TilePos | n
   return { ok: true, run: next };
 }
 
-/** Jumps the calendar to a slot (0-based, Day 1 Dawn = 0). Refused mid-activity or after the end. */
-export function devSetSlot(run: RunSaveState, slot: number): DevPatch {
+/**
+ * Jumps the calendar to a slot (0-based, Day 1 Dawn = 0). Refused mid-activity
+ * or after the end. Given the content, the sect's folk move to that slot's posts.
+ */
+export function devSetSlot(run: RunSaveState, slot: number, content?: ContentDB): DevPatch {
   if (!Number.isInteger(slot) || slot < 0 || slot >= TOTAL_SLOTS) return { ok: false, reason: `slot ${slot} is outside 0–${TOTAL_SLOTS - 1}` };
   if (run.pending) return { ok: false, reason: 'finish the pending activity first' };
   if (run.battle) return { ok: false, reason: 'not during a battle' };
@@ -38,6 +42,7 @@ export function devSetSlot(run: RunSaveState, slot: number): DevPatch {
   const next = cloneJson(run);
   next.calendar.slot = slot;
   next.world.slotKeys = [];
+  if (content) resolveSchedules(next, content);
   return { ok: true, run: next };
 }
 

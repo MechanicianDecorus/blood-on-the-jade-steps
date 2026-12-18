@@ -5,7 +5,9 @@
  * cutaway fade, the walking player, the time-of-day rig, weather particles,
  * the framing skirt and the diegetic ink labels. The scene only presents: it
  * receives the zone and the perceived location from the UI and reports clicks
- * on labels back through `onExamine`.
+ * on labels back through `onExamine`. Since M5 it also stands the sect's folk
+ * at their scheduled tiles and shimmers what the disciple perceives as
+ * suspicious (engine/diorama/Folk.tsx); both arrive perceived from the UI.
  */
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -15,6 +17,7 @@ import type { ZoneDef } from '../core/schema/world.ts';
 import { resolveLighting } from './assets/lighting.ts';
 import { pixelArt, propDef } from './assets/manifest.ts';
 import { Billboards, createSpriteUniforms, PX } from './diorama/Billboards.tsx';
+import { Folk, type FolkSpec } from './diorama/Folk.tsx';
 import { Framing } from './diorama/Framing.tsx';
 import { Labels, type LabelSpec } from './diorama/Labels.tsx';
 import { Lighting } from './diorama/Lighting.tsx';
@@ -44,7 +47,14 @@ export interface DioramaSceneProps {
    * lights, the labels and the post stack to the battle scene.
    */
   readonly hidden?: boolean;
+  /** NPCs present in this zone this slot (perceived). */
+  readonly folk?: readonly FolkSpec[];
+  /** Subjects the disciple perceives as suspicious: NPC or interactable ids. */
+  readonly shimmer?: readonly string[];
 }
+
+const NO_FOLK: readonly FolkSpec[] = [];
+const NO_SHIMMER: readonly string[] = [];
 
 /** docs/02 §1: 18–26. The far end shows a room and its surroundings at once. */
 const CAMERA_DISTANCE = 26;
@@ -61,7 +71,30 @@ export function labelSpecs(zone: ZoneDef): LabelSpec[] {
   });
 }
 
-export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen, labelRoot, onExamine, hidden = false }: DioramaSceneProps) {
+/** Name tags over the folk: the name, `doing` on hover, the ear when an eavesdrop is possible. */
+export function folkLabels(zone: ZoneDef, folk: readonly FolkSpec[]): LabelSpec[] {
+  return folk.map((f) => {
+    const [x, y, z] = standPoint(zone, f.tile);
+    const art = pixelArt(f.sprite);
+    const tall = art ? art.height / PX : 1.5;
+    return { id: f.id, name: f.name, tile: f.tile, x, y: y + tall + LABEL_LIFT, z, seal: false, detail: f.doing, ear: f.eavesdrop };
+  });
+}
+
+export function DioramaScene({
+  zone,
+  location,
+  slot,
+  weather,
+  moon,
+  pose,
+  frozen,
+  labelRoot,
+  onExamine,
+  hidden = false,
+  folk = NO_FOLK,
+  shimmer = NO_SHIMMER,
+}: DioramaSceneProps) {
   const plan = useMemo(() => planDiorama(zone), [zone]);
   const focus = useMemo(() => {
     // The title (no player) frames the middle of the zone.
@@ -74,7 +107,7 @@ export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen
   const sprites = useMemo(createSpriteUniforms, []);
   const flash = useMemo(() => ({ value: 0 }), []);
   const lighting = useMemo(() => resolveLighting(slot, weather, moon), [slot, weather, moon]);
-  const specs = useMemo(() => labelSpecs(zone), [zone]);
+  const specs = useMemo(() => [...labelSpecs(zone), ...folkLabels(zone, folk)], [zone, folk]);
   const fadeRoot = useRef<THREE.Group>(null);
   const inside = location ? roofOver(zone, location.tile) : null;
   useRoofFade(fadeRoot, inside, frozen);
@@ -89,6 +122,7 @@ export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen
         </group>
         <Water key={`water:${zone.id}`} plan={plan} uniforms={water} frozen={frozen} />
         <Billboards key={`props:${zone.id}`} plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} />
+        <Folk zone={zone} folk={folk} shimmer={shimmer} player={location?.tile ?? null} uniforms={sprites} glow={lighting.lanternMult} />
         {location ? (
           <Player zone={zone} tile={location.tile} facing={location.facing} pose={pose} frozen={frozen} focus={focus} />
         ) : null}
@@ -99,7 +133,7 @@ export function DioramaScene({ zone, location, slot, weather, moon, pose, frozen
         <>
           <CameraRig focus={focus} bounds={bounds} frozen={frozen} distance={CAMERA_DISTANCE} />
           <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} />
-          {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} /> : null}
+          {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} frozen={frozen} /> : null}
           <PostFX lighting={lighting} frozen={frozen} flash={flash} />
         </>
       )}

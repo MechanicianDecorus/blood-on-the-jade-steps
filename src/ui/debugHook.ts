@@ -176,7 +176,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     hook.rawRun = () => gameStore.getState().run;
     hook.teleport = (zone, x, y) =>
       gameStore.getState().devPatch((run) => devTeleport(run, zone, x === undefined || y === undefined ? null : { x, y }, gameContent));
-    hook.setSlot = (slot) => gameStore.getState().devPatch((run) => devSetSlot(run, slot));
+    hook.setSlot = (slot) => gameStore.getState().devPatch((run) => devSetSlot(run, slot, gameContent));
     hook.startBattle = (encounter) => gameStore.getState().devPatch((run) => devStartBattle(run, encounter, gameContent));
     hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
     hook.hideFighters = (ids) => hideFighters(ids as readonly CombatantId[]);

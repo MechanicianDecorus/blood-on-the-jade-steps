@@ -1,0 +1,201 @@
+/* The Living Sect's panels (docs/08 M5): ink-on-parchment cards over the diorama. */
+.card {
+  position: absolute;
+  right: 18px;
+  top: 92px;
+  width: 340px;
+  max-height: calc(100% - 200px);
+  overflow-y: auto;
+  padding: 14px 16px 12px;
+  background: rgba(27, 26, 34, 0.94);
+  color: #efe6cf;
+  border: 1px solid rgba(201, 162, 74, 0.6);
+  border-radius: 3px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  font: 400 13px/1.45 'Noto Serif', Georgia, serif;
+  pointer-events: auto;
+  z-index: 6;
+}
+
+.modal {
+  composes: card;
+  left: 50%;
+  right: auto;
+  top: 70px;
+  width: 560px;
+  transform: translateX(-50%);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.hanzi {
+  color: #c9a24a;
+  font-size: 18px;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.sub {
+  color: #b9ad8c;
+  font-style: italic;
+  font-size: 12px;
+}
+
+.said {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 2px solid #c9a24a;
+  background: rgba(239, 230, 207, 0.06);
+}
+
+.said p {
+  margin: 2px 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+
+.btn {
+  padding: 4px 10px;
+  background: #3a2f2a;
+  color: #efe6cf;
+  border: 1px solid rgba(201, 162, 74, 0.55);
+  border-radius: 2px;
+  font: 600 12px/1.3 'Noto Serif', Georgia, serif;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: #5a3f30;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.close {
+  composes: btn;
+  margin-left: auto;
+  background: transparent;
+}
+
+.seal {
+  display: inline-block;
+  margin-left: 4px;
+  color: #ff9d8a;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0;
+  border-bottom: 1px solid rgba(201, 162, 74, 0.35);
+}
+
+.tab {
+  composes: btn;
+  border-bottom: none;
+  background: transparent;
+}
+
+.tabOn {
+  composes: btn;
+  border-bottom: none;
+  background: #5a3f30;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.table td {
+  padding: 4px 4px;
+  border-bottom: 1px solid rgba(239, 230, 207, 0.08);
+  vertical-align: top;
+}
+
+.price {
+  color: #e8c25a;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.verdict {
+  font-size: 11px;
+  font-style: italic;
+  color: #b9ad8c;
+}
+
+.suspicious {
+  color: #d9b0ff;
+}
+
+.flawed {
+  color: #ff8a7a;
+}
+
+.tracker {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: rgba(27, 26, 34, 0.92);
+  border: 1px solid rgba(201, 162, 74, 0.6);
+  border-radius: 3px;
+  color: #efe6cf;
+  font: 600 12px/1.3 'Noto Serif', Georgia, serif;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.node {
+  padding: 3px 7px;
+  border: 1px solid rgba(239, 230, 207, 0.35);
+  border-radius: 2px;
+  color: #b9ad8c;
+}
+
+.nodeDone {
+  composes: node;
+  color: #6e6858;
+  text-decoration: line-through;
+}
+
+.nodeNow {
+  composes: node;
+  border-color: #e8c25a;
+  color: #fff3cf;
+}
+
+.ledgerBtn {
+  position: absolute;
+  right: 18px;
+  top: 52px;
+  composes: btn;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.small {
+  font-size: 11.5px;
+  color: #b9ad8c;
+}

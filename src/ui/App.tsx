@@ -7,7 +7,8 @@
  * is open, the session screen (ui/minigames, M4). The title shows the
  * Outer Courtyard with no player; entering the sect starts or resumes the run
  * and drops the player into their zone. Before a run exists the calendar shows
- * the M0 preview slot.
+ * the M0 preview slot. Since M5 the diorama carries the sect's folk and the
+ * suspicion shimmer (ui/bridge/world.ts), and the HUD the sect's panels.
  */
 import { useCallback, useMemo } from 'react';
 import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
@@ -16,12 +17,14 @@ import { MANIFEST } from '../engine/assets/manifest.ts';
 import { SceneDirector, type BattleStage } from '../engine/SceneDirector.tsx';
 import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
+import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
 import { BattleHud } from './combat/BattleHud.tsx';
 import { useBattleStage } from './combat/useBattleStage.ts';
 import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
 import { devCreation } from './devRun.ts';
 import { MinigameOverlay } from './minigames/MinigameOverlay.tsx';
 import { RunPanel } from './RunPanel.tsx';
+import { usePanelStore } from './sect/panelStore.ts';
 import { readSceneParams } from './sceneParams.ts';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 import { useDioramaControls } from './useDioramaControls.ts';
@@ -72,8 +75,11 @@ export function App() {
   const weather = weatherOverride ?? view?.calendar.weather ?? 'clear';
   const pose = view?.pending?.kind === 'minigame' && view.pending.activity === 'cultivate' ? 'meditate' : 'auto';
   const examine = useCallback((id: string) => {
-    gameStore.getState().dispatch({ type: 'interact', target: id as `obj.${string}` });
+    if (id.startsWith('npc.')) usePanelStore.getState().open({ kind: 'npc', npc: id as `npc.${string}` });
+    else gameStore.getState().dispatch({ type: 'interact', target: id as `obj.${string}` });
   }, []);
+  const folk = exploring ? folkSpecs(view) : undefined;
+  const shimmer = exploring ? shimmerSubjects(view) : undefined;
 
   return (
     <div className={styles.root}>
@@ -89,6 +95,8 @@ export function App() {
           battle={stage}
           onExamine={examine}
           onReady={markReady}
+          folk={folk}
+          shimmer={shimmer}
         />
       </div>
       {fighting && fight ? (
@@ -119,7 +127,7 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 4
+              seed <code>{seed}</code> · Milestone 5
             </div>
           </aside>
         </>
