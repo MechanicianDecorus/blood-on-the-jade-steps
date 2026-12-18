@@ -130,6 +130,15 @@ are recorded with their tick. When the session ends, the UI dispatches
 `run.pending` and applies the result. The UI cannot fabricate a grade, and every minigame session is a
 reproducible test case.
 
+Since M4 this is `ui/bridge/minigame.ts`, the minigame driver. It opens the same session core will replay
+(`openSession`, from `run.pending.seed`) and steps it with the core sim. Each fixed step calls `tick()`,
+which stamps queued key presses and releases with the tick that consumes them. A key's second change in one
+tick waits for the next, because a sim reads one change per key per tick. Puzzles send one move per step.
+Abandon sends the tick it stopped on as `endTick`, and the replay aborts there too. The UI's session hash
+must equal core's replay (R3): `tests/ui/minigameDriver.test.ts` checks it headlessly and
+`tests/e2e/minigames.spec.ts` checks it through the real controls. Timing games wait on a ready card until
+Begin or Space. Frozen pages (`?freeze=1`) never run the fixed step, and the debug hook advances them.
+
 ### 3.3 Determinism contract
 
 1. **RNG:** `Rng` (xoshiro128**, verified against Vigna's C reference in `tests/core/prng.test.ts`). Seeds
@@ -188,6 +197,10 @@ audio **only** consume views from `core/scrutiny/perceive.ts`, which exposes `pe
   bots and `__BOJS__.state()`.
 - A property test (M5) checks that for 1,000 seeded items, `perceiveItem` never includes a `tell` for an
   unrevealed flaw.
+- M4 adds `perceiveSession` (`core/scrutiny/perceiveMinigame.ts`). A minigame view carries the tells a
+  character could see, and nothing else: ash smoke over a bad herb, a gauge needle that sticks, the shimmer
+  of fresh ink on a doctored verse row, a vermilion outline once the flaw is known. It never carries the
+  herb's flaw, the true lattice or the doctoring itself.
 - `DomainEvent`s are designed firewall-safe. For example, `scrutiny` carries the *perceived* verdict, never
   the outcome.
 
@@ -214,10 +227,14 @@ animation clock** only. The turn-based sim has already resolved, so the presenta
 | `teleport(zone, x?, y?)` / `setSlot(i)` (dev only; bypass the reducer and drop the capsule) | M2 |
 | `battle()` → the perceived battle (shown telegraphs only) or null; `fighters()` → each fighter's sprite quad in page pixels | M3 |
 | `startBattle(enc)` / `battleShot(shot \| null)` / `hideFighters(ids)` (dev only; a devTools patch, a held camera shot, fighters off the stage for pixel diffs) | M3 |
+| `minigame()` → the open session: kind, tier, clock, done, `hash` (R3), input log, `endTick`, the perceived view and the outcome once resolved | M4 |
+| `startMinigame(kind, tier?)` / `minigameAdvance(ticks)` → clock / `minigameInput(input)` (dev only; a devTools patch, fixed steps by hand, a key change or move through the driver) | M4 |
 
 URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`, muted) ·
 `?scene=title|diorama` (M2) · `?scene=battle-test&enc=<EncounterId>&shot=establishing|command|counter`
-(M3, dev: a fresh run straight into a battle; `minigame:<kind>` arrives with M4) ·
+(M3, dev: a fresh run straight into a battle) · `?scene=minigame:<kind>&tier=<1–5>` (M4, dev: a fresh run
+with that session open; meridian clears two blockages, pill refines the Qi Gathering Pill, scripture
+studies the outer-sect sword manual) ·
 `?zone=<ZoneId>&at=<x>,<y>&slot=<n>` (M2, dev: patch the run) · `?weather=<Weather>` (presentation
 override) · `?mute=1`.
 

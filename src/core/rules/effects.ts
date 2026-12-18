@@ -172,7 +172,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       gainCultivation(draft, ctx, e.amount);
       return;
     case 'tempering':
-      gainTempering(draft, e.amount);
+      gainTempering(draft, ctx, e.amount);
       return;
     case 'skill_xp': {
       if (!(e.amount > 0)) return;

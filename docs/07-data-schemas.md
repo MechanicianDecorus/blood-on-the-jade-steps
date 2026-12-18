@@ -2339,6 +2339,7 @@ import type {
   ItemId,
   ItemInstanceId,
   ManualId,
+  Meridian,
   MinigameKind,
   MoonPhase,
   NpcId,
@@ -2486,10 +2487,13 @@ export type DomainEvent =
   | { readonly type: 'item_lost'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }
   | { readonly type: 'setback'; readonly setback: SetbackKind; readonly amount: number; readonly cause: string }
-  | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number }
+  /** `meridian` names the channel a meridian_damage cure eased. */
+  | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number; readonly meridian?: Meridian }
   /** A skill check rolled outside dialogue (the Dawn still-heart meditation). */
   | { readonly type: 'check'; readonly label: string; readonly passed: boolean }
   | { readonly type: 'cultivation'; readonly gain: number; readonly layer: number; readonly progress: number }
+  /** Body Tempering progress (docs/04 §4.2): `stage` 0–5, `progress` toward the next. */
+  | { readonly type: 'tempering'; readonly gain: number; readonly stage: number; readonly progress: number }
   | { readonly type: 'bottleneck'; readonly layer: number }
   | { readonly type: 'breakthrough'; readonly layer: number }
   | { readonly type: 'minigame_started'; readonly minigame: MinigameKind | 'inheritance_trial'; readonly tier: number }
@@ -2806,7 +2810,11 @@ export interface AssetManifest {
 | `src/data/zones.ts` | M2 | the Bamboo Dormitories and the Outer Courtyard (docs/03 §7) |
 | `src/data/techniques.ts`, `manuals.ts`, `intents.ts` | M3 | the disciple's basic set and Counter-Arts, the stance manuals, and every enemy intent. A `telegraph` is a predicate that follows the actor's name ("raises the sabre high…") because the battle log and the HUD print `<name> <telegraph>` (docs/05 §3) |
 | `src/data/enemies.ts`, `encounters.ts` | M3 | 6 enemies (sequence, weighted and rules AI) and 8 encounters across the three arenas (docs/05 §9) |
-| `src/data/items.ts` | M3 | weapons, talismans and belt pills |
+| `src/data/items.ts` | M3, grown at M4 | weapons, talismans, belt pills, herbs (`item.herb_jade_lotus` among them), refined pills (`item.pill_heart_protecting`…) and manual copies, including doctored ones |
+| `src/data/minigames.ts` | M4 | the five daily minigames with parameters for tiers 1–5, the MVP grade thresholds and the Practiced Routine (best B at a tier → auto-resolve at C) (docs/04 §3–§5) |
+| `src/data/recipes.ts` | M4 | 6 recipes: Qi Gathering, Blood Clotting, Detoxifying, Bone Knitting, Heart Protecting and Meridian Mending pills. Each has heat-curve phases with herb drops, the alchemy it requires and its yields (docs/04 §4.3) |
+| `src/data/setbacks.ts` | M4 | the six SetbackDefs with stages, cures (rest, items, treatment with Physician Su or Elder Wen, meditation, Dawn decay) and thresholds, plus the limb rules of meridian damage (docs/04 §6) |
+| `src/data/manuals.ts` (M4 part) | M4 | 4 manuals plus the origin's Nameless Fragment (`originGear.ts`), each with a `puzzle` lattice spec (size, givens, glyph set, mastery per solve). Copies may be clean or doctored: `inverted_meridian`, `tampered_line` or `missing_verse` (docs/04 §5.2) |
 | `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
 | `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
 

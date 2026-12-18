@@ -2,7 +2,8 @@
  * M1 browser gate (docs/08 M1, docs/01 §4.3): the State Bridge works end to end
  * in the real app. `window.__BOJS__.state()` is a perceived snapshot (no hidden
  * truth), `dispatch()` drives the reducer and returns events, `capsule()`
- * records the commands, and the autosave resumes the run after a reload.
+ * records the commands, and the autosave resumes the run after a reload. Since
+ * M4 a committed minigame opens the session screen instead of a stub button.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -41,16 +42,23 @@ test.describe('M1 run skeleton', () => {
     const denied = await page.evaluate(() => window.__BOJS__!.dispatch({ type: 'talk', npc: 'npc.steward_pang' }));
     expect(denied).toEqual([{ type: 'denied', reason: 'dialogue arrives with the M6 cRPG layer' }]);
 
-    // The HUD buttons drive the same bridge: commit, then resolve the stub minigame.
+    // The HUD buttons drive the same bridge: commit opens the session screen
+    // (M4); the routine is not practiced yet, so abandoning grades the empty
+    // session and the result screen hands the slot back.
     await page.getByRole('button', { name: 'Cultivate' }).click();
     await expect(page.getByTestId('run-pending')).toContainText('qi gathering');
-    await page.getByRole('button', { name: 'Resolve' }).click();
+    await expect(page.getByTestId('minigame')).toHaveAttribute('data-kind', 'qi_gathering');
+    await expect(page.getByTestId('minigame-auto')).toBeDisabled();
+    await page.getByTestId('minigame-abandon').click();
+    await expect(page.getByTestId('minigame-result')).toHaveAttribute('data-grade', 'F');
+    await page.getByTestId('minigame-continue').click();
+    await expect(page.getByTestId('minigame')).toHaveCount(0);
     await expect(page.getByTestId('run-slot')).toHaveText('Day 1 · Afternoon');
 
     const capsule = await page.evaluate(() => window.__BOJS__!.capsule());
     expect(capsule?.seed).toBe('jade-0001');
     expect(capsule?.creation.seed).toBe('jade-0001');
-    expect(capsule?.commands.map((c) => c.type)).toEqual(['commit_activity', 'talk', 'commit_activity', 'auto_resolve_minigame']);
+    expect(capsule?.commands.map((c) => c.type)).toEqual(['commit_activity', 'talk', 'commit_activity', 'resolve_minigame']);
     expect(pageErrors).toEqual([]);
   });
 

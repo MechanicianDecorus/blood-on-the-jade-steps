@@ -23,23 +23,78 @@
  *       dev only:   startBattle(enc) opens an encounter on the spot (a devTools
  *                   patch) · battleShot(shot | null) holds the battle camera ·
  *                   hideFighters(ids) takes fighters off the stage for a diff
+ *   M4  minigame()    the open session: perceived view, input log, endTick, the
+ *                     session hash (risk R3: equals core's replay of the log) and,
+ *                     once resolved, the outcome; null when none is open
+ *       dev only:   startMinigame(kind, tier?) opens one on the spot ·
+ *                   minigameAdvance(ticks) steps a timing game (frozen pages
+ *                   do not run the fixed-step loop) · minigameInput(input)
+ *                   presses/releases a key (stamped at the next tick) or makes
+ *                   a puzzle move
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioStatus } from '../audio/engine.ts';
 import type { CreateRunResult } from '../core/run/createRun.ts';
-import { devSetSlot, devStartBattle, devTeleport, type DevPatch } from '../core/run/devTools.ts';
+import { sessionClock, sessionDone, sessionHash } from '../core/minigames/session.ts';
+import { devSetSlot, devStartBattle, devStartMinigame, devTeleport, type DevMinigame, type DevPatch } from '../core/run/devTools.ts';
 import type { ReplayCapsule } from '../core/run/replay.ts';
 import type { PerceivedRun } from '../core/scrutiny/perceive.ts';
 import type { PerceivedBattle } from '../core/scrutiny/perceiveBattle.ts';
-import type { CombatantId, CreationChoices, DomainEvent, EncounterId, GameCommand, RunSaveState, ZoneId } from '../core/schema/index.ts';
+import type { PerceivedSession } from '../core/scrutiny/perceiveMinigame.ts';
+import type {
+  CombatantId,
+  CreationChoices,
+  DomainEvent,
+  EncounterId,
+  GameCommand,
+  Grade,
+  MinigameInput,
+  MinigameKey,
+  MinigameKind,
+  RunSaveState,
+  ZoneId,
+} from '../core/schema/index.ts';
 import { standPoint } from '../engine/diorama/plan.ts';
 import { fighterBoxes, hideFighters, type FighterBox } from '../engine/battle/probe.ts';
 import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
 import { audioStatus } from './audio.ts';
-import { selectPerceived } from './bridge/selectors.ts';
+import { selectPerceived, selectPerceivedSession } from './bridge/selectors.ts';
 import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
-import { gameContent, gameStore, useAppStore, type StampedEvent } from './store.ts';
+import { gameContent, gameStore, minigameDriver, useAppStore, type StampedEvent } from './store.ts';
+
+export interface MinigameProbe {
+  readonly kind: MinigameKind;
+  readonly family: 'timing' | 'puzzle';
+  readonly tier: number;
+  readonly clock: number;
+  readonly done: boolean;
+  /** `sessionHash` of the session as the UI stepped it. */
+  readonly hash: string;
+  readonly inputs: readonly MinigameInput[];
+  /** The endTick the resolution was dispatched with (0 until then, and for puzzles). */
+  readonly endTick: number;
+  readonly view: PerceivedSession | null;
+  readonly outcome: { readonly grade: Grade; readonly score: number; readonly catastrophic: boolean; readonly auto: boolean; readonly summary: readonly string[] } | null;
+}
+
+function minigameProbe(): MinigameProbe | null {
+  const d = minigameDriver.getState();
+  if (!d.session) return null;
+  const o = d.outcome;
+  return {
+    kind: d.session.kind,
+    family: d.session.family,
+    tier: d.session.tier,
+    clock: sessionClock(d.session),
+    done: sessionDone(d.session),
+    hash: sessionHash(d.session),
+    inputs: d.log,
+    endTick: d.endTick,
+    view: selectPerceivedSession(d.session, gameStore.getState().run),
+    outcome: o ? { grade: o.grade, score: o.score, catastrophic: o.catastrophic, auto: o.auto, summary: o.summary } : null,
+  };
+}
 
 export interface BojsDebugHook {
   readonly coreApiVersion: string;
@@ -75,6 +130,14 @@ export interface BojsDebugHook {
   battleShot?(shot: BattleShot | null): void;
   /** Dev builds only: take these fighters off the stage (an empty list restores them). */
   hideFighters?(ids: readonly string[]): void;
+  /** The open minigame session, or null. */
+  minigame(): MinigameProbe | null;
+  /** Dev builds only: open a minigame session now. */
+  startMinigame?(kind: DevMinigame, tier?: number): DevPatch;
+  /** Dev builds only: step the open timing game `ticks` times; returns its clock. */
+  minigameAdvance?(ticks: number): number;
+  /** Dev builds only: a key change (timing; `tick` is ignored, the next tick stamps it) or a puzzle move. */
+  minigameInput?(input: MinigameInput | { kind: 'press' | 'release'; key: string }): void;
 }
 
 declare global {
@@ -106,6 +169,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     },
     battle: () => selectPerceived(gameStore.getState().run)?.battle ?? null,
     fighters: fighterBoxes,
+    minigame: minigameProbe,
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });
@@ -116,6 +180,18 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     hook.startBattle = (encounter) => gameStore.getState().devPatch((run) => devStartBattle(run, encounter, gameContent));
     hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
     hook.hideFighters = (ids) => hideFighters(ids as readonly CombatantId[]);
+    hook.startMinigame = (kind, tier = 1) => gameStore.getState().devPatch((run) => devStartMinigame(run, kind, tier, gameContent));
+    hook.minigameAdvance = (ticks) => {
+      for (let i = 0; i < ticks; i++) minigameDriver.getState().tick();
+      const s = minigameDriver.getState().session;
+      return s ? sessionClock(s) : 0;
+    };
+    hook.minigameInput = (input) => {
+      const d = minigameDriver.getState();
+      if (input.kind === 'press') d.press(input.key as MinigameKey);
+      else if (input.kind === 'release') d.release(input.key as MinigameKey);
+      else d.move(input as Exclude<MinigameInput, { kind: 'press' | 'release' }>);
+    };
   }
   window.__BOJS__ = hook;
 }

@@ -7,6 +7,10 @@
  * the slot (docs/02 §10.3), so a run sounds the same twice; it never touches
  * the sim's RNG.
  *
+ * In a minigame session (docs/08 M4) `craft()` plays the cues
+ * `score/minigame.ts` derives from each perceived frame (crackle, hiss,
+ * blowout, breath chime, bamboo ticks).
+ *
  * In battle (docs/08 M3) a dispatch's BattleEvents are scored as one batch by
  * `score/battle.ts` (parry clang, Qi burst, talisman ignition, impacts, timed
  * to the stage's beats) and the ambient line gives way to a war drum whose
@@ -15,11 +19,13 @@
 import { fnv1a32 } from '../core/rng/hash.ts';
 import type { BattleEvent, DomainEvent, TimeSlot } from '../core/schema/index.ts';
 import type { AudioEngine } from './engine.ts';
+import { renderCraft, type CraftPatch } from './patches/craft.ts';
 import { renderBowl } from './patches/gong.ts';
 import { renderPluck } from './patches/guzheng.ts';
 import { renderStrike, type StrikePatch } from './patches/strike.ts';
 import { battleCues, drumPulse, type BattleSoundContext, type StrikeCue } from './score/battle.ts';
 import { ambientPhrase, cuesFor, presentationRng, type Cue } from './score/cues.ts';
+import type { CraftCue } from './score/minigame.ts';
 import { midiToHz } from './score/pentatonic.ts';
 
 export interface AudioDirector {
@@ -29,6 +35,8 @@ export interface AudioDirector {
   ambience(on: boolean, slot: TimeSlot): void;
   /** Runs the battle drum at a tension 0–1, or stops it (null). */
   score(tension: number | null): void;
+  /** Plays a minigame frame's craft cues. */
+  craft(cues: readonly CraftCue[]): void;
   /** Re-seeds the phrasing for a run seed and slot index. */
   reseed(seed: string, slot: number): void;
   dispose(): void;
@@ -77,6 +85,18 @@ export function createAudioDirector(engine: AudioEngine): AudioDirector {
     let samples = cache.get(key);
     if (!samples) {
       samples = renderStrike({ patch, sampleRate: sr, pitch: q });
+      cache.set(key, samples);
+    }
+    return samples;
+  };
+
+  const craft = (patch: CraftPatch, pitch: number): Float32Array => {
+    const sr = engine.sampleRate();
+    const q = Math.round(pitch * 50) / 50;
+    const key = `craft:${patch}:${q}:${sr}`;
+    let samples = cache.get(key);
+    if (!samples) {
+      samples = renderCraft({ patch, sampleRate: sr, pitch: q });
       cache.set(key, samples);
     }
     return samples;
@@ -147,6 +167,10 @@ export function createAudioDirector(engine: AudioEngine): AudioDirector {
         beat = 0;
         drum = setTimeout(pulse, DRUM_LEAD_IN_MS);
       }
+    },
+    craft(cues) {
+      if (!running()) return;
+      for (const c of cues) engine.play(craft(c.patch, c.pitch), { gain: c.gain, pan: c.pan ?? 0, reverb: c.patch === 'chime' ? 0.45 : 0.15 });
     },
     reseed(seed, slot) {
       rand = presentationRng(fnv1a32(`${seed}:${slot}`));

@@ -5,16 +5,19 @@
  * events are fed to the director; the ambient line plays only while exploring
  * outside a battle. In battle the director scores each dispatch's blows
  * against the battle as it stood before them, and a war drum follows the
- * perceived tension (docs/08 M3). Mute lives in the app store (`?freeze=1` /
+ * perceived tension (docs/08 M3). During a minigame session each perceived
+ * frame is diffed against the last into craft cues (docs/08 M4). Mute lives in the app store (`?freeze=1` /
  * `?mute=1` start muted: browser checks run muted) and is mirrored onto the
  * engine.
  */
 import { createAudioDirector } from '../audio/director.ts';
 import { createAudioEngine, unlockOnFirstGesture, type AudioStatus } from '../audio/engine.ts';
 import { battleTension, type BattleSoundContext } from '../audio/score/battle.ts';
+import { minigameCues } from '../audio/score/minigame.ts';
 import type { PerceivedBattle } from '../core/scrutiny/perceiveBattle.ts';
-import { selectPerceived } from './bridge/selectors.ts';
-import { gameStore, useAppStore } from './store.ts';
+import type { PerceivedSession } from '../core/scrutiny/perceiveMinigame.ts';
+import { selectPerceived, selectPerceivedSession } from './bridge/selectors.ts';
+import { gameStore, minigameDriver, useAppStore } from './store.ts';
 
 export const audioEngine = createAudioEngine();
 export const audioDirector = createAudioDirector(audioEngine);
@@ -66,10 +69,17 @@ export function installAudio(): () => void {
     before = view?.battle ?? null;
   });
   const unsubApp = useAppStore.subscribe(sync);
+  let frame: PerceivedSession | null = null;
+  const unsubMinigame = minigameDriver.subscribe((d) => {
+    const next = selectPerceivedSession(d.session, gameStore.getState().run);
+    if (next && next !== frame) audioDirector.craft(minigameCues(frame, next));
+    frame = next;
+  });
   sync();
   return () => {
     detach();
     unsubGame();
+    unsubMinigame();
     unsubApp();
     audioDirector.dispose();
   };

@@ -19,7 +19,6 @@ const ACT = {
     type: 'commit_activity',
     params: { activity: 'cultivate', minigame: 'meridian_circulation', tier: 1, purpose: 'breakthrough' },
   },
-  resolve: { type: 'auto_resolve_minigame' },
   pressOn: { type: 'expedition_choice', option: 0 },
   turnBack: { type: 'expedition_choice', option: 1 },
   abandon: { type: 'abandon_run' },
@@ -117,10 +116,7 @@ export function RunPanel() {
         </div>
       ) : pending?.kind === 'minigame' ? (
         <div className={styles.actions} data-testid="run-pending">
-          <span>Meditating ({pending.minigame.replace('_', ' ')}, tier {pending.tier})…</span>
-          <button type="button" className={styles.button} onClick={dispatch(ACT.resolve)}>
-            Resolve
-          </button>
+          <span>In session ({pending.minigame.replace('_', ' ')}, tier {pending.tier})…</span>
         </div>
       ) : pending?.kind === 'expedition' ? (
         <div className={styles.actions} data-testid="run-pending">

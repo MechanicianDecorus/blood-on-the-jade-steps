@@ -78,8 +78,9 @@ export interface PerceivedPillRefining extends Common {
   readonly phaseTick: number;
   readonly drops: readonly DropState[];
   readonly herbs: readonly { readonly item: string; readonly qty: number }[];
-  /** Ticks left to drop this phase's herb (null while out of band or nothing to drop). */
+  /** Ticks left to drop this phase's herb (null while out of band or nothing to drop), of `dropWindowTicks`. */
   readonly dropWindowLeft: number | null;
+  readonly dropWindowTicks: number;
   /** Dross as a share of the most the session tolerates. */
   readonly dross: number;
   readonly smoke: 'none' | 'clean' | 'ash';
@@ -90,6 +91,8 @@ export interface PerceivedPillRefining extends Common {
 export interface PerceivedMeridianCirculation extends Common {
   readonly kind: 'meridian_circulation';
   readonly purpose: 'clear' | 'breakthrough';
+  /** The meridians a clear eases (empty for a breakthrough). */
+  readonly targets: readonly Meridian[];
   readonly nodes: readonly { readonly x: number; readonly y: number; readonly blockage: boolean }[];
   readonly edges: readonly {
     readonly a: number;
@@ -193,6 +196,7 @@ export function perceiveSession(session: MinigameSession, run: RunSaveState, con
         ...common,
         kind: 'meridian_circulation',
         purpose: s.ctx.purpose,
+        targets: s.ctx.targets,
         nodes: s.puzzle.nodes.map((n) => ({ x: n.x, y: n.y, blockage: n.blockage })),
         edges: s.puzzle.edges.map((e, i) => ({
           a: e.a,
@@ -239,6 +243,7 @@ function perceiveCauldron(s: PillRefiningState, common: Common, run: RunSaveStat
     drops: s.drops,
     herbs: s.herbs.map((h) => ({ item: h.item, qty: h.qty })),
     dropWindowLeft: windowLeft,
+    dropWindowTicks: s.params.dropWindowTicks,
     dross: ratio(s.dross, s.maxDross),
     smoke: !fresh ? 'none' : flawed('heavy_metal') && senses('heavy_metal') ? 'ash' : 'clean',
     gaugeStuck: stuck && senses('rotten_binder'),

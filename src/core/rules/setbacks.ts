@@ -132,7 +132,8 @@ export function applyCure(
       for (let i = 0; i < n; i++) after = improve(after);
       draft.character.meridians[target] = after;
       removed = conditionRank(before) - conditionRank(after);
-      break;
+      if (removed > 0) emit(ctx, { type: 'cured', setback: kind, amount: removed, meridian: target });
+      return;
     }
     default:
       assertNever(kind, 'applyCure');

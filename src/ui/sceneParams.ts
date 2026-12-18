@@ -6,6 +6,8 @@
  *   ?scene=battle-test     dev: a fresh quick-start run thrown straight into a fight
  *   ?enc=<EncounterId>     …which encounter (default enc.spar_zhao)
  *   ?shot=establishing|command|counter   dev: hold the battle camera on one shot
+ *   ?scene=minigame:<kind> dev: a fresh quick-start run with that minigame open
+ *   ?tier=<1-5>            …at that tier (default 1)
  *   ?zone=<ZoneId>         dev: teleport the run to that zone's spawn
  *   ?at=<x>,<y>            dev: …or to that tile of it
  *   ?slot=<n>              dev: jump the calendar to slot n (0 = Day 1 Dawn)
@@ -15,6 +17,7 @@
  *
  * Pure: parses a query string; the caller decides what to apply.
  */
+import { DEV_MINIGAMES, type DevMinigame } from '../core/run/devTools.ts';
 import { WEATHERS, type Weather } from '../core/schema/primitives.ts';
 
 /** What the app shows over the one canvas (a battle is the diorama's run, on stage). */
@@ -23,7 +26,10 @@ export const BATTLE_SHOTS = ['establishing', 'command', 'counter'] as const;
 export type BattleShot = (typeof BATTLE_SHOTS)[number];
 
 export interface SceneParams {
-  readonly scene: SceneKind | 'battle-test';
+  readonly scene: SceneKind | 'battle-test' | 'minigame';
+  /** With scene 'minigame': which one, and its tier (1–5). */
+  readonly minigame: DevMinigame | null;
+  readonly tier: number;
   readonly encounter: string | null;
   readonly shot: BattleShot | null;
   readonly zone: string | null;
@@ -44,8 +50,13 @@ export function readSceneParams(search: string): SceneParams {
   const scene = q.get('scene');
   const enc = q.get('enc');
   const shot = q.get('shot');
+  const game = /^minigame:([a-z_]+)$/.exec(scene ?? '')?.[1] ?? null;
+  const minigame = game !== null && (DEV_MINIGAMES as readonly string[]).includes(game) ? (game as DevMinigame) : null;
+  const tierText = q.get('tier');
   return {
-    scene: scene === 'diorama' || scene === 'battle-test' ? scene : 'title',
+    scene: scene === 'diorama' || scene === 'battle-test' ? scene : minigame ? 'minigame' : 'title',
+    minigame,
+    tier: tierText !== null && /^[1-5]$/.test(tierText) ? Number(tierText) : 1,
     encounter: enc !== null && /^enc\.[a-z0-9_]+$/.test(enc) ? enc : null,
     shot: shot !== null && (BATTLE_SHOTS as readonly string[]).includes(shot) ? (shot as BattleShot) : null,
     zone: q.get('zone'),

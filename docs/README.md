@@ -201,4 +201,10 @@ graph LR
   HD-2D battle stage in three arenas with camera shots, intent banners, hit-stop, sparks, shake and battle
   sound. Try `npm run dev` with `?scene=battle-test&enc=enc.spar_zhao`. See docs/08 §3 M3 for what was
   delivered and its screenshots.
-- Next: **M4: minigames and setbacks.**
+- **Milestone 4: minigames and setbacks.** Complete. The five daily minigames run as pure sims that core
+  replays from the session seed: breathing, martial forms, the cauldron, the meridian circuit and the
+  scripture lattice. The Practiced Routine auto-resolves at C. The full setback model is in: Qi
+  Deviation, meridian damage with limb rules, toxicity, impure foundation, Heart Demon with its
+  Tribulation, and injury, with rest, pills, treatment and meditation cures. Try `npm run dev` with
+  `?scene=minigame:pill_refining&tier=2`. See docs/08 §3 M4 for what was delivered and its screenshots.
+- Next: **M5: the living sect.**

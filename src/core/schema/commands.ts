@@ -26,6 +26,7 @@ import type {
   ItemId,
   ItemInstanceId,
   ManualId,
+  Meridian,
   MinigameKind,
   MoonPhase,
   NpcId,
@@ -173,10 +174,13 @@ export type DomainEvent =
   | { readonly type: 'item_lost'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }
   | { readonly type: 'setback'; readonly setback: SetbackKind; readonly amount: number; readonly cause: string }
-  | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number }
+  /** `meridian` names the channel a meridian_damage cure eased. */
+  | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number; readonly meridian?: Meridian }
   /** A skill check rolled outside dialogue (the Dawn still-heart meditation). */
   | { readonly type: 'check'; readonly label: string; readonly passed: boolean }
   | { readonly type: 'cultivation'; readonly gain: number; readonly layer: number; readonly progress: number }
+  /** Body Tempering progress (docs/04 §4.2): `stage` 0–5, `progress` toward the next. */
+  | { readonly type: 'tempering'; readonly gain: number; readonly stage: number; readonly progress: number }
   | { readonly type: 'bottleneck'; readonly layer: number }
   | { readonly type: 'breakthrough'; readonly layer: number }
   | { readonly type: 'minigame_started'; readonly minigame: MinigameKind | 'inheritance_trial'; readonly tier: number }
