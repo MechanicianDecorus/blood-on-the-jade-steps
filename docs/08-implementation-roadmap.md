@@ -189,7 +189,7 @@
 - Deferred: party allies in the HUD (the engine and staging are party-ready); keyboard shortcuts for
   commands; the full M8 score.
 
-### M4 — Minigames & Setbacks
+### M4 — Minigames & Setbacks ✅
 **Goal:** all five minigames, replayed by core, plus the full setback model.
 - `core/minigames/*` sims, generators, solvers. Integer sine LUT. `resolve_minigame` replay.
   Practiced Routine.
@@ -204,6 +204,61 @@
 - Generators always solvable or unique; doctored lattices behave as specified (docs/04 §5.2).
 - Playwright: each minigame boots via `?scene=minigame:<kind>`, and a scripted input log reaches a
   result screen.
+
+**Delivered (M4 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `math/lut.ts` (256-entry Q12 integer sine; no `Math.sin` in core); `minigames/` `framework` (grades, tiers, input-log validation), `qiGathering`, `bodyTempering`, `pillRefining`, `meridian/` (`generate`: planted circuit then distractors; `sim`), `scripture/` (`glyphs`, `solve`: exact-cover counter, `generate`: unique lattices and doctored copies by intercalate swap, `sim`), `session` (open / step / hash / `replaySession` / `routineResult`); `run/minigames.ts` replaces the M1 stub (`commit_activity` opens a session from `run.pending.seed`, `resolve_minigame` replays the log, `auto_resolve_minigame` is the Practiced Routine); `run/checks.ts`; `setbacks/` (`rest`, `treatment`, `meditation`, `tribulation`); refined pills scale potency and toxicity; `scrutiny/perceiveMinigame.ts` (tells only); save schema v2 with migration; `tempering` event, and `cured` names its meridian; `devStartMinigame`; `CORE_API_VERSION` 0.5.0 |
+| Data | `minigames.ts` (5 kinds × tiers 1–5), `recipes.ts` (6), `setbacks.ts` (6 SetbackDefs, limb rules), 4 manuals with `puzzle` lattices (+ the Nameless Fragment), herbs, refined pills and doctored manual copies in `items.ts`; `item.herb_jade_lotus` and `item.pill_heart_protecting` leave the pending ledger |
+| UI | `bridge/minigame.ts` (the driver: opens the session core will replay, stamps key changes with the tick that consumes them, resolves with the log); `minigames/` `MinigameOverlay` (ready card, live score, Auto-Resolve [C], Abandon), `QiGatheringView` (ring, pulse strip, lungs with the Deep Draw line, backlash), `BodyTemperingView` (form lane, hit zone, tension needle, tears), `PillRefiningView` (phase track, cauldron, heat gauge with band and blowout line, drop prompt, dross, ash smoke, sticking needle), `MeridianCirculationView` (body diagram, channel states, route, spare moves), `ScriptureStudyView` (parchment lattice, verse marks, smudges, fresh-ink shimmer, vermilion seal, 印 marks, hints), `ResultScreen`, `fixedStep` (1/60 s accumulator), `keys`; `?scene=minigame:<kind>&tier=`; debug hook `minigame()`, dev `startMinigame()` / `minigameAdvance()` / `minigameInput()` |
+| Audio | `patches/craft.ts` (cauldron crackle, herb hiss, blowout, breath chime, bamboo tick); `score/minigame.ts` (cues diffed from perceived frames); `director.craft()` |
+| Tools | `tools/lib/players.ts` (perfect / idle / greedy / random players that read only the perceived session); the bots play real sessions and auto-resolve once practiced |
+| Tests | `core/minigames/` (replay: 1,000 seeds per kind; players: perfect → S, idle → F, Deep-Draw spam → F with catastrophe and QD; meridian and scripture properties over 10,000 seeds), `core/math/lut`, `core/run/crafts`, `core/setbacks/*`, `sim/bots.cautious` (pacing band), `ui/minigameDriver` (R3 headless), `audio/minigame`; `tests/e2e/minigames.spec.ts`; `run.spec.ts` now goes through the session screen |
+
+![The five minigames mid-session, and a result screen](./media/m4/minigames.jpg)
+
+**M4 notes:**
+- Gate results at close: `npm run verify` green (64 Vitest files, 672 tests; both typechecks; 19 doc
+  mirrors in sync); `npm run test:e2e` 27/27.
+- R3: each Playwright minigame test plays a perfect player's log through the real controls (the keyboard
+  for timing games; clicks on points, cells, glyphs and seals for puzzles). Then it checks in Node that
+  `replaySession` of the UI's own log hashes to the UI's session, that the grade and score match, and that
+  `stateHash` of the run the page resolved to equals `reduce` of that `resolve_minigame`. A sixth test
+  abandons a cauldron mid-session and replays to the same hash. All five reach S.
+- Properties (10,000 seeds per manual, tier and copy kind): every meridian puzzle has a legal planted
+  circuit and the sim reaches success on it. A clean lattice has exactly 1 solution. `inverted_meridian`
+  and `tampered_line` copies have exactly 1 solution, and it is not the truth. `missing_verse` copies have
+  exactly 2. Under 1 % of readings regenerate from a forked seed.
+- Pacing (300 seeds per bot; bots play every session with the scripted players): cautious, Layer p10 7 /
+  median 9 / p90 9, all promoted; greedy, 6 / 7 / 8, 32 of 300 crippled; random, 1 / 2 / 4. The perfect
+  player is "exceptional" by docs/04 §1 (VII+). The cautious fleet asserts a median of 6–9. M9 tunes the
+  balanced-player target (V–VI by Day 29).
+- Golden replays were re-recorded once (the M4 core commit): real sessions and the Practiced Routine
+  replace the M1 auto-resolve stub. Events are not part of the run state, so the later `tempering` and
+  `cured.meridian` event fields left the hashes unchanged.
+- Deviations from docs/04, kept deliberately:
+  - The meridian score is 0.55 + 0.45 × efficiency, where efficiency = spare ÷ (moveLimit − planted
+    length). The doc's 0.7 + 0.3 × spare/moveLimit puts every success at B or better and S almost
+    out of reach.
+  - A Deep Draw counts double for yield, but backlash grows fast, so greed gains are modest and spam is
+    a catastrophe (QD +1).
+  - Doctored copies swap one intercalate (a 2 × 2 sub-square) of the true lattice.
+  - A clear moves each targeted meridian one step toward open.
+  - A refined pill's potency scales vitals, cures, cultivation and tempering, not combat modifiers.
+- Treatment: until NpcDefs and schedules arrive (M5), the cure table names the physician (Physician
+  Su, Elder Wen). Paying with a favor needs one that physician owes (`social.favors`).
+- Not yet: Calm-Heart Incense (Pill Pavilion, M5 merchants). The cells of a manual the character does
+  not know yet are not kept between sessions.
+- UI: timing games wait on a ready card (Begin or Space) so a session never starts behind a modal. The
+  header shows what a timing session has earned so far, not a projected grade, because scores
+  accumulate. A key that changes twice in one tick has its second change stamped on the next tick, so
+  the log is exactly what was simulated. Under `?freeze=1` nothing steps unless
+  `__BOJS__.minigameAdvance` asks.
+- Screenshots: the 2× captures are written by `minigames.spec.ts` to `artifacts/m4/` (git-ignored).
+  `?scene=minigame:<kind>&tier=2&freeze=1` reproduces each starting state.
+- Deferred: pointer input for Body Tempering and the cauldron (Qi Gathering takes the pointer); the
+  Inheritance trial (M7); the full M8 score.
 
 ### M5 — The Living Sect
 **Goal:** rivals, economy, scrutiny, and all eight zones.
@@ -323,5 +378,6 @@ each, because they touch disjoint folders.
 | M1 Headless Run Skeleton | ✅ complete |
 | M2 Diorama Slice | ✅ complete |
 | M3 Combat | ✅ complete |
-| M4 Minigames & Setbacks | ⏭ next |
-| M5–M9 | planned |
+| M4 Minigames & Setbacks | ✅ complete |
+| M5 The Living Sect | ⏭ next |
+| M6–M9 | planned |

@@ -9,6 +9,7 @@ import type {
   Element,
   ElementTag,
   FlagId,
+  Grade,
   HiddenFlawKind,
   ItemId,
   ItemInstanceId,
@@ -162,6 +163,16 @@ export interface AppraisalRecord {
   readonly revealed: readonly HiddenFlawKind[];
 }
 
+/** What the cauldron made of a refined pill (docs/04 §4.3). */
+export interface PillRefinement {
+  readonly quality: QualityTier;
+  readonly grade: Grade;
+  /** Multiplier on the pill's effects (quality; a rotten binder halves it: hidden truth). */
+  readonly potency: number;
+  /** Multiplier on the pill's toxicity per dose. */
+  readonly toxicity: number;
+}
+
 /** An owned or stocked item. `flaws` is ground truth and must not reach the UI. */
 export interface ItemInstance {
   id: ItemInstanceId;
@@ -171,6 +182,8 @@ export interface ItemInstance {
   provenance: Provenance;
   appraisals: AppraisalRecord[];
   bound: boolean;
+  /** Crafted pills only. */
+  refined?: PillRefinement;
 }
 
 /** Perception Firewall: the only item shape UI selectors may return. */

@@ -1,10 +1,12 @@
 /**
  * @module data/encounters
- * The eight M3 encounters (docs/05 §9) across the three arenas: spars and
+ * The eight M3 encounters (docs/05 §9) and the M4 Heart-Demon Tribulation
+ * (docs/04 §6.5) across the three arenas: spars and
  * duels in the stone ring, beasts and bandits in the forest clearing,
  * shakedowns in the back alley. Lethal fights end the run on defeat; the
  * rest apply `defeatEffects`. `enc.duel_zhao` is the Assessment-tier duel
- * the balance harness runs with Zhao at Layer 5.
+ * the balance harness runs with Zhao at Layer 5. M4 adds the Heart-Demon
+ * Tribulation, which replaces a breakthrough at five stacks.
  */
 import type { EncounterDef } from '../core/schema/index.ts';
 
@@ -120,5 +122,20 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
       { kind: 'standing', faction: 'gutter_lantern', delta: 10 },
     ],
     defeatEffects: [],
+  },
+  {
+    // M4: at five Heart Demon stacks the next breakthrough is this duel (docs/04 §6.5).
+    id: 'enc.heart_demon_tribulation',
+    arena: 'arena.stone_ring',
+    context: 'duel',
+    enemies: [{ enemy: 'enemy.heart_demon_reflection', slot: 0 }],
+    allies: [],
+    lethal: false,
+    fleeable: false,
+    rewards: [
+      { kind: 'cure', setback: 'heart_demon', amount: 2 },
+      { kind: 'breakthrough' },
+    ],
+    defeatEffects: [{ kind: 'end_run', reason: 'crippled', cause: 'devoured by the heart demon' }],
   },
 ];

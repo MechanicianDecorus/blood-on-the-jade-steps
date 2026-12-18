@@ -4,8 +4,12 @@
  * weapon kind, a second talisman, and the battle pills that fill the four
  * belt slots. Battle pills carry `combatEffects` (used in a fight) besides
  * their out-of-battle `effects`; toxicity accrues either way.
- * The sample items (sect sword, flame talisman, Qi Gathering Pill …) stay in
+ * The sample items (sect sword, flame talisman, scabbard) stay in
  * data/samples.ts; origin gear in data/originGear.ts.
+ *
+ * M4 adds CULTIVATION_ITEMS (docs/04 §4.3, §6): the six herbs of the recipes
+ * in data/recipes.ts, the cure and cultivation pills they make, and the manual
+ * copies studied in Scripture Study.
  */
 import type { ItemDef } from '../core/schema/index.ts';
 
@@ -152,5 +156,154 @@ export const COMBAT_ITEMS: readonly ItemDef[] = [
     toxicity: 5,
     purityCost: 0,
     combatEffects: [{ kind: 'apply_status', status: 'focused', turns: 3, chance: 1 }],
+  },
+];
+
+const herb = (id: ItemDef['id'], name: string, element: 'wood' | 'fire' | 'earth' | 'metal' | 'water', value: number, description: string): ItemDef => ({
+  id,
+  kind: 'herb',
+  name,
+  tier: 'mortal',
+  value,
+  stackable: true,
+  description,
+  tags: ['herb'],
+  element,
+  potency: 10,
+});
+
+export const CULTIVATION_ITEMS: readonly ItemDef[] = [
+  // ── Herbs ──────────────────────────────────────────────────────────────────
+  herb('item.herb_dewdrop_grass', 'Dewdrop Grass', 'water', 3, 'Water-aspected. Base herb for Qi Gathering Pills.'),
+  herb('item.herb_jade_lotus', 'Jade Lotus', 'wood', 8, 'A pale lotus from the Jade Steps’ cold pools; the binder of half the pavilion’s pills.'),
+  herb('item.herb_cinnabar_root', 'Cinnabar Root', 'fire', 7, 'Red to the core and warm in the hand. Too warm, sometimes.'),
+  herb('item.herb_yellow_earth_ginseng', 'Yellow-Earth Ginseng', 'earth', 5, 'Stubby, bitter, dependable: the herb that stops bleeding.'),
+  herb('item.herb_iron_bark', 'Iron Bark', 'metal', 6, 'Shavings of a tree that rings when struck. Knits bone.'),
+  herb('item.herb_frost_moss', 'Frost Moss', 'water', 5, 'Scraped from the north face of the Scripture Pavilion. Draws poison.'),
+
+  // ── Cultivation and cure pills ─────────────────────────────────────────────
+  {
+    id: 'item.pill_qi_gathering',
+    kind: 'pill',
+    name: 'Qi Gathering Pill',
+    tier: 'mortal',
+    value: 12,
+    stackable: true,
+    description: '+40% cultivation from your next cultivation session.',
+    tags: ['cultivation'],
+    effects: [{ kind: 'set_flag', flag: 'flag.qi_pill_active' }],
+    toxicity: 10,
+    purityCost: 1,
+  },
+  {
+    id: 'item.pill_detoxifying',
+    kind: 'pill',
+    name: 'Detoxifying Pill',
+    tier: 'mortal',
+    value: 20,
+    stackable: true,
+    description: 'Frost-bitter. Draws 30 toxicity out through the sweat.',
+    tags: ['cure'],
+    effects: [{ kind: 'cure', setback: 'pill_toxicity', amount: 30 }],
+    toxicity: 0,
+    purityCost: 0,
+  },
+  {
+    id: 'item.pill_heart_protecting',
+    kind: 'pill',
+    name: 'Heart-Protecting Pill',
+    tier: 'low_spirit',
+    value: 40,
+    stackable: true,
+    description: 'Settles Qi that runs against its channels: Qi Deviation −1.',
+    tags: ['cure'],
+    effects: [{ kind: 'cure', setback: 'qi_deviation', amount: 1 }],
+    toxicity: 6,
+    purityCost: 1,
+  },
+  {
+    id: 'item.pill_bone_knitting',
+    kind: 'pill',
+    name: 'Bone-Knitting Pill',
+    tier: 'mortal',
+    value: 22,
+    stackable: true,
+    description: 'The ache goes deep and then goes away: injury −1.',
+    tags: ['cure'],
+    effects: [{ kind: 'cure', setback: 'injury', amount: 1 }],
+    toxicity: 8,
+    purityCost: 0,
+  },
+  {
+    id: 'item.pill_meridian_mending',
+    kind: 'pill',
+    name: 'Meridian-Mending Pill',
+    tier: 'low_spirit',
+    value: 45,
+    stackable: true,
+    description: 'Mends the worst-damaged meridian one step (a fracture back to a blockage).',
+    tags: ['cure'],
+    effects: [{ kind: 'cure', setback: 'meridian_damage', amount: 1 }],
+    toxicity: 10,
+    purityCost: 1,
+  },
+  {
+    id: 'item.pill_foundation',
+    kind: 'pill',
+    name: 'Foundation Pill',
+    tier: 'low_spirit',
+    value: 50,
+    stackable: true,
+    description: 'Carried in the belt, it steadies the next breakthrough (one tier easier) and is spent there.',
+    tags: ['breakthrough_aid'],
+    effects: [],
+    toxicity: 12,
+    purityCost: 2,
+  },
+
+  // ── Manual copies (studied with `study_scripture`) ─────────────────────────
+  {
+    id: 'item.manual_outer_sect_sword',
+    kind: 'manual',
+    name: 'Outer Sect Basic Sword Forms (issue copy)',
+    tier: 'mortal',
+    value: 8,
+    stackable: false,
+    description: 'Dog-eared and annotated by a hundred hands. Every Outer disciple gets one.',
+    tags: ['manual', 'sect_issue'],
+    manual: 'manual.outer_sect_sword',
+  },
+  {
+    id: 'item.manual_azure_cloud',
+    kind: 'manual',
+    name: 'Azure Cloud Breathing Canon (copy)',
+    tier: 'low_spirit',
+    value: 60,
+    stackable: false,
+    description: 'A hand-copied canon. Study it at the Scripture Pavilion or your dormitory.',
+    tags: ['manual'],
+    manual: 'manual.azure_cloud_breathing',
+  },
+  {
+    id: 'item.manual_ember_palm',
+    kind: 'manual',
+    name: 'Ember Palm Sutra (copy)',
+    tier: 'mortal',
+    value: 35,
+    stackable: false,
+    description: 'Scorched at the edges, as if someone practised while reading.',
+    tags: ['manual'],
+    manual: 'manual.ember_palm_sutra',
+  },
+  {
+    id: 'item.manual_rooted_mountain',
+    kind: 'manual',
+    name: 'Rooted Mountain Stance (copy)',
+    tier: 'mortal',
+    value: 30,
+    stackable: false,
+    description: 'A squat, heavy book. It reads like it was written by a wall.',
+    tags: ['manual'],
+    manual: 'manual.rooted_mountain_stance',
   },
 ];

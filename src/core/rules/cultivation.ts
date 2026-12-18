@@ -79,13 +79,15 @@ export function breakThrough(draft: RunSaveState, ctx: EffectContext): boolean {
   return true;
 }
 
-export function gainTempering(draft: RunSaveState, amount: number): void {
+export function gainTempering(draft: RunSaveState, ctx: EffectContext, amount: number): void {
   if (draft.ended || !(amount > 0)) return;
   const c = draft.character.cultivation;
-  c.temperingProgress += Math.round(amount);
+  const gain = Math.round(amount);
+  c.temperingProgress += gain;
   while (c.temperingProgress >= TEMPERING.perStage && c.temperingStage < TEMPERING.maxStage) {
     c.temperingProgress -= TEMPERING.perStage;
     c.temperingStage += 1;
   }
   if (c.temperingStage >= TEMPERING.maxStage) c.temperingProgress = 0;
+  emit(ctx, { type: 'tempering', gain, stage: c.temperingStage, progress: c.temperingProgress });
 }

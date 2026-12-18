@@ -148,8 +148,8 @@ describe('combat content (M3)', () => {
     expect(PENDING_REFERENCES.has('tech.reflected_moon_counter')).toBe(true);
   });
 
-  it('six enemies spanning every AI kind and at least four Wu Xing elements', () => {
-    expect(db.enemies.all).toHaveLength(6);
+  it('seven enemies (six M3 foes and the M4 Heart-Demon reflection) spanning every AI kind and at least four Wu Xing elements', () => {
+    expect(db.enemies.all).toHaveLength(7);
     expect(new Set(db.enemies.all.map((e) => e.ai.kind))).toEqual(new Set(['sequence', 'weighted', 'rules']));
     expect(new Set(db.enemies.all.map((e) => e.element)).size).toBeGreaterThanOrEqual(5);
     for (const e of db.enemies.all) {
@@ -159,8 +159,8 @@ describe('combat content (M3)', () => {
     }
   });
 
-  it('eight encounters across spar, ambush, beast and duel in the three arenas', () => {
-    expect(db.encounters.all).toHaveLength(8);
+  it('nine encounters (eight M3 fights and the M4 Tribulation) across spar, ambush, beast and duel in the three arenas', () => {
+    expect(db.encounters.all).toHaveLength(9);
     expect(new Set(db.encounters.all.map((e) => e.context))).toEqual(new Set(['spar', 'ambush', 'beast', 'duel']));
     expect(new Set(db.encounters.all.map((e) => e.arena))).toEqual(new Set(['arena.stone_ring', 'arena.forest_clearing', 'arena.back_alley']));
     for (const enc of db.encounters.all) {

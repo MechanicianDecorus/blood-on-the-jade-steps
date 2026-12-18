@@ -34,7 +34,6 @@ describe('reduce: routing and denials', () => {
     [{ type: 'request_appraisal', appraiser: 'npc.steward_pang', item: 'ii.1' } as never, 'M5'],
     [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'M5'],
     [{ type: 'sell', merchant: 'npc.steward_pang', item: 'ii.1', qty: 1 } as never, 'M5'],
-    [{ type: 'resolve_minigame', inputs: [], endTick: 0 }, 'M4'],
     [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
   ];
   it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
@@ -53,24 +52,46 @@ describe('reduce: routing and denials', () => {
     expect(deniedReason(deepFreeze(spar.run), REST)).toBe('finish the battle first');
   });
 
-  it('denies M4–M5 activities and unknown spar partners', () => {
+  it('denies malformed M4 activities, M5 stakeouts and unknown spar partners', () => {
     const params = [
       { activity: 'refine_pill', recipe: 'recipe.x', herbs: [] },
       { activity: 'study_scripture', manual: 'manual.outer_sect_sword', copy: 'ii.1' },
       { activity: 'treatment', physician: 'npc.physician_su', setback: 'injury' },
+      { activity: 'treatment', physician: 'npc.steward_pang', setback: 'injury' },
       { activity: 'formal_spar', opponent: 'npc.zhao_feng' },
       { activity: 'stakeout', target: 'obj.x' },
       { activity: 'nap' },
     ];
     const reasons = params.map((p) => deniedReason(run, { type: 'commit_activity', params: p as never }));
     expect(reasons).toEqual([
-      'pill refining arrives with the M4 minigames',
-      'scripture study arrives with the M4 minigames',
-      'treatment arrives with the M4 setback model',
+      'unknown recipe',
+      'you hold no copy of Outer Sect Basic Sword Forms',
+      'there is no injury to treat',
+      'Steward Pang Fu cannot treat Injury',
       'there is no such rival to spar',
       'stakeouts arrive with the M5 rival simulation',
       'unknown activity',
     ]);
+  });
+
+  it('resolve_minigame without a session, or with a malformed log, is denied', () => {
+    expect(deniedReason(run, { type: 'resolve_minigame', inputs: [], endTick: 0 })).toBe('no minigame in progress');
+    const pending = deepFreeze(
+      reduce(run, { type: 'commit_activity', params: { activity: 'cultivate', minigame: 'qi_gathering', tier: 1, purpose: 'train' } }, content).run,
+    );
+    expect(deniedReason(pending, { type: 'resolve_minigame', inputs: 'x' as never, endTick: 0 })).toBe('inputs must be a list');
+    expect(deniedReason(pending, { type: 'resolve_minigame', inputs: [], endTick: -1 })).toBe('endTick must be a whole tick');
+    expect(
+      deniedReason(pending, {
+        type: 'resolve_minigame',
+        inputs: [
+          { kind: 'press', key: 'breath', tick: 9 },
+          { kind: 'release', key: 'breath', tick: 3 },
+        ],
+        endTick: 10,
+      }),
+    ).toBe('input ticks must be whole and in order');
+    expect(deniedReason(pending, { type: 'auto_resolve_minigame' })).toContain('not yet a practiced routine');
   });
 
   it('abandon_run ends the run once; later commands are denied', () => {

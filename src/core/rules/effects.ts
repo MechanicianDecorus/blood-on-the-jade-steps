@@ -25,12 +25,12 @@ import { netMerit } from '../run/selectors.ts';
 import { startBattle } from '../run/battle.ts';
 import type { ContentDB, DomainEvent, Effect, ManualId, RunSaveState, TechniqueId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
-import { emit, endRun, MAX_EFFECT_DEPTH, newContext, type EffectContext } from './context.ts';
-import { gainCultivation, gainTempering } from './cultivation.ts';
-import { giveItem, takeItem } from './inventory.ts';
+import { emit, endRun, MAX_EFFECT_DEPTH, newContext, roll, type EffectContext } from './context.ts';
+import { breakThrough, gainCultivation, gainTempering } from './cultivation.ts';
+import { giveItem, takeFromInstance, takeItem } from './inventory.ts';
 import { applyModifiers, collectModifiers } from './modifiers.ts';
 import { applyCure, applySetback } from './setbacks.ts';
-import { changeVitals, clampVitals } from './vitals.ts';
+import { changeVitals, clampVitals, restoreVitals } from './vitals.ts';
 
 /** Standing and attitude are bounded scores (docs/06 §5). */
 export const SOCIAL_RANGE = { min: -100, max: 100 } as const;
@@ -129,10 +129,13 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       world.flags = world.flags.filter((f) => f !== e.flag);
       return;
     case 'give_item':
-      giveItem(draft, ctx, e.item, e.qty, e.source, e.flaws ?? []);
+      giveItem(draft, ctx, e.item, e.qty, e.source, e.flaws ?? [], undefined, e.refined);
       return;
     case 'take_item':
       takeItem(draft, ctx, e.item, e.qty);
+      return;
+    case 'take_instance':
+      takeFromInstance(draft, ctx, e.instance, e.qty);
       return;
     case 'spirit_stones': {
       const before = draft.inventory.spiritStones;
@@ -169,7 +172,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       gainCultivation(draft, ctx, e.amount);
       return;
     case 'tempering':
-      gainTempering(draft, e.amount);
+      gainTempering(draft, ctx, e.amount);
       return;
     case 'skill_xp': {
       if (!(e.amount > 0)) return;
@@ -206,10 +209,35 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       if (stage && stage.onEnter.length > 0) nested(draft, stage.onEnter, ctx);
       return;
     }
-    case 'learn_manual':
-      if (ch.manuals[e.manual]) return;
-      ch.manuals[e.manual] = { mastery: 0, corrupted: e.corrupted, solvedCells: [] };
+    case 'learn_manual': {
+      const known = ch.manuals[e.manual];
+      if (!known) ch.manuals[e.manual] = { mastery: 0, corrupted: e.corrupted, solvedCells: [] };
+      else if (known.corrupted !== e.corrupted) {
+        // A doctored copy taints what you know; an honest one cleanses it (docs/04 §5.2).
+        known.corrupted = e.corrupted;
+        for (const t of ch.techniques) if (ctx.content.techniques.find(t.technique)?.manual === e.manual) t.corrupted = e.corrupted;
+      }
       unlockTechniques(draft, ctx, e.manual);
+      return;
+    }
+    case 'manual_cells': {
+      const progress = ch.manuals[e.manual];
+      if (progress) progress.solvedCells = [...new Set(e.cells.map((c) => Math.floor(c)))].filter((c) => c >= 0).sort((a, b) => a - b);
+      return;
+    }
+    case 'reveal_flaw': {
+      const inst = draft.inventory.items.find((i) => i.id === e.item);
+      if (!inst || !inst.flaws.some((f) => f.kind === e.flaw)) return;
+      if (inst.appraisals.some((a) => a.revealed.includes(e.flaw))) return;
+      inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw] });
+      draft.stats.scrutinyReveals += 1;
+      return;
+    }
+    case 'breakthrough':
+      if (breakThrough(draft, ctx)) restoreVitals(draft, ctx.content);
+      return;
+    case 'chance':
+      if (roll(draft, 'world', (rng) => rng.chance(e.chance))) nested(draft, e.effects, ctx);
       return;
     case 'start_battle':
       startBattle(draft, ctx, e.encounter, (effects) => nested(draft, effects, ctx));

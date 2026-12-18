@@ -108,7 +108,12 @@ describe('perceiveRun', () => {
     expect(view.calendar.forecast).toHaveLength(30);
     expect(view.character.cultivation).toMatchObject({ layer: 1, progress: 0, progressToNext: 100, maxLayer: 9 });
     expect(view.character.stats.max_hp).toBe(view.character.hp);
-    expect(view.inventory.items.map((i) => i.name)).toEqual(['Rusted Dagger', 'Dewdrop Grass']);
+    expect(view.inventory.items.map((i) => i.name)).toEqual([
+      'Rusted Dagger',
+      'Dewdrop Grass',
+      'Jade Lotus',
+      'Outer Sect Basic Sword Forms (issue copy)',
+    ]);
   });
 
   it('does not alias the run', () => {

@@ -322,6 +322,8 @@ export interface ChoreDef {
   readonly rumorChance: Ratio;
   readonly available?: Condition;
   readonly risk?: readonly Effect[];
+  /** The chore is played as this minigame (Martial Forms → Body Tempering, docs/04 §4.2). */
+  readonly minigame?: 'body_tempering';
 }
 
 // ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────

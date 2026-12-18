@@ -162,9 +162,9 @@ function useBelt(draft: RunSaveState, ctx: EffectContext, apply: ApplyEffects, c
   if (!def.combatEffects || def.combatEffects.length === 0) return `${def.name} does nothing in a fight`;
   const combatEffects = def.combatEffects;
   const saturated = draft.character.afflictions.toxicity >= PILL_SATURATION.atLeast;
-  const flaws = inst.flaws;
+  const taken = { flaws: inst.flaws, refined: inst.refined };
   if (!consumeInstance(draft, ctx, inst.id, 1)) return 'you do not have that item';
-  apply(ingestion(draft, def, flaws, saturated));
+  apply(ingestion(draft, def, taken, saturated));
   syncCaps(draft, ctx);
   return withCombat(draft, ctx, apply, (b, env) => {
     const h = combatant(b, hero.id);

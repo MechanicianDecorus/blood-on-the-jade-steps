@@ -39,16 +39,27 @@ describe('migrate', () => {
       expect(migrate(bad, 3, FAKE)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
-  it('the real tables are empty at version 1', () => {
-    expect(Object.keys(RUN_MIGRATIONS)).toEqual([]);
+  it('the real run table lifts 1 → 2 (M4); the meta table is still empty', () => {
+    expect(Object.keys(RUN_MIGRATIONS)).toEqual(['1']);
     expect(Object.keys(META_MIGRATIONS)).toEqual([]);
   });
 
-  it('deserializeRun migrates before it validates', () => {
+  it('a version-1 save (no stats.practiced, an old tempering context) loads as version 2', () => {
     const run = newRun();
-    const v0ish = { ...JSON.parse(serializeRun(run)), schemaVersion: 1 };
-    // A fake table at the real version: a no-op that proves the hook is wired.
-    const loaded = deserializeRun(JSON.stringify(v0ish), {});
+    const v1 = JSON.parse(serializeRun(run)) as Record<string, unknown> & { stats: Record<string, unknown> };
+    delete v1.stats.practiced;
+    v1.schemaVersion = 1;
+    v1.pending = { kind: 'minigame', activity: 'cultivate', minigame: 'body_tempering', tier: 1, seed: [1, 2, 3, 4], context: { kind: 'body_tempering' } };
+    const loaded = deserializeRun(JSON.stringify(v1));
+    expect(loaded).toMatchObject({ ok: true, migratedFrom: 1 });
+    if (!loaded.ok) return;
+    expect(loaded.value.schemaVersion).toBe(2);
+    expect(Object.values(loaded.value.stats.practiced)).toEqual([0, 0, 0, 0, 0]);
+    expect(loaded.value.pending).toMatchObject({ context: { kind: 'body_tempering', chore: null } });
+  });
+
+  it('deserializeRun leaves a current save unmigrated', () => {
+    const loaded = deserializeRun(serializeRun(newRun()));
     expect(loaded).toMatchObject({ ok: true, migratedFrom: null });
   });
 });

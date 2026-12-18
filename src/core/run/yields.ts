@@ -1,6 +1,6 @@
 /**
  * @module core/run/yields
- * Tables behind the M1 activity stubs (docs/03 §1.2–1.3, docs/04 §3–§7).
+ * Yield tables of the activities (docs/03 §1.2–1.3, docs/04 §3–§7).
  * Only the per-session factors live here; root speed, toxicity and
  * `cultivation_gain` modifiers apply inside the `cultivation` effect.
  */
@@ -40,19 +40,6 @@ export function slotCultivation(slot: TimeSlot): number {
  * timed buffs.
  */
 export const QI_PILL = { flag: 'flag.qi_pill_active', mult: 1.4 } as const;
-
-/** Grade order, worst first, for "best grade" bookkeeping. */
-export const GRADE_ORDER: readonly Grade[] = ['F', 'C', 'B', 'A', 'S'];
-
-/**
- * M1 auto-resolve stand-in for the minigame sims (M4): a score drawn from the
- * session seed, slightly harder per tier. At tier 1: F ≈ 17%, C ≈ 33%, B 25%,
- * A ≈ 17%, S ≈ 8% with the MVP thresholds.
- */
-export const STUB_SCORE = { floor: 0.4, spread: 0.6, perTier: 0.03 } as const;
-
-/** Chance that an F in a stubbed Qi Gathering session was a greedy catastrophe (docs/04 §4.1). */
-export const STUB_CATASTROPHE_CHANCE = 0.25;
 
 /** Chance that a chore with `risk` effects goes wrong (ChoreDef.risk, M5 tunes per chore). */
 export const CHORE_RISK_CHANCE = 0.1;

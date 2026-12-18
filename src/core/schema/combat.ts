@@ -338,8 +338,8 @@ export interface BattleState {
   shiftsThisTurn: number;
   phantomsLeft: number;
   log: BattleLogEntry[];
-  /** The slot activity this battle closes when it ends (formal spars); null otherwise. */
-  closesSlot: 'formal_spar' | null;
+  /** The slot activity this battle closes when it ends (formal spars, the Heart-Demon Tribulation); null otherwise. */
+  closesSlot: 'formal_spar' | 'cultivate' | null;
 }
 
 export type BattleCommand =

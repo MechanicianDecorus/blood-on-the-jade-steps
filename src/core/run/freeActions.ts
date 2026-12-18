@@ -18,6 +18,7 @@ import type {
   EquipSlot,
   HiddenFlaw,
   PillDef,
+  PillRefinement,
   Facing,
   InteractableId,
   ItemInstanceId,
@@ -135,24 +136,55 @@ export function useItem(draft: RunSaveState, ctx: EffectContext, item: ItemInsta
   if (!inst) return 'you do not have that item';
   const def = ctx.content.items.get(inst.def);
   if (def.kind === 'talisman') return 'talismans are burned in battle';
-  if (def.kind === 'manual') return 'manuals are studied at the Scripture Pavilion (M4)';
+  if (def.kind === 'manual') return 'manuals are studied (study_scripture)';
   if (def.kind !== 'pill') return `${def.name} cannot be used`;
 
-  const flaws = inst.flaws;
+  const taken: SwallowedPill = { flaws: inst.flaws, refined: inst.refined };
   const saturated = draft.character.afflictions.toxicity >= PILL_SATURATION.atLeast;
   if (!consumeInstance(draft, ctx, inst.id, 1)) return 'you do not have that item';
-  applyEffectsTo(draft, [...def.effects, ...ingestion(draft, def, flaws, saturated)], ctx);
+  applyEffectsTo(draft, [...pillEffects(def.effects, taken.refined), ...ingestion(draft, def, taken, saturated)], ctx);
   return null;
 }
 
+/** The instance-level facts of a swallowed pill: hidden flaws and, if refined by the disciple, its quality. */
+export interface SwallowedPill {
+  readonly flaws: readonly HiddenFlaw[];
+  readonly refined?: PillRefinement | undefined;
+}
+
 /**
- * What swallowing a pill costs the body (docs/04 §6.3): toxicity, purity,
- * hidden flaw consequences and the saturation roll. Shared with battle pills.
+ * A refined pill's effects scaled by its potency (docs/04 §4.3): vitals, cures,
+ * cultivation and tempering amounts. Flags and other effects are unchanged.
  */
-export function ingestion(draft: RunSaveState, def: PillDef, flaws: readonly HiddenFlaw[], saturated: boolean): Effect[] {
+export function pillEffects(effects: readonly Effect[], refined: PillRefinement | undefined): Effect[] {
+  const k = refined?.potency ?? 1;
+  if (k === 1) return [...effects];
+  return effects.map((e): Effect => {
+    switch (e.kind) {
+      case 'vitals':
+        return { ...e, ...(e.hp !== undefined ? { hp: Math.round(e.hp * k) } : {}), ...(e.qi !== undefined ? { qi: Math.round(e.qi * k) } : {}) };
+      case 'cure':
+        return { ...e, amount: Math.round(e.amount * k) };
+      case 'cultivation':
+      case 'tempering':
+        return { ...e, amount: e.amount * k };
+      default:
+        return e;
+    }
+  });
+}
+
+/**
+ * What swallowing a pill costs the body (docs/04 §6.3): toxicity (× a refined
+ * pill's toxicity factor), purity, hidden flaw consequences and the saturation
+ * roll. Shared with battle pills.
+ */
+export function ingestion(draft: RunSaveState, def: PillDef, taken: SwallowedPill, saturated: boolean): Effect[] {
   const effects: Effect[] = [];
-  if (def.toxicity > 0)
-    effects.push({ kind: 'setback', setback: 'pill_toxicity', amount: Math.min(def.toxicity, TOXICITY_MAX), cause: `ingested ${def.name}` });
+  const flaws = taken.flaws;
+  const toxicity = Math.round(def.toxicity * (taken.refined?.toxicity ?? 1));
+  if (toxicity > 0)
+    effects.push({ kind: 'setback', setback: 'pill_toxicity', amount: Math.min(toxicity, TOXICITY_MAX), cause: `ingested ${def.name}` });
   if (def.purityCost > 0)
     effects.push({ kind: 'setback', setback: 'impure_foundation', amount: def.purityCost, cause: `ingested ${def.name}` });
   for (const flaw of flaws) effects.push(...flaw.consequences);

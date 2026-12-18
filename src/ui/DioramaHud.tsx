@@ -114,9 +114,7 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
           {ended ? (
             <span className={styles.muted}>The month is over.</span>
           ) : pending?.kind === 'minigame' ? (
-            <button type="button" className={styles.button} onClick={dispatch({ type: 'auto_resolve_minigame' })}>
-              Resolve
-            </button>
+            <span className={styles.muted}>A session is open.</span>
           ) : pending ? (
             <span className={styles.muted}>An activity is under way.</span>
           ) : (

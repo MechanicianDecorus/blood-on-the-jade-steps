@@ -16,7 +16,8 @@
  * bypass the reducer, so the repro capsule is dropped (in memory and storage).
  *
  * `createGameStore(deps)` is the testable factory (Node tests pass an in-memory
- * KeyValueStore). The raw run lives here; components read it only through
+ * KeyValueStore). `minigameDriver` (bridge/minigame.ts, M4) follows the run's
+ * pending minigame and plays it. The raw run lives here; components read it only through
  * `ui/bridge/selectors.ts` (the Perception Firewall).
  */
 import { create, useStore } from 'zustand';
@@ -37,6 +38,7 @@ import type {
   Weather,
 } from '../core/schema/index.ts';
 import { buildContentDB } from '../data/index.ts';
+import { createMinigameDriver, type MinigameDriverState } from './bridge/minigame.ts';
 import { browserStore, loadRun, memoryStore, saveRun, type KeyValueStore, type SaveResult } from './bridge/storage.ts';
 import { readSceneParams, type BattleShot, type SceneKind } from './sceneParams.ts';
 
@@ -231,4 +233,13 @@ export const gameStore: StoreApi<GameState> = createGameStore({
 
 export function useGameStore<T>(selector: (s: GameState) => T): T {
   return useStore(gameStore, selector);
+}
+
+/** The live minigame session (bridge/minigame.ts), kept in step with `run.pending`. */
+export const minigameDriver: StoreApi<MinigameDriverState> = createMinigameDriver(gameStore, gameContent);
+gameStore.subscribe(() => minigameDriver.getState().sync());
+minigameDriver.getState().sync();
+
+export function useMinigameDriver<T>(selector: (s: MinigameDriverState) => T): T {
+  return useStore(minigameDriver, selector);
 }

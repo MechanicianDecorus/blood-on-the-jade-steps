@@ -93,6 +93,7 @@ export {
 /**
  * Bumped when the public core API changes shape (not content).
  * 0.2.0: the M1 headless run. 0.3.0: M2 walkability, exits and examining.
- * 0.4.0: M3 battles (engine, perceiveBattle).
+ * 0.4.0: M3 battles (engine, perceiveBattle). 0.5.0: M4 minigame sessions
+ * (`resolve_minigame` input logs, perceiveMinigame) and the setback model.
  */
-export const CORE_API_VERSION = '0.4.0';
+export const CORE_API_VERSION = '0.5.0';

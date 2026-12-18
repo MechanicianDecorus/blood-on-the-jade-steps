@@ -1,16 +1,17 @@
 /**
  * @module core/run/devTools
  * Dev-only run patches behind `window.__BOJS__.teleport()` / `setSlot()` /
- * `startBattle()` and the diorama and battle-test URL params (docs/01 §4.3,
- * docs/08 M2–M3). They bypass the reducer
+ * `startBattle()` and the diorama, battle-test and minigame URL params
+ * (docs/01 §4.3, docs/08 M2–M4). They bypass the reducer
  * on purpose: no command, no Effect, no event. A patched run is therefore no
  * longer a faithful replay, and the UI drops its repro capsule when it applies
  * one. Pure: a new run is returned, the input is untouched, and bad input is a
  * reason string, never a throw.
  */
 import { TOTAL_SLOTS } from '../constants.ts';
+import { deriveState } from '../rng/prng.ts';
 import { applyEffects } from '../rules/effects.ts';
-import type { ContentDB, EncounterId, RunSaveState, TilePos, ZoneId } from '../schema/index.ts';
+import type { ContentDB, EncounterId, MinigameContext, RunSaveState, SlotActivity, TilePos, ZoneId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { exitAt, isWalkable } from '../world/zones.ts';
 
@@ -53,4 +54,59 @@ export function devStartBattle(run: RunSaveState, encounter: EncounterId, conten
   const result = applyEffects(run, [{ kind: 'start_battle', encounter }], content);
   if (!result.run.battle) return { ok: false, reason: `${encounter} did not open` };
   return { ok: true, run: result.run };
+}
+
+/** The playable minigames a dev scene can open (the Inheritance Trial arrives in M7). */
+export const DEV_MINIGAMES = ['qi_gathering', 'body_tempering', 'pill_refining', 'meridian_circulation', 'scripture_study'] as const;
+export type DevMinigame = (typeof DEV_MINIGAMES)[number];
+
+/**
+ * Opens a minigame session on the spot at `tier` (1–5), for `?scene=minigame:<kind>`.
+ * The session seed is derived from the run seed (no RNG stream is consumed). The
+ * cauldron refines the starting herbs into Qi Gathering Pills; the scripture is the
+ * starting copy of the Outer Sect Sword Forms; the circuit clears a body with every
+ * kind of channel damage on show (a fractured lung, a strained liver, a blocked spleen).
+ */
+export function devStartMinigame(run: RunSaveState, kind: DevMinigame, tier: number, content: ContentDB): DevPatch {
+  if (!(DEV_MINIGAMES as readonly string[]).includes(kind)) return { ok: false, reason: `unknown minigame ${String(kind)}` };
+  if (!Number.isInteger(tier) || tier < 1 || tier > 5) return { ok: false, reason: `tier ${tier} is outside 1–5` };
+  if (run.pending) return { ok: false, reason: 'finish the pending activity first' };
+  if (run.battle) return { ok: false, reason: 'not during a battle' };
+  if (run.ended) return { ok: false, reason: 'the run has ended' };
+  const next = cloneJson(run);
+  const instance = (item: string) => next.inventory.items.find((i) => i.def === item)?.id;
+  let activity: SlotActivity = 'cultivate';
+  let context: MinigameContext;
+  switch (kind) {
+    case 'qi_gathering':
+      context = { kind };
+      break;
+    case 'body_tempering':
+      context = { kind, chore: null };
+      break;
+    case 'pill_refining': {
+      const recipe = content.recipes.find('recipe.qi_gathering_pill');
+      const herbs = recipe?.herbs.map((h) => instance(h.herb)) ?? [];
+      if (!recipe || herbs.some((h) => h === undefined)) return { ok: false, reason: 'the starting herbs are missing' };
+      next.character.skills.alchemy = Math.max(next.character.skills.alchemy, recipe.alchemyRequired);
+      activity = 'refine_pill';
+      context = { kind, recipe: recipe.id, herbs: herbs as NonNullable<(typeof herbs)[number]>[] };
+      break;
+    }
+    case 'meridian_circulation':
+      next.character.meridians.lung = 'fractured';
+      next.character.meridians.liver = 'strained';
+      next.character.meridians.spleen = 'blocked';
+      context = { kind, purpose: 'clear', targets: ['spleen', 'liver'] };
+      break;
+    case 'scripture_study': {
+      const copy = instance('item.manual_outer_sect_sword');
+      if (!copy) return { ok: false, reason: 'the starting manual copy is missing' };
+      activity = 'study_scripture';
+      context = { kind, manual: 'manual.outer_sect_sword', copy };
+      break;
+    }
+  }
+  next.pending = { kind: 'minigame', activity, minigame: kind, tier, seed: deriveState(run.seed, `dev-minigame:${kind}:${tier}`), context };
+  return { ok: true, run: next };
 }

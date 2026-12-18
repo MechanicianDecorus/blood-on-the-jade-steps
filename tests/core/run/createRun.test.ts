@@ -59,8 +59,10 @@ describe('createRun: the default disciple', () => {
     expect(defs).toEqual([
       ['item.wpn_rusted_dagger', 1],
       ['item.herb_dewdrop_grass', 3],
+      ['item.herb_jade_lotus', 1],
+      ['item.manual_outer_sect_sword', 1],
     ]);
-    expect(run.inventory.items.map((i) => i.id)).toEqual(['ii.1', 'ii.2']);
+    expect(run.inventory.items.map((i) => i.id)).toEqual(['ii.1', 'ii.2', 'ii.3', 'ii.4']);
     expect(run.character.loadout.weapon).toBe('ii.1');
     expect(Object.keys(run.character.manuals)).toEqual(['manual.outer_sect_sword']);
     expect(run.character.hp).toBeGreaterThan(0);

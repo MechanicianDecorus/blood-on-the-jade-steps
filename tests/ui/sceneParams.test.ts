@@ -1,6 +1,7 @@
 /**
- * Diorama URL parameters (docs/08 M2): scripted checks and screenshots pick a
- * scene, zone, tile, slot and weather; bad values fall back, never throw.
+ * Diorama URL parameters (docs/08 M2–M4): scripted checks and screenshots pick a
+ * scene, zone, tile, slot and weather, a battle or a minigame; bad values fall
+ * back, never throw.
  */
 import { describe, expect, it } from 'vitest';
 import { readSceneParams } from '../../src/ui/sceneParams';
@@ -9,6 +10,8 @@ describe('readSceneParams', () => {
   it('defaults to the title card, unfrozen and unmuted', () => {
     expect(readSceneParams('')).toEqual({
       scene: 'title',
+      minigame: null,
+      tier: 1,
       encounter: null,
       shot: null,
       zone: null,
@@ -23,6 +26,8 @@ describe('readSceneParams', () => {
   it('reads a full diorama query', () => {
     expect(readSceneParams('?scene=diorama&zone=zone.outer_courtyard&at=24,8&slot=3&weather=mist&freeze=1')).toEqual({
       scene: 'diorama',
+      minigame: null,
+      tier: 1,
       encounter: null,
       shot: null,
       zone: 'zone.outer_courtyard',
@@ -48,5 +53,12 @@ describe('readSceneParams', () => {
       freeze: true,
     });
     expect(readSceneParams('?scene=battle-test&enc=../x&shot=dolly')).toMatchObject({ scene: 'battle-test', encounter: null, shot: null });
+  });
+
+  it('reads a minigame query (M4): kind and tier, else the title card', () => {
+    expect(readSceneParams('?scene=minigame:pill_refining&tier=3&freeze=1')).toMatchObject({ scene: 'minigame', minigame: 'pill_refining', tier: 3, freeze: true });
+    expect(readSceneParams('?scene=minigame:scripture_study')).toMatchObject({ scene: 'minigame', minigame: 'scripture_study', tier: 1 });
+    expect(readSceneParams('?scene=minigame:inheritance_trial&tier=9')).toMatchObject({ scene: 'title', minigame: null, tier: 1 });
+    expect(readSceneParams('?scene=minigame:qi_gathering&tier=0').tier).toBe(1);
   });
 });

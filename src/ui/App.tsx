@@ -1,9 +1,10 @@
 /**
  * @module ui/App
- * The shell (docs/01 §3, docs/08 M2–M3). One SceneDirector canvas sits under
+ * The shell (docs/01 §3, docs/08 M2–M4). One SceneDirector canvas sits under
  * three overlays: the title card (title, a seeded omen, the calendar readout,
  * the M1 run panel and "Enter the Sect"), the free-roam HUD, and while a fight
- * has the stage, the battle HUD. The title shows the
+ * has the stage, the battle HUD. Over all of them, while a minigame session
+ * is open, the session screen (ui/minigames, M4). The title shows the
  * Outer Courtyard with no player; entering the sect starts or resumes the run
  * and drops the player into their zone. Before a run exists the calendar shows
  * the M0 preview slot.
@@ -19,6 +20,7 @@ import { BattleHud } from './combat/BattleHud.tsx';
 import { useBattleStage } from './combat/useBattleStage.ts';
 import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
 import { devCreation } from './devRun.ts';
+import { MinigameOverlay } from './minigames/MinigameOverlay.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { readSceneParams } from './sceneParams.ts';
 import { gameContent, gameStore, useAppStore } from './store.ts';
@@ -117,11 +119,12 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 3
+              seed <code>{seed}</code> · Milestone 4
             </div>
           </aside>
         </>
       )}
+      <MinigameOverlay frozen={frozen} />
     </div>
   );
 }

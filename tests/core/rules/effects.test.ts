@@ -16,6 +16,7 @@ const ONE_OF_EACH: { readonly [K in Effect['kind']]: Extract<Effect, { kind: K }
   clear_flag: { kind: 'clear_flag', flag: 'flag.origin_apothecary' },
   give_item: { kind: 'give_item', item: 'item.pill_qi_gathering', qty: 2, source: 'hall' },
   take_item: { kind: 'take_item', item: 'item.herb_dewdrop_grass', qty: 1 },
+  take_instance: { kind: 'take_instance', instance: 'ii.1', qty: 1 },
   spirit_stones: { kind: 'spirit_stones', delta: 10 },
   merit: { kind: 'merit', delta: 20, reason: 'test' },
   standing: { kind: 'standing', faction: 'martial_hall', delta: 5 },
@@ -33,6 +34,10 @@ const ONE_OF_EACH: { readonly [K in Effect['kind']]: Extract<Effect, { kind: K }
   clue: { kind: 'clue', clue: 'clue.yue_ballad' },
   quest_stage: { kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'rumor' },
   learn_manual: { kind: 'learn_manual', manual: 'manual.azure_cloud_breathing', corrupted: false },
+  manual_cells: { kind: 'manual_cells', manual: 'manual.outer_sect_sword', cells: [3, 1, 1] },
+  reveal_flaw: { kind: 'reveal_flaw', item: 'ii.1', flaw: 'heavy_metal' },
+  breakthrough: { kind: 'breakthrough' },
+  chance: { kind: 'chance', chance: 1, effects: [{ kind: 'skill_xp', skill: 'alchemy', amount: 1 }] },
   start_battle: { kind: 'start_battle', encounter: 'enc.foothill_ambush' },
   rival_merit: { kind: 'rival_merit', rival: 'npc.zhao_tiehan', delta: 15 },
   expose_rival: { kind: 'expose_rival', rival: 'npc.zhao_tiehan' },
@@ -52,7 +57,8 @@ describe('applyEffects: every variant, zero mutation', () => {
   }
 
   it('applies the whole table in order with the expected results', () => {
-    const effects = Object.values(ONE_OF_EACH).filter((e) => e.kind !== 'end_run' && e.kind !== 'start_battle');
+    const skip = new Set(['end_run', 'start_battle', 'breakthrough']);
+    const effects = Object.values(ONE_OF_EACH).filter((e) => !skip.has(e.kind));
     const { run, events, consumeSlot } = applyEffects(base, effects, content);
     expect(run.world.flags).toEqual(['flag.test']);
     expect(run.inventory.spiritStones).toBe(35);
