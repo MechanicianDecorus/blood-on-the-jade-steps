@@ -229,7 +229,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       const inst = draft.inventory.items.find((i) => i.id === e.item);
       if (!inst || !inst.flaws.some((f) => f.kind === e.flaw)) return;
       if (inst.appraisals.some((a) => a.revealed.includes(e.flaw))) return;
-      inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw] });
+      inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw], suspected: [] });
       draft.stats.scrutinyReveals += 1;
       return;
     }

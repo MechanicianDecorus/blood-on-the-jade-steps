@@ -234,7 +234,7 @@ function commitExpedition(draft: RunSaveState, ctx: EffectContext, id: Expeditio
     const weights = def.table.map((n) => n.weight);
     return Array.from({ length: rng.range(def.nodes) }, () => def.table[rng.weightedIndex(weights)]?.kind ?? 'herbs');
   });
-  draft.pending = { kind: 'expedition', expedition: id, nodes, cursor: 0 };
+  draft.pending = { kind: 'expedition', expedition: id, nodes, cursor: 0, ambush: null };
   return null;
 }
 

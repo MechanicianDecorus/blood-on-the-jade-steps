@@ -39,12 +39,12 @@ describe('migrate', () => {
       expect(migrate(bad, 3, FAKE)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
-  it('the real run table lifts 1 → 2 (M4); the meta table is still empty', () => {
-    expect(Object.keys(RUN_MIGRATIONS)).toEqual(['1']);
+  it('the real run table lifts 1 → 2 (M4) → 3 (M5); the meta table is still empty', () => {
+    expect(Object.keys(RUN_MIGRATIONS)).toEqual(['1', '2']);
     expect(Object.keys(META_MIGRATIONS)).toEqual([]);
   });
 
-  it('a version-1 save (no stats.practiced, an old tempering context) loads as version 2', () => {
+  it('a version-1 save (no stats.practiced, an old tempering context) loads as the current version', () => {
     const run = newRun();
     const v1 = JSON.parse(serializeRun(run)) as Record<string, unknown> & { stats: Record<string, unknown> };
     delete v1.stats.practiced;
@@ -53,9 +53,35 @@ describe('migrate', () => {
     const loaded = deserializeRun(JSON.stringify(v1));
     expect(loaded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!loaded.ok) return;
-    expect(loaded.value.schemaVersion).toBe(2);
+    expect(loaded.value.schemaVersion).toBe(3);
     expect(Object.values(loaded.value.stats.practiced)).toEqual([0, 0, 0, 0, 0]);
     expect(loaded.value.pending).toMatchObject({ context: { kind: 'body_tempering', chore: null } });
+  });
+
+  it('a version-2 save (no rival counters, old traces and appraisals) loads as version 3', () => {
+    const run = newRun();
+    const v2 = JSON.parse(serializeRun(run)) as Record<string, any>;
+    v2.schemaVersion = 2;
+    for (const r of Object.values(v2.rivals) as Record<string, unknown>[])
+      for (const k of ['exposures', 'sabotages', 'paranoia', 'stones', 'idle', 'pill']) delete r[k];
+    for (const k of ['present', 'sabotage', 'bribes', 'stakeout', 'looked']) delete v2.world[k];
+    v2.world.traces = [
+      { id: 'tr.1', slot: 3, actor: 'npc.zhao_tiehan', method: 'false_rumor', target: 'player', zone: 'zone.outer_courtyard', check: { domain: 'social', concealment: 40 }, discovered: false },
+    ];
+    v2.inventory.items = [
+      { id: 'ii.1', def: 'item.wpn_iron_sabre', qty: 1, flaws: [], provenance: { source: 'starting', slot: 0 }, appraisals: [{ by: 'self', slot: 0, outcome: 'revealed', verdict: 'genuine', revealed: [] }], bound: false },
+    ];
+    v2.pending = { kind: 'expedition', expedition: 'exp.misty_foothills', nodes: ['herbs'], cursor: 0 };
+    const loaded = deserializeRun(JSON.stringify(v2));
+    expect(loaded).toMatchObject({ ok: true, migratedFrom: 2 });
+    if (!loaded.ok) return;
+    const v3 = loaded.value;
+    expect(v3.schemaVersion).toBe(3);
+    expect(Object.values(v3.rivals)[0]).toMatchObject({ exposures: 0, sabotages: 0, paranoia: 0, stones: 0, idle: 0, pill: false });
+    expect(v3.world).toMatchObject({ present: [], sabotage: [], bribes: [], stakeout: null, looked: {} });
+    expect(v3.world.traces[0]).toMatchObject({ suspected: false, lookedAt: null, spent: false });
+    expect(v3.inventory.items[0]?.appraisals[0]?.suspected).toEqual([]);
+    expect(v3.pending).toMatchObject({ kind: 'expedition', ambush: null });
   });
 
   it('deserializeRun leaves a current save unmigrated', () => {

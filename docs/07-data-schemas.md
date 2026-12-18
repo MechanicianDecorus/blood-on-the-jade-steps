@@ -327,6 +327,7 @@ export type RngState = readonly [number, number, number, number];
  * Spec: docs/07-data-schemas.md §3.
  */
 import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
+import type { RivalAction } from './world.ts';
 import type {
   AnyElement,
   Attribute,
@@ -428,6 +429,8 @@ export type Condition =
   | { readonly kind: 'merit_at_least'; readonly amount: number }
   | { readonly kind: 'affliction_at_least'; readonly setback: SetbackKind; readonly value: number }
   | { readonly kind: 'rival_exposed'; readonly rival: NpcId }
+  /** The rival's last simulated action (rival whereabouts follow what they did, docs/03 §6). */
+  | { readonly kind: 'rival_action'; readonly rival: NpcId; readonly actions: readonly RivalAction[] }
   | { readonly kind: 'echo_carried'; readonly echo: EchoId };
 
 // ── Effects ──────────────────────────────────────────────────────────────────
@@ -655,7 +658,10 @@ export interface AppraisalRecord {
   readonly outcome: ScrutinyOutcome;
   /** What the player was told. A bribed appraiser may lie. */
   readonly verdict: AppraisalVerdict;
+  /** Flaws whose tells the player was shown. */
   readonly revealed: readonly HiddenFlawKind[];
+  /** Flaws the player was told to be wary of (their suspicion lines), never named. */
+  readonly suspected: readonly HiddenFlawKind[];
 }
 
 /** What the cauldron made of a refined pill (docs/04 §4.3). */
@@ -1503,7 +1509,7 @@ Zone maps are text: `terrain` legend rows plus `heights` digit rows (docs/02 §3
  * merchants/appraisers, the rival simulation, expeditions, chores and the
  * Fortuitous Encounter (Qiyu). Spec: docs/03 + docs/04 §8 + docs/07 §8.
  */
-import type { HiddenFlaw } from './items.ts';
+import type { HiddenFlaw, ItemKind } from './items.ts';
 import type { ScrutinyCheckDef, SkillCheckDef } from './narrative.ts';
 import type {
   ArenaId,
@@ -1668,9 +1674,12 @@ export interface ScheduleDef {
 }
 
 export interface AppraiserProfile {
-  readonly domain: ScrutinyDomain;
+  /** Domains the appraiser judges; flaws of other domains go unseen (docs/06 §4.3). */
+  readonly domains: readonly ScrutinyDomain[];
   readonly skill: number;
+  /** Fee in Spirit Stones; 0 = will not take stones. */
   readonly feeSpiritStones: number;
+  /** Fee in favors the appraiser owes you; 0 = will not take favors. */
   readonly feeFavor: number;
   /** 0..100. Below 50 the appraiser can be bribed by rivals to lie. */
   readonly honesty: number;
@@ -1692,6 +1701,10 @@ export interface MerchantProfile {
   readonly stockSize: number;
   readonly restockEveryDays: number;
   readonly priceMult: number;
+  /** Slots the market trades in (docs/03 §4.3: the Hall by day, the Black Market by night). */
+  readonly open: readonly TimeSlot[];
+  /** Item kinds the merchant buys from disciples ([] = buys nothing). */
+  readonly buys: readonly ItemKind[];
 }
 
 export interface Personality {
@@ -1775,6 +1788,18 @@ export interface RivalState {
   expelled: boolean;
   pact: 'none' | 'allied' | 'betrayed';
   lastAction: RivalAction | null;
+  /** Times a judge upheld evidence against them; the second expels (docs/03 §5.4). */
+  exposures: number;
+  /** Sabotage actions taken this run; an exposure after the third expels. */
+  sabotages: number;
+  /** 0..100: rises when wrongly accused; paranoid rivals hide their traces better. */
+  paranoia: number;
+  /** Spirit Stones won on expeditions, spent on bribes. */
+  stones: number;
+  /** Slots left to sit out (an alchemy toxicity incident). */
+  idle: number;
+  /** A refined pill waits: the next cultivate ×1.3. */
+  pill: boolean;
 }
 
 /** Evidence left by a rival's covert action; discoverable via scrutiny. */
@@ -1785,8 +1810,60 @@ export interface TraceRecord {
   method: SabotageMethod;
   target: NpcId | 'player';
   zone: ZoneId;
+  /** Where the evidence lies: scrutinizing it, or staking out its zone, may find it. */
+  site: InteractableId;
   check: ScrutinyCheckDef;
   discovered: boolean;
+  /** A suspicion-tier look: the disciple senses it but cannot prove it. */
+  suspected: boolean;
+  /** Slot of the disciple's last look (a later look gets +5, docs/06 §4.2). */
+  lookedAt: SlotIndex | null;
+  /** Already laid before a judge, or caught by the sect: it convicts once. */
+  spent: boolean;
+}
+
+/** A rival's covert action waiting to land on the disciple (docs/03 §5.3; endSlot step 2). */
+export interface PendingSabotage {
+  readonly method: SabotageMethod;
+  readonly actor: NpcId;
+  readonly trace: string;
+  /** Uses left: adulterated purchases 2; a doctored copy or an ambush 1. */
+  uses: number;
+  /** First slot at which the effect has lapsed; null = until used. */
+  readonly until: SlotIndex | null;
+}
+
+/** A bought appraiser: their verdicts are inverted for exactly 3 days (docs/06 §4.3). */
+export interface AppraiserBribe {
+  readonly appraiser: NpcId;
+  readonly by: NpcId;
+  /** First slot the appraiser is honest again. */
+  readonly until: SlotIndex;
+}
+
+/** A scheduled NPC where they stand this slot (resolved at slot start, docs/03 §6). */
+export interface PresentNpc {
+  readonly npc: NpcId;
+  readonly zone: ZoneId;
+  readonly at: TilePos;
+  readonly doing: string;
+  /** Which schedule entry placed them: -1 = base, else the override index. */
+  readonly entry: number;
+  /** The entry offers an eavesdrop (EavesdropDef). */
+  readonly eavesdrop: boolean;
+}
+
+/** The disciple's watch over one zone this slot (the `stakeout` activity). */
+export interface StakeoutRecord {
+  readonly zone: ZoneId;
+  readonly site: InteractableId;
+  readonly slot: SlotIndex;
+}
+
+/** The disciple's last look at a free scrutiny target (interactable, trace, opponent). */
+export interface LookRecord {
+  readonly slot: SlotIndex;
+  readonly verdict: 'genuine' | 'suspicious' | 'flawed';
 }
 
 // ── Expeditions & chores ─────────────────────────────────────────────────────
@@ -2121,6 +2198,7 @@ import type {
   ClueId,
   EchoId,
   Element,
+  EncounterId,
   ExpeditionId,
   Facing,
   Faction,
@@ -2145,7 +2223,18 @@ import type {
   TraitId,
   ZoneId,
 } from './primitives.ts';
-import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world.ts';
+import type {
+  AppraiserBribe,
+  CalendarState,
+  ExpeditionNodeKind,
+  LookRecord,
+  PendingSabotage,
+  PresentNpc,
+  QiyuStatus,
+  RivalState,
+  StakeoutRecord,
+  TraceRecord,
+} from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;
@@ -2191,6 +2280,16 @@ export interface WorldState {
   traces: TraceRecord[];
   merchants: Record<NpcId, MerchantState>;
   qiyu: Record<QiyuId, QiyuStatus>;
+  /** Where every scheduled NPC stands this slot (resolved at slot start, docs/03 §6). */
+  present: PresentNpc[];
+  /** Rival sabotage waiting to land on the disciple (hidden truth, docs/03 §5.3). */
+  sabotage: PendingSabotage[];
+  /** Appraisers bought by rivals (hidden truth, docs/06 §4.3). */
+  bribes: AppraiserBribe[];
+  /** The disciple's stakeout this slot; resolved and cleared at slot end. */
+  stakeout: StakeoutRecord | null;
+  /** Last free look at an interactable, trace or opponent, keyed by its id (closer looks). */
+  looked: Record<string, LookRecord>;
 }
 
 export type PendingActivity =
@@ -2208,6 +2307,8 @@ export type PendingActivity =
       readonly expedition: ExpeditionId;
       readonly nodes: readonly ExpeditionNodeKind[];
       readonly cursor: number;
+      /** A hired ambush replaces the first node's fight (sabotage `hire_ambush`, docs/03 §5.3). */
+      readonly ambush: EncounterId | null;
     }
   | { readonly kind: 'inheritance_choice'; readonly qiyu: QiyuId };
 
@@ -2358,7 +2459,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { InteractableKind } from './world.ts';
+import type { InteractableKind, SabotageMethod } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -2392,6 +2493,10 @@ export type GameCommand =
   | { readonly type: 'interact'; readonly target: InteractableId }
   | { readonly type: 'talk'; readonly npc: NpcId }
   | { readonly type: 'choose'; readonly choice: string }
+  /** Listen in on a scheduled NPC within EAVESDROP_REACH (docs/03 §6.1). Free, once per NPC per slot. */
+  | { readonly type: 'eavesdrop'; readonly npc: NpcId }
+  /** Lay evidence (a perceived trace id) against a rival before a judge (docs/03 §5.4). Free. */
+  | { readonly type: 'accuse'; readonly judge: NpcId; readonly rival: NpcId; readonly evidence: string }
   | { readonly type: 'scrutinize'; readonly target: ScrutinyTarget }
   | {
       readonly type: 'request_appraisal';
@@ -2482,7 +2587,31 @@ export type DomainEvent =
     }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
   | { readonly type: 'dialogue_closed' }
-  | { readonly type: 'scrutiny'; readonly perceived: PerceivedVerdict; readonly text: string }
+  /** A look (self) or a paid appraisal: the PERCEIVED verdict and line, never the outcome. */
+  | {
+      readonly type: 'scrutiny';
+      readonly by: 'self' | NpcId;
+      /** What was looked at: an item instance, interactable, trace or NPC id. */
+      readonly subject: string;
+      readonly perceived: PerceivedVerdict;
+      readonly text: string;
+    }
+  /** An eavesdrop: full lines on success, a fragment on failure; `noticed` on a critical failure. */
+  | { readonly type: 'eavesdropped'; readonly npc: NpcId; readonly heard: boolean; readonly noticed: boolean; readonly lines: readonly string[] }
+  /** A rival's trace became evidence (discovered traces only). */
+  | { readonly type: 'trace_found'; readonly trace: string; readonly method: SabotageMethod; readonly actor: NpcId; readonly zone: ZoneId }
+  | {
+      readonly type: 'traded';
+      readonly merchant: NpcId;
+      readonly item: ItemId;
+      readonly side: 'buy' | 'sell';
+      readonly price: number;
+      readonly currency: 'spirit_stones' | 'merit';
+    }
+  /** The judge's ruling on the disciple's accusation. */
+  | { readonly type: 'accused'; readonly rival: NpcId; readonly judge: NpcId; readonly upheld: boolean }
+  /** Public news: a rival was exposed (by the disciple or the sect), perhaps expelled. */
+  | { readonly type: 'rival_exposed'; readonly rival: NpcId; readonly by: 'player' | 'sect'; readonly expelled: boolean }
   | { readonly type: 'item_gained'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'item_lost'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }

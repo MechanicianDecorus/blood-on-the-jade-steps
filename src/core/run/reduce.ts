@@ -84,6 +84,8 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return null;
     case 'talk':
     case 'choose':
+    case 'eavesdrop':
+    case 'accuse':
     case 'scrutinize':
     case 'request_appraisal':
     case 'buy':

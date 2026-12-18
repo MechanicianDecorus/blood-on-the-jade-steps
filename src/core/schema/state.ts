@@ -15,6 +15,7 @@ import type {
   ClueId,
   EchoId,
   Element,
+  EncounterId,
   ExpeditionId,
   Facing,
   Faction,
@@ -39,7 +40,18 @@ import type {
   TraitId,
   ZoneId,
 } from './primitives.ts';
-import type { CalendarState, ExpeditionNodeKind, QiyuStatus, RivalState, TraceRecord } from './world.ts';
+import type {
+  AppraiserBribe,
+  CalendarState,
+  ExpeditionNodeKind,
+  LookRecord,
+  PendingSabotage,
+  PresentNpc,
+  QiyuStatus,
+  RivalState,
+  StakeoutRecord,
+  TraceRecord,
+} from './world.ts';
 
 export interface LedgerEntry {
   readonly slot: SlotIndex;
@@ -85,6 +97,16 @@ export interface WorldState {
   traces: TraceRecord[];
   merchants: Record<NpcId, MerchantState>;
   qiyu: Record<QiyuId, QiyuStatus>;
+  /** Where every scheduled NPC stands this slot (resolved at slot start, docs/03 §6). */
+  present: PresentNpc[];
+  /** Rival sabotage waiting to land on the disciple (hidden truth, docs/03 §5.3). */
+  sabotage: PendingSabotage[];
+  /** Appraisers bought by rivals (hidden truth, docs/06 §4.3). */
+  bribes: AppraiserBribe[];
+  /** The disciple's stakeout this slot; resolved and cleared at slot end. */
+  stakeout: StakeoutRecord | null;
+  /** Last free look at an interactable, trace or opponent, keyed by its id (closer looks). */
+  looked: Record<string, LookRecord>;
 }
 
 export type PendingActivity =
@@ -102,6 +124,8 @@ export type PendingActivity =
       readonly expedition: ExpeditionId;
       readonly nodes: readonly ExpeditionNodeKind[];
       readonly cursor: number;
+      /** A hired ambush replaces the first node's fight (sabotage `hire_ambush`, docs/03 §5.3). */
+      readonly ambush: EncounterId | null;
     }
   | { readonly kind: 'inheritance_choice'; readonly qiyu: QiyuId };
 

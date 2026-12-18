@@ -45,7 +45,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { InteractableKind } from './world.ts';
+import type { InteractableKind, SabotageMethod } from './world.ts';
 
 export type EquipSlot = 'weapon' | 'relic0' | 'relic1' | 'belt0' | 'belt1' | 'belt2' | 'belt3';
 export type StanceSlot = 'technique0' | 'technique1' | 'counter_art' | 'passive';
@@ -79,6 +79,10 @@ export type GameCommand =
   | { readonly type: 'interact'; readonly target: InteractableId }
   | { readonly type: 'talk'; readonly npc: NpcId }
   | { readonly type: 'choose'; readonly choice: string }
+  /** Listen in on a scheduled NPC within EAVESDROP_REACH (docs/03 §6.1). Free, once per NPC per slot. */
+  | { readonly type: 'eavesdrop'; readonly npc: NpcId }
+  /** Lay evidence (a perceived trace id) against a rival before a judge (docs/03 §5.4). Free. */
+  | { readonly type: 'accuse'; readonly judge: NpcId; readonly rival: NpcId; readonly evidence: string }
   | { readonly type: 'scrutinize'; readonly target: ScrutinyTarget }
   | {
       readonly type: 'request_appraisal';
@@ -169,7 +173,31 @@ export type DomainEvent =
     }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
   | { readonly type: 'dialogue_closed' }
-  | { readonly type: 'scrutiny'; readonly perceived: PerceivedVerdict; readonly text: string }
+  /** A look (self) or a paid appraisal: the PERCEIVED verdict and line, never the outcome. */
+  | {
+      readonly type: 'scrutiny';
+      readonly by: 'self' | NpcId;
+      /** What was looked at: an item instance, interactable, trace or NPC id. */
+      readonly subject: string;
+      readonly perceived: PerceivedVerdict;
+      readonly text: string;
+    }
+  /** An eavesdrop: full lines on success, a fragment on failure; `noticed` on a critical failure. */
+  | { readonly type: 'eavesdropped'; readonly npc: NpcId; readonly heard: boolean; readonly noticed: boolean; readonly lines: readonly string[] }
+  /** A rival's trace became evidence (discovered traces only). */
+  | { readonly type: 'trace_found'; readonly trace: string; readonly method: SabotageMethod; readonly actor: NpcId; readonly zone: ZoneId }
+  | {
+      readonly type: 'traded';
+      readonly merchant: NpcId;
+      readonly item: ItemId;
+      readonly side: 'buy' | 'sell';
+      readonly price: number;
+      readonly currency: 'spirit_stones' | 'merit';
+    }
+  /** The judge's ruling on the disciple's accusation. */
+  | { readonly type: 'accused'; readonly rival: NpcId; readonly judge: NpcId; readonly upheld: boolean }
+  /** Public news: a rival was exposed (by the disciple or the sect), perhaps expelled. */
+  | { readonly type: 'rival_exposed'; readonly rival: NpcId; readonly by: 'player' | 'sect'; readonly expelled: boolean }
   | { readonly type: 'item_gained'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'item_lost'; readonly item: ItemId; readonly qty: number }
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }

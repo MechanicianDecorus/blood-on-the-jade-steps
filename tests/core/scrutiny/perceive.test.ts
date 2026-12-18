@@ -60,7 +60,7 @@ describe('perceiveItem', () => {
 
   it('shows the told verdict and the tells of revealed flaws only', () => {
     const view = perceiveItem(
-      { ...inst, appraisals: [{ by: 'self', slot: 3, outcome: 'revealed', verdict: 'flawed', revealed: ['heavy_metal'] }] },
+      { ...inst, appraisals: [{ by: 'self', slot: 3, outcome: 'revealed', verdict: 'flawed', revealed: ['heavy_metal'], suspected: [] }] },
       content,
     );
     expect(view.verdict).toBe('flawed');
@@ -70,7 +70,7 @@ describe('perceiveItem', () => {
 
   it('a lying appraiser is believed: the told verdict wins over the true outcome', () => {
     const view = perceiveItem(
-      { ...inst, appraisals: [{ by: 'npc.steward_pang', slot: 3, outcome: 'revealed', verdict: 'genuine', revealed: [] }] },
+      { ...inst, appraisals: [{ by: 'npc.steward_pang', slot: 3, outcome: 'revealed', verdict: 'genuine', revealed: [], suspected: [] }] },
       content,
     );
     expect(view).toMatchObject({ verdict: 'appears_genuine', knownTells: [] });
@@ -78,7 +78,7 @@ describe('perceiveItem', () => {
 
   it('suspicion surfaces vague hints, never tells', () => {
     const view = perceiveItem(
-      { ...inst, appraisals: [{ by: 'self', slot: 3, outcome: 'suspicion', verdict: 'suspicious', revealed: [] }] },
+      { ...inst, appraisals: [{ by: 'self', slot: 3, outcome: 'suspicion', verdict: 'suspicious', revealed: [], suspected: [FLAW_HEAVY_METAL.kind, FLAW_POISON_NEEDLE.kind] }] },
       content,
     );
     expect(view.suspicions).toEqual([FLAW_HEAVY_METAL.suspicion, FLAW_POISON_NEEDLE.suspicion]);
@@ -89,7 +89,7 @@ describe('perceiveItem', () => {
 describe('perceiveRun', () => {
   it('contains no hidden-truth keys, even for a run full of secrets', () => {
     const run = draftOf(flawedRun());
-    run.pending = { kind: 'expedition', expedition: 'exp.misty_foothills', nodes: ['herbs', 'beast', 'shrine'], cursor: 1 };
+    run.pending = { kind: 'expedition', expedition: 'exp.misty_foothills', nodes: ['herbs', 'beast', 'shrine'], cursor: 1, ambush: null };
     const view = perceiveRun(deepFreeze(run), content);
     expect(hiddenLeaks(view)).toEqual([]);
     expect(view.pending).toEqual({ kind: 'expedition', expedition: 'exp.misty_foothills', step: 1, steps: 3 });

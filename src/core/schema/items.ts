@@ -160,7 +160,10 @@ export interface AppraisalRecord {
   readonly outcome: ScrutinyOutcome;
   /** What the player was told. A bribed appraiser may lie. */
   readonly verdict: AppraisalVerdict;
+  /** Flaws whose tells the player was shown. */
   readonly revealed: readonly HiddenFlawKind[];
+  /** Flaws the player was told to be wary of (their suspicion lines), never named. */
+  readonly suspected: readonly HiddenFlawKind[];
 }
 
 /** What the cauldron made of a refined pill (docs/04 §4.3). */

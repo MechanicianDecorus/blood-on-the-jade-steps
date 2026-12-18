@@ -21,6 +21,7 @@ const run = frozenRun((d) => {
   d.merit.earned = 120;
   d.merit.spent = 20;
   d.rivals['npc.zhao_tiehan']!.exposed = true;
+  d.rivals['npc.zhao_tiehan']!.lastAction = 'spar';
   d.carriedEchoes.push('echo.cinnabar_memory');
 });
 
@@ -53,6 +54,7 @@ const TRUE_CASES: { readonly [K in Condition['kind']]: Extract<Condition, { kind
   merit_at_least: { kind: 'merit_at_least', amount: 100 },
   affliction_at_least: { kind: 'affliction_at_least', setback: 'pill_toxicity', value: 40 },
   rival_exposed: { kind: 'rival_exposed', rival: 'npc.zhao_tiehan' },
+  rival_action: { kind: 'rival_action', rival: 'npc.zhao_tiehan', actions: ['spar', 'chore'] },
   echo_carried: { kind: 'echo_carried', echo: 'echo.cinnabar_memory' },
 };
 
