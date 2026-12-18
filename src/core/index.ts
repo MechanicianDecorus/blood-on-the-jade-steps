@@ -90,10 +90,44 @@ export {
 } from './world/zones.ts';
 export { validateZone, validateZoneLinks } from './world/zoneValidate.ts';
 
+// M5: the living sect: rivals, standings, economy, scrutiny, presence.
+export { RIVAL_RULES, actionWeights } from './rivals/simulate.ts';
+export { PLAYER_THREAT_CHANCE, BRIBE_APPRAISER_CHANCE, bribableAppraisers, chooseTarget } from './rivals/sabotage.ts';
+export { EXPOSURE_MERIT_PENALTY, EXPEL_AT_EXPOSURES, EXPEL_AT_SABOTAGES } from './rivals/expose.ts';
+export { STAKEOUT_BONUS } from './rivals/traces.ts';
+export {
+  RIVAL_PURITY,
+  RIVAL_WILLPOWER,
+  playerScore,
+  projectedStandings,
+  projectedSteps,
+  rankOf,
+  rivalScore,
+  type Standing,
+} from './rivals/standings.ts';
+export { ADULTERATED_FLAW_CHANCE, SELL_RATIO, buyPrice, merchantCounter, sellPrice } from './world/merchants.ts';
+export { EAVESDROP_REACH, TALK_REACH, nearNpc, presentNpc } from './world/presence.ts';
+export { entryOf, resolveSchedules, scheduledEntry } from './world/schedules.ts';
+export {
+  CLOSER_LOOK_BONUS,
+  CRITICAL_ROLL,
+  SCRUTINY_XP,
+  SUSPICION_BAND,
+  classify,
+  knowledgeBonus,
+  scrutinyBase,
+  skillCheckBase,
+  skillCheckChance,
+} from './scrutiny/check.ts';
+export { isBribed } from './scrutiny/appraise.ts';
+export { ONCE_PER_DAY_TAG, dailyUseFlag } from './run/freeActions.ts';
+
 /**
  * Bumped when the public core API changes shape (not content).
  * 0.2.0: the M1 headless run. 0.3.0: M2 walkability, exits and examining.
  * 0.4.0: M3 battles (engine, perceiveBattle). 0.5.0: M4 minigame sessions
  * (`resolve_minigame` input logs, perceiveMinigame) and the setback model.
+ * 0.6.0: M5 the living sect (rivals and standings, markets, scrutiny and
+ * appraisal, NPC presence, talk/eavesdrop/accuse, perceived evidence).
  */
-export const CORE_API_VERSION = '0.5.0';
+export const CORE_API_VERSION = '0.6.0';

@@ -47,7 +47,8 @@ function randomFreeCommand(rng: Rng, run: RunSaveState): GameCommand {
 }
 
 describe('free actions (property)', () => {
-  it(`never advance calendar.slot over ${SEEDS} seeds × ${STEPS} commands`, () => {
+  // 45,000 commands, each with two full JSON snapshots of a sect-sized run (M5): seconds, not milliseconds.
+  it(`never advance calendar.slot over ${SEEDS} seeds × ${STEPS} commands`, { timeout: 60_000 }, () => {
     let applied = 0;
     for (let s = 0; s < SEEDS; s++) {
       const rng = Rng.fromSeed(`free-${s}`);
