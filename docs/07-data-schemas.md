@@ -3020,7 +3020,7 @@ export interface AssetManifest {
 | `src/data/qualityTiers.ts` | **final** | 5 gear grades (docs/05 §7.3) |
 | `src/data/realms.ts` | **final shape**, tuned at M4 | 9 Qi Condensation layers (docs/04 §1) |
 | `src/data/index.ts` | M0 | registries built with `createRegistry` |
-| `src/data/zones.ts` | M2 | the Bamboo Dormitories and the Outer Courtyard (docs/03 §7) |
+| `src/data/zones.ts`, `zones/*` | M2, all eight at M5 | the Bamboo Dormitories and the Outer Courtyard (M2), then the Martial Grounds, Spirit Herb Garden, Scripture Pavilion, Contribution Hall, Black Market and Mountain Gate (M5), each with its interactables, exits and sabotage sites (docs/03 §7) |
 | `src/data/techniques.ts`, `manuals.ts`, `intents.ts` | M3 | the disciple's basic set and Counter-Arts, the stance manuals, and every enemy intent. A `telegraph` is a predicate that follows the actor's name ("raises the sabre high…") because the battle log and the HUD print `<name> <telegraph>` (docs/05 §3) |
 | `src/data/enemies.ts`, `encounters.ts` | M3 | 6 enemies (sequence, weighted and rules AI) and 8 encounters across the three arenas (docs/05 §9) |
 | `src/data/items.ts` | M3, grown at M4 | weapons, talismans, belt pills, herbs (`item.herb_jade_lotus` among them), refined pills (`item.pill_heart_protecting`…) and manual copies, including doctored ones |
@@ -3028,13 +3028,20 @@ export interface AssetManifest {
 | `src/data/recipes.ts` | M4 | 6 recipes: Qi Gathering, Blood Clotting, Detoxifying, Bone Knitting, Heart Protecting and Meridian Mending pills. Each has heat-curve phases with herb drops, the alchemy it requires and its yields (docs/04 §4.3) |
 | `src/data/setbacks.ts` | M4 | the six SetbackDefs with stages, cures (rest, items, treatment with Physician Su or Elder Wen, meditation, Dawn decay) and thresholds, plus the limb rules of meridian damage (docs/04 §6) |
 | `src/data/manuals.ts` (M4 part) | M4 | 4 manuals plus the origin's Nameless Fragment (`originGear.ts`), each with a `puzzle` lattice spec (size, givens, glyph set, mastery per solve). Copies may be clean or doctored: `inverted_meridian`, `tampered_line` or `missing_verse` (docs/04 §5.2) |
+| `src/data/npcs.ts`, `rivalNpcs.ts` | M5 | the 9 sect folk and the 6 rivals as NpcDefs: slot schedules with day overrides, what each is doing, 12 eavesdrops (docs/03 §6), five appraisers (docs/06 §4.3) and three judges (docs/03 §5.4) |
+| `src/data/rivals.ts`, `rivalCombat.ts` | M5 | the six rival profiles (action weights, growth ranges, aggression, methods, targeting; Ren Jiu only if betrayed), tuned against the docs/03 §5.5 bands by `tools/balance.ts`; their spar kits |
+| `src/data/sabotage.ts` | M5 | the 7 sabotage methods: site, trace check (look, eavesdrop or chore), planted flaws, days and uses, the chance the sect catches the act, and the effect on a rival (docs/03 §5.3) |
+| `src/data/merchants.ts` | M5 | the Contribution Hall (merit, ×1.7), the Pill Pavilion counter, the Black Market (25–40 % flawed) and Mo's garden stall (10 %, 60 % while adulterated), with stock tables and restock intervals (docs/03 §4.3) |
+| `src/data/chores.ts`, `expeditions.ts` | M5 | 10 sect chores (merit, skill xp, rumors, the ledger copying that uncovers forgeries) and 3 expeditions with node paths (docs/03 §3) |
+| `src/data/dialogues.ts`, `knowledge.ts`, `flaws.ts`, `sectItems.ts` | M5 | the NPCs' opening dialogue trees (choices arrive in M6), scrutiny knowledge, the hidden-flaw table, and the sect's market goods |
 | `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
 | `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
 
 ### 14.2 The pending-reference ledger
 
 Samples deliberately reference content that later milestones will author, such as
-`manual.drowned_moon_canon` and `npc.elder_wen`. `tests/data/pending.ts` keeps an explicit
+`manual.drowned_moon_canon` and `quest.whose_scroll`. M5 removed the zones, NPCs and `obj.*` entries
+(23 → 14). `tests/data/pending.ts` keeps an explicit
 `PENDING_REFERENCES` set, which `core/content/validate.ts` checks against the whole ContentDB
 (`tests/core/content/validate.test.ts`) and `tests/data/samples.test.ts` against the samples:
 

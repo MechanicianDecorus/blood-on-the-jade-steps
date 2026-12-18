@@ -38,9 +38,9 @@ test.describe('M1 run skeleton', () => {
     const json = JSON.stringify(state);
     for (const key of ['flaws', 'falsified', 'falsifiedMerit', 'corrupted', 'rng', 'outcome']) expect(json).not.toContain(`"${key}"`);
 
-    // Not-yet features are denied, never thrown.
+    // Impossible commands are denied, never thrown: the steward is not in the dormitories at Dawn.
     const denied = await page.evaluate(() => window.__BOJS__!.dispatch({ type: 'talk', npc: 'npc.steward_pang' }));
-    expect(denied).toEqual([{ type: 'denied', reason: 'dialogue arrives with the M6 cRPG layer' }]);
+    expect(denied).toEqual([{ type: 'denied', reason: 'Steward Pang Fu is not here' }]);
 
     // The HUD buttons drive the same bridge: commit opens the session screen
     // (M4); the routine is not practiced yet, so abandoning grades the empty

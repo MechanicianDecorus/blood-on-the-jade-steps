@@ -25,7 +25,7 @@ import {
 } from '../../../src/core/scrutiny/check';
 import type { GameCommand, HiddenFlaw, ItemId, ItemInstanceId, NpcId, RngStream, RunSaveState, SkillCheckDef } from '../../../src/core/schema';
 import { RNG_STREAMS } from '../../../src/core/schema';
-import { FLAW_HEAVY_METAL, FLAW_POISON_NEEDLE } from '../../../src/data/flaws';
+import { FLAW_CURSED_SEAL, FLAW_HEAVY_METAL } from '../../../src/data/flaws';
 import { content, draftOf, newRun } from '../../helpers/run';
 import { atSlot, peekCheckRoll, standNear } from '../../helpers/sect';
 
@@ -144,18 +144,30 @@ const denial = (events: readonly { type: string }[]): string | null =>
 describe('request_appraisal', () => {
   const night = standNear(atSlot(newRun(), 3), 'npc.auntie_rong');
 
-  it("Auntie Rong rolls her own skill (55) against each flaw she can judge", () => {
+  it('five appraisers, as docs/06 §4.3 lists them; only Auntie Rong can be bought', () => {
+    const roster = content.npcs.all.filter((n) => n.appraiser).map((n) => [n.id, n.appraiser!.domains.join('/'), n.appraiser!.skill, n.appraiser!.honesty]);
+    expect(roster).toEqual([
+      ['npc.instructor_kuang', 'martial', 70, 75],
+      ['npc.pill_master_ouyang', 'alchemical', 80, 85],
+      ['npc.elder_wen', 'scriptural', 85, 90],
+      ['npc.auntie_rong', 'alchemical/talismanic', 55, 40],
+      ['npc.lame_feng', 'social', 60, 55],
+    ]);
+    expect(roster.filter(([, , , honesty]) => (honesty as number) < 50).map(([id]) => id)).toEqual(['npc.auntie_rong']);
+  });
+
+  it('Auntie Rong rolls her own skill (55) against each flaw she can judge', () => {
     for (let i = 0; i < 40; i++) {
-      // A different seed each time gives a different roll; heavy metal (45) is always within her reach.
+      // A different seed each time gives a different roll: a cursed seal (60) is revealed on +5 or better, else suspected.
       const seeded = standNear(atSlot(newRun({ seed: `appraise-${i}` }), 3), 'npc.auntie_rong');
-      const { run, id } = withThing(seeded, 'item.wpn_iron_sabre', [FLAW_POISON_NEEDLE]);
+      const { run, id } = withThing(seeded, 'item.talisman_thunder', [FLAW_CURSED_SEAL]);
       const r = peekCheckRoll(run, 'scrutiny');
       const res = appraise(run, 'npc.auntie_rong', id);
       expect(denial(res.events)).toBeNull();
       const a = res.run.inventory.items.find((x) => x.id === id)!.appraisals.at(-1)!;
-      const outcome = classify(55 + r, FLAW_POISON_NEEDLE.concealment);
+      const outcome = classify(55 + r, FLAW_CURSED_SEAL.concealment);
       expect(a).toMatchObject({ by: 'npc.auntie_rong', outcome, verdict: outcome === 'revealed' ? 'flawed' : 'suspicious' });
-      expect(res.run.inventory.spiritStones).toBe(run.inventory.spiritStones - 4);
+      expect(res.run.inventory.spiritStones).toBe(run.inventory.spiritStones - 15);
       expect(res.events).toContainEqual(expect.objectContaining({ type: 'scrutiny', by: 'npc.auntie_rong', subject: id, perceived: a.verdict }));
     }
   });
@@ -173,8 +185,8 @@ describe('request_appraisal', () => {
     const once = appraise(run, 'npc.auntie_rong', id).run;
     expect(denial(appraise(once, 'npc.auntie_rong', id).events)).toBe('Auntie Rong has already looked at that today');
     const poor = draftOf(run);
-    poor.inventory.spiritStones = 3;
-    expect(denial(appraise(poor, 'npc.auntie_rong', id).events)).toBe('Auntie Rong asks 4 Spirit Stones');
+    poor.inventory.spiritStones = 14;
+    expect(denial(appraise(poor, 'npc.auntie_rong', id).events)).toBe('Auntie Rong asks 15 Spirit Stones');
     expect(denial(appraise(atSlot(run, 1), 'npc.auntie_rong', id).events)).not.toBeNull(); // she keeps night hours
   });
 

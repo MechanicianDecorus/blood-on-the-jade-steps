@@ -51,6 +51,7 @@ test.describe('M5 the living sect', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let folkSeen = 0;
+    const budget: string[] = [];
     for (const { zone, at } of SHOTS) {
       for (const slot of [1, 3]) {
         await open(page, `zone=${zone}&at=${at}&slot=${slot}`);
@@ -65,8 +66,10 @@ test.describe('M5 the living sect', () => {
         expect(info.triangles, `${zone} slot ${slot} triangles`).toBeLessThanOrEqual(120_000);
         expect(await canvasStd(page), `${zone} slot ${slot} is not blank`).toBeGreaterThan(3);
         folkSeen += folk;
+        budget.push(`${zone.slice(5)}@${slot}: ${info.calls} calls, ${info.triangles} tris, ${folk} folk`);
       }
     }
+    console.info(`[sect budget] ${budget.join(' | ')}`);
     expect(folkSeen, 'folk stand somewhere in the sect').toBeGreaterThan(8);
     expect(errors).toEqual([]);
   });
@@ -110,7 +113,10 @@ test.describe('M5 the living sect', () => {
     // Auntie Rong appraises it at her table.
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.__BOJS__!.teleport!('zone.black_market', 21, 12));
-    await page.locator('div[data-label="npc.auntie_rong"]:not([data-ear])').click({ force: true });
+    // Labels follow the camera on the next frame: wait for Rong's tag to come on screen.
+    const rong = page.locator('div[data-label="npc.auntie_rong"]:not([data-ear])');
+    await expect(rong).toBeInViewport();
+    await rong.click({ force: true });
     await page.getByTestId('open-appraise').click();
     await expect(modal).toHaveAttribute('data-tab', 'appraise');
     await page.locator(`[data-item="${bought}"] [data-testid="appraise-stones"]`).click();

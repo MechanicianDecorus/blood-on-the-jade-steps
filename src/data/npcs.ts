@@ -6,7 +6,8 @@
  * data/rivalNpcs.ts; their simulation profiles in data/rivals.ts.
  *
  * Appraisers (docs/06 §4.3): Kuang (martial), Ouyang (alchemical), Wen
- * (scriptural, favors only) are honest; Auntie Rong (honesty 40) can be bought.
+ * (scriptural, favors only), Lame Feng (social) and Auntie Rong (alchemical,
+ * talismanic). Only Rong (honesty 40) can be bought by a rival.
  * Judges (docs/03 §5.4): Steward Pang, Elder Wen and, from Day 28, Examiner Yan.
  */
 import type { EavesdropDef, NpcDef, ScheduleEntry } from '../core/schema/index.ts';
@@ -77,7 +78,7 @@ export const SECT_NPCS: readonly NpcDef[] = [
     },
     dialogue: 'dlg.instructor_kuang',
     personality: { greed: 20, honor: 75, ambition: 30, paranoia: 40 },
-    appraiser: { domains: ['martial'], skill: 55, feeSpiritStones: 5, feeFavor: 1, honesty: 85, table: 'obj.mg_referee_stand' },
+    appraiser: { domains: ['martial'], skill: 70, feeSpiritStones: 10, feeFavor: 0, honesty: 75, table: 'obj.mg_referee_stand' },
   },
   {
     id: 'npc.pill_master_ouyang',
@@ -105,7 +106,8 @@ export const SECT_NPCS: readonly NpcDef[] = [
     },
     dialogue: 'dlg.pill_master_ouyang',
     personality: { greed: 30, honor: 80, ambition: 40, paranoia: 35 },
-    appraiser: { domains: ['alchemical'], skill: 65, feeSpiritStones: 8, feeFavor: 1, honesty: 90, table: 'obj.hg_ouyang_table' },
+    // docs/06 §4.3 asks 1 favor; until M6 dialogue makes favors earnable he also takes stones, dearer than Rong.
+    appraiser: { domains: ['alchemical'], skill: 80, feeSpiritStones: 20, feeFavor: 1, honesty: 85, table: 'obj.hg_ouyang_table' },
     merchant: PAVILION_COUNTER,
   },
   {
@@ -151,7 +153,7 @@ export const SECT_NPCS: readonly NpcDef[] = [
     },
     dialogue: 'dlg.elder_wen',
     personality: { greed: 5, honor: 90, ambition: 15, paranoia: 30 },
-    appraiser: { domains: ['scriptural'], skill: 70, feeSpiritStones: 0, feeFavor: 1, honesty: 95, table: 'obj.sp_wen_desk' },
+    appraiser: { domains: ['scriptural'], skill: 85, feeSpiritStones: 0, feeFavor: 1, honesty: 90, table: 'obj.sp_wen_desk' },
     judge: true,
   },
   {
@@ -181,9 +183,9 @@ export const SECT_NPCS: readonly NpcDef[] = [
     dialogue: 'dlg.auntie_rong',
     personality: { greed: 75, honor: 35, ambition: 30, paranoia: 50 },
     appraiser: {
-      domains: ['alchemical', 'martial', 'talismanic'],
+      domains: ['alchemical', 'talismanic'],
       skill: 55,
-      feeSpiritStones: 4,
+      feeSpiritStones: 15,
       feeFavor: 0,
       honesty: 40,
       table: 'obj.bm_rong_table',
@@ -213,6 +215,8 @@ export const SECT_NPCS: readonly NpcDef[] = [
     },
     dialogue: 'dlg.lame_feng',
     personality: { greed: 85, honor: 20, ambition: 45, paranoia: 70 },
+    // Social goods: letters, seals of office, ledger pages (the M6 quest items); he vouches for what he sells.
+    appraiser: { domains: ['social'], skill: 60, feeSpiritStones: 10, feeFavor: 0, honesty: 55, table: 'obj.bm_feng_corner' },
     merchant: BLACK_MARKET,
   },
   {

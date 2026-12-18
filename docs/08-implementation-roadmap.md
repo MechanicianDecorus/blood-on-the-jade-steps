@@ -260,7 +260,7 @@
 - Deferred: pointer input for Body Tempering and the cauldron (Qi Gathering takes the pointer); the
   Inheritance trial (M7); the full M8 score.
 
-### M5 — The Living Sect
+### M5 — The Living Sect ✅
 **Goal:** rivals, economy, scrutiny, and all eight zones.
 - Rival simulation, sabotage, traces, exposure (docs/03 §5). Merchants, restock, flaw rolls.
 - `core/scrutiny/*` plus `perceive.ts` (Perception Firewall). Appraisers and bribery.
@@ -273,6 +273,61 @@
 - Firewall static scan and property test.
 - Zone maps legal and reachable.
 - Playwright tour of every zone.
+
+**Delivered (M5 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `rivals/` `simulate` (weights × situation on the 'rivals' stream, endSlot step 1), `standings` (projected Day 30 score), `sabotage` (targeting; commit then land; caught in the act), `pendingSabotage`, `traces` (concealment + paranoia/5, search, discovery), `stakeout` (+20 on traces laid in the zone that day), `expose`, `accuse`; `scrutiny/` `check` (the d21 look, three bands, exact active-check odds), `scrutinize` (things, wares, sites, traces, a rival's weapon; +5 closer look), `appraise` (domain-gated, fee or favor, bribed verdicts inverted), `lines`, `perceiveWorld` (found or sensed traces, presence, markets, looks); `world/` `merchants` (Dawn restock on 'loot', flaw rolls, buy never stacks), `schedules` (folk take posts per slot, overrides by day), `presence` (reach: examine 1, talk 2, eavesdrop 3), `social` (talk opens a dialogue; eavesdrop is an active check, a critical failure is noticed), chores and expeditions grown to the sect's ten and three; save schema v3 with migration; `devSetSlot` re-resolves schedules; `CORE_API_VERSION` 0.6.0 |
+| Data | `zones/` the eight zones (six new: Martial Grounds, Spirit Herb Garden, Scripture Pavilion, Contribution Hall, Black Market, Mountain Gate); `npcs.ts` (9 sect folk with schedules and 12 eavesdrops), `rivalNpcs.ts` + `rivals.ts` (6 rivals: weights, aggression, methods, targeting) + `rivalCombat.ts` (their spar kits); `sabotage.ts` (7 methods with sites, traces, planted flaws and `vsRival`); `merchants.ts` (Contribution Hall, Pill Pavilion counter, Black Market, Mo's garden stall); `chores.ts` (10), `expeditions.ts` (3), `dialogues.ts` (15 openers), `knowledge.ts`, `flaws.ts`, `sectItems.ts`; the ledger drops `zone.black_market`, `zone.contribution_hall`, `zone.mountain_gate`, `obj.moon_drinking_pool` and five NPCs (23 → 14 entries) |
+| Engine | `sprites/sectFolk.ts` (7 sect folk) and `rivalFolk.ts` (5 rivals with battle strips; Zhao kept his M3 art); `props/sect.ts` (drum, appraisal table, cauldron, garden stall, compost heap, copy and ledger desks, stone marker, lantern stall, herb-bed ground decal, gate archway); `fx.ts` (shimmer glints); `diorama/Folk.tsx` (one instanced crowd, folk turn to face the disciple; glints on perceived-suspicious subjects only); `Labels` show a doing line on hover and a pixel ear with a ripple where an eavesdrop is open |
+| UI | `sect/` `NpcCard` (talk, eavesdrop, a look at a rival's weapon, trade, appraisal, treatment, accusation), `TradeModal` (Buy with a look per ware, Sell, Appraise with the told verdict), `ActivityPicker` (chores of the zone, formal spars, expeditions, a stakeout at sabotage sites), `ExpeditionTracker` (path, Press on, Turn back), `RivalLedger` (the merit board as it appears and the traces found or sensed), `SectOverlay` (routes events to panels), `panelStore`; `bridge/world.ts` (folk and shimmer from the perceived view); E or a click on a folk tag opens their card; debug hook `sect()` |
+| Audio | `score/cues.ts` cues for trades, looks (by perceived verdict), eavesdrops, found traces, accusations, exposures, rumors and clues |
+| Tools | `tools/balance.ts` + `tools/lib/balance.ts` (passive and contender scenarios, cutoff, expulsions, acts by method and actor, targeting share; exits 1 off band) |
+| Tests | `core/scrutiny/check` (bands, rolls, odds, appraisals, the five appraisers), `core/scrutiny/firewall.property` (1,000 seeds of `helpers/explorer.ts`), `core/rivals/rivals` (targeting, the 3-day bribe, the +20 stakeout, exposure, accusation), `core/world/merchants` (hours, flaw rates, restock, prices, no stacking), `sim/rivals.balance` (§5.5 bands), `data/zones` (eight legal, reachable maps), the static scan's M5 bans; `tests/e2e/sect.spec.ts` |
+
+![The eight zones of the sect, with their folk at their posts](./media/m5/zones.jpg)
+
+![The sect folk and the five rivals, and the sect props](./media/m5/folk-and-props.png)
+
+**M5 notes:**
+- Gate results at close: `npm run verify` green (69 Vitest files, 726 tests; both typechecks; 20 doc mirrors in sync); `npm run test:e2e` 38/38.
+- Rival bands (`node tools/balance.ts`, docs/03 §5.5):
+  - passive, 1,000 seeds: 3rd-seat cutoff median 1,294 (p10 1,203, p90 1,387), 99.6 % of seeds in 1,100–1,500;
+    a rival is expelled in 24.2 % of seeds (Zhao 8.8 %, Mo 6.3 %, Hua 5.1 %, Gu 3.3 %, Lan 2.3 %, Ren never); 24.6 covert acts a month, 0.65 caught by the sect.
+  - contender, 300 seeds (the disciple keeps one merit above the 2nd seat from slot 28): cutoff median 1,287,
+    99.3 % in band, 31.7 % expelled; at least one sabotage aimed at the disciple in 100 % of the 300 seeds
+    where they stood in the projected top 4.
+  - `tests/sim/rivals.balance.test.ts` asserts the bands (median 1,200–1,400, ≥ 80 % in band, expelled 15–30 %, no
+    rival above 40 %, ≥ 90 % targeted) and that all five saboteurs and all seven methods act.
+- Perception Firewall:
+  - the static scan now also bans raw `traces`, `bribes`, `merchants` stock, `world.sabotage` and rival internals
+    (`paranoia`, `sabotages`, `exposures`, `lastAction`) in ui, engine and audio;
+  - the property test plays 102,421 commands over 1,000 seeds (3,531 purchases, 324 of them flawed,
+    6,962 appraisals of which 135 by a bought appraiser, 8,505 eavesdrops, 1,129 accusations) and
+    checks every perceived view and event: no hidden key, verdicts are the told ones, only revealed tells, a sensed
+    trace never names its actor. Planting a tell leak or an actor leak in perceive makes it fail.
+- Budgets: the tour opens all eight zones at morning and at night: 30–55 draw calls and 10,291–12,563 triangles against budgets of 150 and 120,000 (busiest: the dormitories at night, five rivals asleep there, 55 calls). The e2e flow buys at the
+  Black Market, takes a closer look, pays Auntie Rong, and checks the shown verdict against core with no flaw
+  kind or tell in the page text.
+- Golden replays were re-recorded once (the balance commit): rival weights tuned against the bands change every
+  run's rival rolls.
+- Deviations, kept deliberately:
+  - The Contribution Hall prices in merit at `priceMult` 1.7 (a tier-1 pill: 12 stones, 20 merit). The Pill
+    Pavilion counter is a fourth, official market, in stones.
+  - Appraisers follow docs/06 §4.3 except Pill Master Ouyang, who also takes 20 stones (dearer than Auntie
+    Rong's 15) until M6 dialogue makes favors earnable. Lame Feng judges the social domain: letters, seals and
+    ledger pages, which arrive as M6 quest items. Until then he finds nothing on M5 goods.
+  - Rival covert weights and the sect's `caught` chances (0.02–0.04) were tuned down from first drafts, which had
+    76 % of seeds expelling a rival.
+  - An upheld accusation grants its standing before the Whistleblower tag, whose ×0.5 applies to later
+    Stewardry gains only.
+  - Herb beds are ground decals: low billboards read as dark bars under the steep camera.
+- Visual review: two passes over 2× captures of every zone (`sect.spec.ts` writes them to `artifacts/sect/`,
+  git-ignored). Fixes: Rong's loupe, Feng's patch, Yan's collar, Gu's cap, Ren's scar, the ear glyph, the herb beds.
+  Accepted: the Black Market is very dark at night; Ren Jiu's night post is inside the dormitory, under its roof.
+- Not yet: dialogue choices (talk opens a tree; choices are M6); the Assessment itself (the slot-116 stub stays
+  until M6); qiyu clues beyond the samples (M7).
 
 ### M6 — The cRPG Layer
 **Goal:** creation to Assessment, with dialogue and quests.
@@ -379,5 +434,6 @@ each, because they touch disjoint folders.
 | M2 Diorama Slice | ✅ complete |
 | M3 Combat | ✅ complete |
 | M4 Minigames & Setbacks | ✅ complete |
-| M5 The Living Sect | ⏭ next |
-| M6–M9 | planned |
+| M5 The Living Sect | ✅ complete |
+| M6 The cRPG Layer | ⏭ next |
+| M7–M9 | planned |
