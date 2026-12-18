@@ -22,8 +22,8 @@
 import { assertNever, invariant } from '../assert.ts';
 import { SKILL_MAX } from '../constants.ts';
 import { netMerit } from '../run/selectors.ts';
-import { resolveStubBattle } from '../run/battleStub.ts';
-import type { ContentDB, DomainEvent, Effect, ManualId, RunSaveState } from '../schema/index.ts';
+import { startBattle } from '../run/battle.ts';
+import type { ContentDB, DomainEvent, Effect, ManualId, RunSaveState, TechniqueId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { emit, endRun, MAX_EFFECT_DEPTH, newContext, type EffectContext } from './context.ts';
 import { gainCultivation, gainTempering } from './cultivation.ts';
@@ -99,6 +99,22 @@ export function unlockTechniques(draft: RunSaveState, ctx: EffectContext, manual
     if (u.mastery > progress.mastery) continue;
     if (draft.character.techniques.some((t) => t.technique === u.technique)) continue;
     draft.character.techniques.push({ technique: u.technique, corrupted: progress.corrupted });
+    autoSlot(draft, ctx, u.technique);
+  }
+}
+
+/** A newly learned technique fills every empty slot of its role in the stances it allows. */
+function autoSlot(draft: RunSaveState, ctx: EffectContext, id: TechniqueId): void {
+  const def = ctx.content.techniques.find(id);
+  if (!def) return;
+  for (const stance of def.stances) {
+    const l = draft.character.loadout.stances[stance];
+    if (def.role === 'counter_art') l.counterArt ??= id;
+    else if (def.role === 'passive') l.passive ??= id;
+    else if (!l.techniques.includes(id)) {
+      const free = l.techniques.indexOf(null);
+      if (free >= 0) l.techniques[free] = id;
+    }
   }
 }
 
@@ -196,7 +212,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       unlockTechniques(draft, ctx, e.manual);
       return;
     case 'start_battle':
-      resolveStubBattle(draft, ctx, e.encounter, (effects) => nested(draft, effects, ctx));
+      startBattle(draft, ctx, e.encounter, (effects) => nested(draft, effects, ctx));
       return;
     case 'rival_merit': {
       const rival = draft.rivals[e.rival];

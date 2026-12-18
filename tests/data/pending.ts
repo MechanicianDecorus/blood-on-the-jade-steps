@@ -16,7 +16,6 @@ export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   'item.pill_heart_protecting',
   'item.key_second_ledger',
   // techniques & manuals
-  'tech.talisman_fireburst',
   'tech.reflected_moon_counter',
   'manual.drowned_moon_canon',
   // npcs

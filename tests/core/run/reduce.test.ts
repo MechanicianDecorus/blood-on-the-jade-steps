@@ -35,7 +35,6 @@ describe('reduce: routing and denials', () => {
     [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'M5'],
     [{ type: 'sell', merchant: 'npc.steward_pang', item: 'ii.1', qty: 1 } as never, 'M5'],
     [{ type: 'resolve_minigame', inputs: [], endTick: 0 }, 'M4'],
-    [{ type: 'battle', command: { kind: 'flee' } } as never, 'M3'],
     [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
   ];
   it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
@@ -46,7 +45,15 @@ describe('reduce: routing and denials', () => {
     expect(() => deniedReason(run, cmd as never)).not.toThrow();
   });
 
-  it('denies M3–M5 activities', () => {
+  it('routes battle commands to the battle in progress (M3)', () => {
+    expect(deniedReason(run, { type: 'battle', command: { kind: 'flee' } })).toBe('no battle in progress');
+    const spar = reduce(run, { type: 'commit_activity', params: { activity: 'formal_spar', opponent: 'npc.zhao_tiehan' } }, content);
+    expect(spar.run.battle).toMatchObject({ encounter: 'enc.spar_zhao', closesSlot: 'formal_spar' });
+    expect(spar.run.calendar.slot).toBe(0); // the slot closes when the spar ends
+    expect(deniedReason(deepFreeze(spar.run), REST)).toBe('finish the battle first');
+  });
+
+  it('denies M4–M5 activities and unknown spar partners', () => {
     const params = [
       { activity: 'refine_pill', recipe: 'recipe.x', herbs: [] },
       { activity: 'study_scripture', manual: 'manual.outer_sect_sword', copy: 'ii.1' },
@@ -60,7 +67,7 @@ describe('reduce: routing and denials', () => {
       'pill refining arrives with the M4 minigames',
       'scripture study arrives with the M4 minigames',
       'treatment arrives with the M4 setback model',
-      'formal spars arrive with M3 combat',
+      'there is no such rival to spar',
       'stakeouts arrive with the M5 rival simulation',
       'unknown activity',
     ]);

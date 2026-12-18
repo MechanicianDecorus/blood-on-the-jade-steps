@@ -1,5 +1,6 @@
 /**
- * Integrity of src/data/samples.ts (mirrored in docs/07 §14).
+ * Integrity of src/data/samples.ts (mirrored in docs/07 §14), plus the
+ * structural rules of the combat registries that grew out of it at M3.
  *
  * Every namespaced id the samples mention must either be defined in the
  * ContentDB (samples plus authored registries), or appear in PENDING_REFERENCES
@@ -11,7 +12,11 @@ import { describe, expect, it } from 'vitest';
 import { ASSESSMENT_MIN_LAYER, INNER_SECT_SEATS } from '../../src/core';
 import { EXEMPT_NAMESPACES, collectIds, definedIds } from '../../src/core/content/validate';
 import { buildContentDB, counterMatrix } from '../../src/data';
+import { ENEMIES } from '../../src/data/enemies';
+import { INTENTS } from '../../src/data/intents';
+import { MANUALS } from '../../src/data/manuals';
 import * as S from '../../src/data/samples';
+import { TECHNIQUES } from '../../src/data/techniques';
 import { PENDING_REFERENCES } from './pending';
 
 const allSamples = Object.values(S);
@@ -39,12 +44,13 @@ describe('sample content: reference integrity', () => {
   });
 });
 
+// Combat content left the samples for its own registries at M3; the same rules hold.
 describe('sample content: structural rules', () => {
-  const techniques = new Map(S.SAMPLE_TECHNIQUES.map((t) => [t.id, t]));
-  const intents = new Map(S.SAMPLE_INTENTS.map((i) => [i.id, i]));
+  const techniques = new Map(TECHNIQUES.map((t) => [t.id, t]));
+  const intents = new Map(INTENTS.map((i) => [i.id, i]));
 
   it('manual unlocks resolve and point back to their manual', () => {
-    for (const m of S.SAMPLE_MANUALS) {
+    for (const m of MANUALS) {
       for (const u of m.unlocks) {
         const t = techniques.get(u.technique);
         expect(t, `${m.id} → ${u.technique}`).toBeDefined();
@@ -56,7 +62,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('technique roles carry their role-specific data', () => {
-    for (const t of S.SAMPLE_TECHNIQUES) {
+    for (const t of TECHNIQUES) {
       expect(t.stances.length, t.id).toBeGreaterThan(0);
       if (t.role === 'counter_art') expect(t.answers?.length, t.id).toBeGreaterThan(0);
       if (t.role === 'passive') expect(t.modifiers?.length, t.id).toBeGreaterThan(0);
@@ -67,7 +73,7 @@ describe('sample content: structural rules', () => {
   it('counter-arts answer only classes they genuinely upgrade (docs/05 §4.3)', () => {
     // An answered class must be 'mitigate' or 'neutral' in every stance the art
     // can occupy: never already 'counter' (redundant) and never 'exposed' (forbidden).
-    for (const t of S.SAMPLE_TECHNIQUES) {
+    for (const t of TECHNIQUES) {
       if (t.role !== 'counter_art') continue;
       for (const cls of t.answers ?? []) {
         for (const stance of t.stances) {
@@ -79,7 +85,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('enemy AI only uses intents the enemy owns', () => {
-    for (const e of S.SAMPLE_ENEMIES) {
+    for (const e of ENEMIES) {
       for (const i of e.intents) expect(intents.has(i), `${e.id} → ${i}`).toBe(true);
       const used =
         e.ai.kind === 'sequence'
@@ -92,7 +98,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('chant intents wind up and are interruptible', () => {
-    for (const i of S.SAMPLE_INTENTS.filter((x) => x.class === 'chant')) {
+    for (const i of INTENTS.filter((x) => x.class === 'chant')) {
       expect(i.windup).toBeGreaterThanOrEqual(1);
       expect(i.interruptible).toBe(true);
     }

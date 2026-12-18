@@ -166,7 +166,7 @@ describe('cultivation (M1 auto-resolved minigames)', () => {
   });
 });
 
-describe('expeditions (M1 stub)', () => {
+describe('expeditions', () => {
   it('turning back ends the slot at once', () => {
     const committed = apply(frozenRun(), FOOTHILLS).run;
     const p = committed.pending;
@@ -178,15 +178,24 @@ describe('expeditions (M1 stub)', () => {
     expect(left.stats.slotsByActivity.expedition).toBe(1);
   });
 
-  it('pressing on walks every node and consumes exactly one slot', () => {
-    for (const seed of ['jade-0001', 'jade-0002', 'jade-0003']) {
+  it('pressing on walks every node, fights its battles, and consumes exactly one slot', () => {
+    let fights = 0;
+    for (const seed of ['jade-0001', 'jade-0002', 'jade-0003', 'jade-0004', 'jade-0005']) {
       let run = apply(frozenRun(undefined, { seed }), FOOTHILLS).run;
-      const p = run.pending;
-      const nodes = p?.kind === 'expedition' ? p.nodes.length : 0;
-      for (let i = 0; i < nodes && run.pending && !run.ended; i++) run = apply(run, { type: 'expedition_choice', option: 0 }).run;
+      for (let i = 0; i < 200 && run.pending && !run.ended; i++) {
+        if (run.battle) {
+          fights++;
+          // A beast or ambush node pauses the expedition until the fight settles.
+          expect(denial(run, { type: 'expedition_choice', option: 0 })).toBe('finish the battle first');
+          run = apply(run, { type: 'battle', command: { kind: 'flee' } }).run;
+          if (run.battle) run = apply(run, { type: 'battle', command: { kind: 'wait' } }).run;
+        } else run = apply(run, { type: 'expedition_choice', option: 0 }).run;
+      }
       expect(run.pending).toBeNull();
+      expect(run.battle).toBeNull();
       if (!run.ended) expect(run.calendar.slot).toBe(1);
     }
+    expect(fights).toBeGreaterThan(0);
   });
 
   it('respects minLayer and unknown ids', () => {

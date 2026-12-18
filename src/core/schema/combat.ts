@@ -4,6 +4,8 @@
  * manuals, enemy intents (telegraphs), encounters and runtime battle state.
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
+import type { StanceLoadout } from './character.ts';
+import type { AfflictionCombatRule } from './cultivation.ts';
 import type { HiddenFlaw } from './items.ts';
 import type {
   ArenaId,
@@ -21,10 +23,12 @@ import type {
   NpcId,
   QualityTier,
   Ratio,
+  RootGrade,
   SpriteId,
   Stance,
   StatusId,
   TechniqueId,
+  WeaponKind,
 } from './primitives.ts';
 import type { Effect, Modifier } from './rules.ts';
 
@@ -252,6 +256,30 @@ export interface DeclaredIntent {
   chargeLeft: number;
 }
 
+/**
+ * A stance-holder's build, snapshotted when the battle starts (docs/05 §4.4,
+ * §7). Stats per held stance already include the stance and its slotted
+ * passive; `powerMods` keeps the stance_power / counter_power / element_power
+ * modifiers that multiply damage instead of stats.
+ */
+export interface CombatKit {
+  stances: Record<Stance, StanceLoadout>;
+  stanceStats: Record<Stance, CombatStats>;
+  powerMods: Record<Stance, Modifier[]>;
+  /** Learned from a tampered manual: may roll `corruption` instead of `effects`. */
+  corrupted: TechniqueId[];
+  weaponKind: WeaponKind | null;
+  /** Basic attack: element, explicit posture damage and tempo of the equipped weapon. */
+  weaponElement: ElementTag;
+  weaponPosture: number;
+  weaponDelay: number;
+  rootGrade: RootGrade | null;
+  rootElements: ElementTag[];
+  rootAffinity: number;
+  offAffinity: number;
+  weaknessMult: number;
+}
+
 export interface CombatantState {
   id: CombatantId;
   side: Side;
@@ -259,6 +287,7 @@ export interface CombatantState {
   controller: 'player' | 'ai';
   ref: CombatantRef;
   name: string;
+  /** Stance-free stats; maxima (HP, Qi, posture) always come from here. */
   stats: CombatStats;
   hp: number;
   qi: number;
@@ -268,9 +297,27 @@ export interface CombatantState {
   statuses: StatusInstance[];
   /** Timeline clock value at which this combatant next acts. */
   nextActAt: number;
+  /** Ticks added to (or, negative, taken from) this combatant's next advance while it is acting. */
+  tempo: number;
   declared: DeclaredIntent | null;
   element: ElementTag;
+  /** Elements this combatant defends with (root elements, dual-element beasts). */
+  defElements: ElementTag[];
   defeated: boolean;
+  /** Flow 势 stacks, 0..3 (docs/05 §4.5). */
+  flow: number;
+  /** Element of the last technique used, for generation chains. */
+  lastElement: ElementTag | null;
+  /** Own turns completed. */
+  turnsTaken: number;
+  /** Struck since the start of its last turn (posture regenerates only when false). */
+  hitSinceTurn: boolean;
+  /** Position in a `sequence` AI. */
+  aiStep: number;
+  /** Combat rules from afflictions and fractured meridians (docs/05 §6). */
+  rules: AfflictionCombatRule[];
+  /** Stance-holders only (the protagonist); null for AI combatants. */
+  kit: CombatKit | null;
 }
 
 export type BattlePhase = 'awaiting_command' | 'resolving' | 'victory' | 'defeat' | 'fled';
@@ -291,6 +338,8 @@ export interface BattleState {
   shiftsThisTurn: number;
   phantomsLeft: number;
   log: BattleLogEntry[];
+  /** The slot activity this battle closes when it ends (formal spars); null otherwise. */
+  closesSlot: 'formal_spar' | null;
 }
 
 export type BattleCommand =

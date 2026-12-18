@@ -13,9 +13,12 @@
  *  3. Structure: manuals ↔ techniques agree; realm layers are contiguous; the
  *     Assessment layer exists; zones spawn on walkable ground; dialogue and
  *     quest graphs are closed (quest_stage effects/conditions name real stages); setback stages and minigame grades ascend;
- *     ranges are ordered; guaranteed Qiyu windows are satisfiable.
+ *     ranges are ordered; guaranteed Qiyu windows are satisfiable; combat
+ *     (M3): encounter formations fit and do not overlap, enemies own every
+ *     intent their AI uses, chants wind up, talismans cast talisman techniques.
  */
 import { windowCandidateDays } from '../calendar/weather.ts';
+import { FORMATION_SLOTS } from '../constants.ts';
 import { validateZone, validateZoneLinks } from '../world/zones.ts';
 import type { ContentDB, IntRange } from '../schema/index.ts';
 
@@ -216,7 +219,7 @@ function checkStructure(db: ContentDB, problems: string[], pending: ReadonlySet<
     if (m.tiers.length === 0) p(`minigames: ${m.id} has no tiers`);
   }
 
-  for (const e of db.encounters.all) if (e.enemies.length === 0) p(`encounters: ${e.id} has no enemies`);
+  checkCombat(db, p);
   for (const x of db.expeditions.all) {
     if (x.table.length === 0) p(`expeditions: ${x.id} has an empty node table`);
     if (!ordered(x.nodes) || x.nodes[0] < 1) p(`expeditions: ${x.id} node range is invalid`);
@@ -229,4 +232,46 @@ function checkStructure(db: ContentDB, problems: string[], pending: ReadonlySet<
     if (q.window.weathers.length === 0) p(`qiyu: ${q.id} weather span names no weather`);
   }
   for (const o of db.origins.all) for (const g of o.startingItems) if (g.qty < 1) p(`origins: ${o.id} gives ${g.qty} × ${g.item}`);
+}
+
+/** Combat structure (docs/05): formations, AI intents, chants, talismans, Counter-Arts. */
+function checkCombat(db: ContentDB, p: (msg: string) => void): void {
+  for (const e of db.encounters.all) {
+    if (e.enemies.length === 0) p(`encounters: ${e.id} has no enemies`);
+    const enemySlots = e.enemies.map((x) => x.slot);
+    const allySlots = e.allies.map((x) => x.slot);
+    if (new Set(enemySlots).size !== enemySlots.length) p(`encounters: ${e.id} puts two enemies in one slot`);
+    if (new Set(allySlots).size !== allySlots.length) p(`encounters: ${e.id} puts two allies in one slot`);
+    if (enemySlots.some((s) => s < 0 || s >= FORMATION_SLOTS.enemies)) p(`encounters: ${e.id} enemy slot outside 0..${FORMATION_SLOTS.enemies - 1}`);
+    // Ally slot 0 belongs to the protagonist.
+    if (allySlots.some((s) => s < 1 || s >= FORMATION_SLOTS.allies)) p(`encounters: ${e.id} ally slot outside 1..${FORMATION_SLOTS.allies - 1}`);
+    for (const a of e.allies) if (!db.rivals.find(a.npc)) p(`encounters: ${e.id} ally ${a.npc} has no combat profile (rival)`);
+  }
+  for (const e of db.enemies.all) {
+    if (e.intents.length === 0) p(`enemies: ${e.id} has no intents`);
+    const used =
+      e.ai.kind === 'sequence'
+        ? e.ai.sequence
+        : e.ai.kind === 'weighted'
+          ? e.ai.pool.map((x) => x.intent)
+          : [...e.ai.rules.map((r) => r.intent), ...e.ai.fallback.map((x) => x.intent)];
+    for (const i of used) if (!e.intents.includes(i)) p(`enemies: ${e.id} AI uses ${i}, which it does not own`);
+    if (e.ai.kind === 'rules' && e.ai.fallback.length === 0) p(`enemies: ${e.id} rules AI needs a fallback`);
+  }
+  for (const i of db.intents.all) {
+    if (i.class === 'chant' && (i.windup < 1 || !i.interruptible)) p(`intents: ${i.id} chants must wind up and be interruptible`);
+    if (i.windup < 0) p(`intents: ${i.id} has a negative windup`);
+    if (!(i.delayMult > 0)) p(`intents: ${i.id} needs delayMult > 0`);
+  }
+  for (const t of db.techniques.all) {
+    if (!(t.delayMult > 0)) p(`techniques: ${t.id} needs delayMult > 0`);
+    if (t.role === 'counter_art' && !(t.answers && t.answers.length > 0)) p(`techniques: ${t.id} is a Counter-Art that answers nothing`);
+    if (t.role === 'passive' && !(t.modifiers && t.modifiers.length > 0)) p(`techniques: ${t.id} is a passive without modifiers`);
+    if (t.tags.includes('talisman') && t.manual !== null) p(`techniques: talisman cast ${t.id} must have no manual`);
+  }
+  for (const item of db.items.all) {
+    if (item.kind !== 'talisman') continue;
+    const t = db.techniques.find(item.technique);
+    if (t && !t.tags.includes('talisman')) p(`items: ${item.id} burns ${t.id}, which is not a talisman cast`);
+  }
 }

@@ -1,6 +1,6 @@
 {
   "seed": "jade-0001",
-  "expectHash": "2966b7a7",
+  "expectHash": "f56ca637",
   "creation": {"name":"Bot Disciple","origin":"origin.desperate_beggar","root":"root.dual","rootElements":["water","wood"],"attributeSpend":{"constitution":2,"agility":2,"spirit":2,"comprehension":2,"willpower":2},"traits":["trait.iron_stomach"],"carriedEchoes":[],"heirloom":null,"seed":"jade-0001"},
   "commands": [
   {"type":"commit_activity","params":{"activity":"cultivate","minigame":"qi_gathering","tier":1,"purpose":"train"}},

@@ -16,6 +16,8 @@ import { consumeInstance, unequip } from '../rules/inventory.ts';
 import type {
   Effect,
   EquipSlot,
+  HiddenFlaw,
+  PillDef,
   Facing,
   InteractableId,
   ItemInstanceId,
@@ -126,20 +128,29 @@ export function slotTechnique(
 /**
  * Swallow a pill: its effects, toxicity (setback, scaled by `setback_gain`),
  * purity cost, and any hidden flaw consequences, silently. Talismans burn only
- * in battle (M3); manuals are studied (M4).
+ * in battle (core/run/battle.ts); manuals are studied (M4).
  */
 export function useItem(draft: RunSaveState, ctx: EffectContext, item: ItemInstanceId): string | null {
   const inst = findInstance(draft, item);
   if (!inst) return 'you do not have that item';
   const def = ctx.content.items.get(inst.def);
-  if (def.kind === 'talisman') return 'talismans are burned in battle (M3)';
+  if (def.kind === 'talisman') return 'talismans are burned in battle';
   if (def.kind === 'manual') return 'manuals are studied at the Scripture Pavilion (M4)';
   if (def.kind !== 'pill') return `${def.name} cannot be used`;
 
   const flaws = inst.flaws;
   const saturated = draft.character.afflictions.toxicity >= PILL_SATURATION.atLeast;
   if (!consumeInstance(draft, ctx, inst.id, 1)) return 'you do not have that item';
-  const effects: Effect[] = [...def.effects];
+  applyEffectsTo(draft, [...def.effects, ...ingestion(draft, def, flaws, saturated)], ctx);
+  return null;
+}
+
+/**
+ * What swallowing a pill costs the body (docs/04 §6.3): toxicity, purity,
+ * hidden flaw consequences and the saturation roll. Shared with battle pills.
+ */
+export function ingestion(draft: RunSaveState, def: PillDef, flaws: readonly HiddenFlaw[], saturated: boolean): Effect[] {
+  const effects: Effect[] = [];
   if (def.toxicity > 0)
     effects.push({ kind: 'setback', setback: 'pill_toxicity', amount: Math.min(def.toxicity, TOXICITY_MAX), cause: `ingested ${def.name}` });
   if (def.purityCost > 0)
@@ -147,6 +158,5 @@ export function useItem(draft: RunSaveState, ctx: EffectContext, item: ItemInsta
   for (const flaw of flaws) effects.push(...flaw.consequences);
   if (saturated && roll(draft, 'world', (rng) => rng.chance(PILL_SATURATION.chance)))
     effects.push({ kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'pill saturation' });
-  applyEffectsTo(draft, effects, ctx);
-  return null;
+  return effects;
 }
