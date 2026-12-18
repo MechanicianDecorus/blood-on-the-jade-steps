@@ -2,15 +2,18 @@
  * @module engine/assets/sprites/npcs
  * Named characters and background figures built by paper-doll from the
  * disciple body (docs/02 §6): palette swaps plus accessory layers. Layer
- * coordinates are in the base idle frame (head top at row 1, feet on row 22).
+ * coordinates are in the base idle frame (head top at row 1, feet on row 22),
+ * offset by BODY_X into the 32-px canvas. Townsfolk keep only their overworld
+ * animations; the bandit keeps the battle poses (sabre drawn).
  */
 import type { PixelArtDef } from '../schema.ts';
 import { OUTER_DISCIPLE } from './outerDisciple.ts';
-import { variant } from './paperDoll.ts';
+import { BODY_X, variant } from './paperDoll.ts';
 
 /** Steward Pang (庞福): black gauze official's cap, moustache, plum robes. */
 export const STEWARD_PANG: PixelArtDef = variant(OUTER_DISCIPLE, {
   id: 'sprite.steward_pang',
+  anims: ['idle', 'walk'],
   remap: { r: 'v', R: 'V', j: 'J' },
   palette: {
     v: '#8d6478', // plum robe, lit
@@ -23,7 +26,7 @@ export const STEWARD_PANG: PixelArtDef = variant(OUTER_DISCIPLE, {
   },
   layers: [
     {
-      x: 0,
+      x: BODY_X,
       y: 0,
       rows: [
         '.........ooo....',
@@ -34,8 +37,8 @@ export const STEWARD_PANG: PixelArtDef = variant(OUTER_DISCIPLE, {
       ],
     },
     // Forehead under the cap band (the base has a fringe there that read as spectacles).
-    { x: 0, y: 5, rows: ['......sss.......'] },
-    { x: 0, y: 7, rows: ['......m.mm......'] },
+    { x: BODY_X, y: 5, rows: ['......sss.......'] },
+    { x: BODY_X, y: 7, rows: ['......m.mm......'] },
   ],
   hideBack: { m: 'h' },
 });
@@ -43,6 +46,8 @@ export const STEWARD_PANG: PixelArtDef = variant(OUTER_DISCIPLE, {
 /** The bandit cultivator: a washed-out disciple under a straw hat, masked, sabre at the hip. */
 export const BANDIT_CULTIVATOR: PixelArtDef = variant(OUTER_DISCIPLE, {
   id: 'sprite.bandit_cultivator',
+  anims: ['idle', 'walk', 'ready', 'attack', 'hurt', 'stagger'],
+  alias: { ready: 'stance_sword' },
   remap: { p: 'h' }, // no jade pin under the hat
   palette: {
     r: '#9a9480', // faded robe, lit
@@ -57,10 +62,14 @@ export const BANDIT_CULTIVATOR: PixelArtDef = variant(OUTER_DISCIPLE, {
     W: '#7a2a2a', // sabre grip wrap
     G: '#b08d3c', // brass guard
     A: '#3e3630', // scabbard
+    x: '#b9b4a6', // notched sabre, dull
+    z: '#cfcabb',
+    i: '#b08d3c',
+    n: '#7a2a2a',
   },
   layers: [
     {
-      x: 0,
+      x: BODY_X,
       y: 1,
       rows: [
         '.........oo.....',
@@ -70,9 +79,9 @@ export const BANDIT_CULTIVATOR: PixelArtDef = variant(OUTER_DISCIPLE, {
         '....ooooooooooo.',
       ],
     },
-    { x: 0, y: 7, rows: ['......MMMMN.....', '.......MMNN.....'] },
+    { x: BODY_X, y: 7, rows: ['......MMMMN.....', '.......MMNN.....'] },
     {
-      x: 13,
+      x: BODY_X + 13,
       y: 11,
       rows: ['.o.', 'oWo', 'oGo', 'oAo', 'oAo', 'oAo', 'oAo', 'oAo', '.o.'],
       anims: ['idle', 'walk'],
@@ -99,9 +108,9 @@ export const SWEEPER_BAI: PixelArtDef = variant(OUTER_DISCIPLE, {
     g: '#ebe7de', // beard
   },
   layers: [
-    { x: 0, y: 7, rows: ['......ggggg.....', '......ogggo.....', '.......ggo......', '.......go.......'] },
+    { x: BODY_X, y: 7, rows: ['......ggggg.....', '......ogggo.....', '.......ggo......', '.......go.......'] },
     // Hands behind the back: the cuffs close over empty sleeves.
-    { x: 2, y: 16, rows: ['_oo_', '.__.'], anims: ['idle'] },
+    { x: BODY_X + 2, y: 16, rows: ['_oo_', '.__.'], anims: ['idle'] },
   ],
   hideBack: { g: 'h' },
   fps: 1,
@@ -118,8 +127,8 @@ export const DISCIPLE_READING: PixelArtDef = variant(OUTER_DISCIPLE, {
     u: '#8a6a2c', // scroll rollers
   },
   layers: [
-    { x: 1, y: 12, rows: ['.oooooo.', 'ouPqPquo', 'ouPPqPuo', '.oooooo.'] },
-    { x: 2, y: 16, rows: ['_oo_', '.__.'] },
+    { x: BODY_X + 1, y: 12, rows: ['.oooooo.', 'ouPqPquo', 'ouPPqPuo', '.oooooo.'] },
+    { x: BODY_X + 2, y: 16, rows: ['_oo_', '.__.'] },
   ],
   backViews: false,
   fps: 1,

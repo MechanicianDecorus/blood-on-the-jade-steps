@@ -13,6 +13,12 @@ type Frames = Readonly<Record<string, readonly PixelFrame[]>>;
 
 export const SPRITE_WIDTH = 16;
 export const SPRITE_HEIGHT = 24;
+/**
+ * Character canvases are 32 px wide since M3: the 16-px body box sits at
+ * column BODY_X, leaving room for blades, lunges and back swings in battle.
+ */
+export const CHARACTER_WIDTH = 32;
+export const BODY_X = 8;
 /** Layer cell that clears the base pixel to transparent ('.' leaves it alone). */
 export const ERASE = '_';
 
@@ -25,6 +31,11 @@ export function frame(rows: Rows, height = SPRITE_HEIGHT, width = SPRITE_WIDTH):
   const out = [...rows];
   while (out.length < height) out.push('.'.repeat(width));
   return out;
+}
+
+/** Pads every row with `left` and `right` transparent columns. */
+export function widen(f: PixelFrame, left = BODY_X, right = CHARACTER_WIDTH - SPRITE_WIDTH - BODY_X): PixelFrame {
+  return f.map((row) => `${'.'.repeat(left)}${row}${'.'.repeat(right)}`);
 }
 
 /** Mirrors a frame left↔right. */
@@ -99,6 +110,8 @@ export interface DollLayer {
   readonly follow?: 'head' | 'feet';
   /** Only stamp on these animations (default: all). */
   readonly anims?: readonly string[];
+  /** Only stamp on these frame indices of each animation (default: all). */
+  readonly frames?: readonly number[];
 }
 
 export interface DollVariant {
@@ -113,6 +126,8 @@ export interface DollVariant {
   readonly anims?: readonly string[];
   /** Use this animation's frames as `idle` (a figure who only ever sits). */
   readonly idleFrom?: string;
+  /** Extra animations copied from others after layering, e.g. `{ ready: 'stance_sword' }`. */
+  readonly alias?: Readonly<Record<string, string>>;
   /** Face-only keys hidden in the derived back views (beard → hair). */
   readonly hideBack?: Readonly<Record<string, string>>;
   /** Derive back views (default true). */
@@ -126,29 +141,58 @@ function topRow(f: PixelFrame): number {
   return i < 0 ? 0 : i;
 }
 
+/** The head's locator: the first jade-pin pixel ('p'), present in every front view. */
+const HEAD_MARK = 'p';
+
+function mark(f: PixelFrame): { x: number; y: number } | null {
+  for (let y = 0; y < f.length; y++) {
+    const x = f[y]?.indexOf(HEAD_MARK) ?? -1;
+    if (x >= 0) return { x, y };
+  }
+  return null;
+}
+
+/**
+ * How far a frame's head sits from the base idle's: by the hairpin when both
+ * frames show it (combat poses lean and sink), else by the top row (bob only).
+ */
+function headOffset(f: PixelFrame, base: PixelFrame): { dx: number; dy: number } {
+  const a = mark(f);
+  const b = mark(base);
+  if (a && b) return { dx: a.x - b.x, dy: a.y - b.y };
+  return { dx: 0, dy: topRow(f) - topRow(base) };
+}
+
 /**
  * Builds a named character from a base body: stamp layers on the front
  * animations, derive the back views, then recolour everything (so the back
  * views' hidden collar takes the variant's robe colour too). Head layers
- * follow the frame's bob: each is shifted by how far the frame's top has moved
- * from the base idle's.
+ * follow the frame's head: each is shifted by how far the head has moved from
+ * the base idle's (see `headOffset`).
  */
 export function variant(base: PixelArtDef, v: DollVariant): PixelArtDef {
-  const baseTop = topRow(base.frames['idle']?.[0] ?? []);
+  const baseIdle = base.frames['idle']?.[0] ?? [];
   const front: Record<string, readonly PixelFrame[]> = {};
   for (const [anim, frames] of Object.entries(base.frames)) {
     if (anim in BACK_OF) continue;
-    if (v.anims && !v.anims.includes(anim)) continue;
-    front[anim] = frames.map((f) => {
+    if (v.anims && !v.anims.includes(anim) && !Object.values(v.alias ?? {}).includes(anim)) continue;
+    front[anim] = frames.map((f, i) => {
       let out = f;
+      const head = headOffset(f, baseIdle);
       for (const layer of v.layers ?? []) {
         if (layer.anims && !layer.anims.includes(anim)) continue;
-        const bob = layer.follow === 'feet' ? 0 : topRow(f) - baseTop;
-        out = overlay(out, layer.rows, layer.x, layer.y + bob);
+        if (layer.frames && !layer.frames.includes(i)) continue;
+        const shift = layer.follow === 'feet' ? { dx: 0, dy: 0 } : head;
+        out = overlay(out, layer.rows, layer.x + shift.dx, layer.y + shift.dy);
       }
       return out;
     });
   }
+  for (const [name, src] of Object.entries(v.alias ?? {})) {
+    const frames = front[src];
+    if (frames) front[name] = frames;
+  }
+  if (v.anims) for (const anim of Object.keys(front)) if (!v.anims.includes(anim)) delete front[anim];
   if (v.idleFrom) {
     const src = front[v.idleFrom];
     if (src) front['idle'] = src;

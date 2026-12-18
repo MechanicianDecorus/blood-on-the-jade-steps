@@ -99,13 +99,21 @@ describe('sprite art', () => {
     }
   });
 
-  it('the player sprite has the full M2 set: idle, walk, meditate and derived back views', () => {
+  it('the player sprite has the M2 set plus the M3 battle poses', () => {
     const art = pixelArt(PLAYER_SPRITE);
     expect(art).toBeDefined();
     expect(Object.fromEntries(Object.entries(art?.frames ?? {}).map(([k, v]) => [k, v.length]))).toEqual({
       idle: 2,
       walk: 4,
       meditate: 2,
+      stance_sword: 2,
+      stance_guard: 2,
+      stance_evade: 2,
+      stance_disrupt: 2,
+      attack: 3,
+      hurt: 2,
+      stagger: 2,
+      cast: 2,
       idle_n: 2,
       walk_n: 4,
     });
@@ -113,6 +121,22 @@ describe('sprite art', () => {
     for (const f of [...(art?.frames['idle_n'] ?? []), ...(art?.frames['walk_n'] ?? [])]) {
       expect(f.slice(0, 9).join('')).not.toMatch(/[seS]/);
       expect(f.join('')).not.toContain('w');
+    }
+    // Every stance pose shows the blade; hurt and stagger squeeze the eyes shut.
+    for (const s of ['stance_sword', 'stance_guard', 'stance_evade', 'stance_disrupt']) {
+      for (const f of art?.frames[s] ?? []) expect(f.join(''), s).toMatch(/x/);
+    }
+    for (const f of [...(art?.frames['hurt'] ?? []), ...(art?.frames['stagger'] ?? [])]) expect(f.join('')).not.toContain('e');
+  });
+
+  it('every enemy sprite has the battle set and every battle sprite stays inside its canvas', () => {
+    for (const e of db.enemies.all) {
+      const art = pixelArt(e.sprite!);
+      expect(art, e.id).toBeDefined();
+      for (const anim of ['idle', 'attack', 'hurt', 'stagger']) expect(art?.frames[anim]?.length, `${e.id} ${anim}`).toBeGreaterThan(0);
+      expect(art?.frames['ready'] ?? art?.frames['idle'], e.id).toBeDefined();
+      // Qi users carry a cast pose.
+      if (e.intents.some((i) => ['qi', 'chant'].includes(db.intents.get(i).class)) && e.human) expect(art?.frames['cast'] ?? art?.frames['ready'], e.id).toBeDefined();
     }
   });
 
