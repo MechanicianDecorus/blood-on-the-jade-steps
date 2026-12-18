@@ -4,6 +4,7 @@
  * pill recipes, and the harsh setback model. Spec: docs/04 + docs/07 §7.
  */
 import type {
+  ChoreId,
   Grade,
   IntRange,
   ItemId,
@@ -131,7 +132,9 @@ export type MinigameInput =
 
 export type MinigameContext =
   | { readonly kind: 'qi_gathering' }
-  | { readonly kind: 'body_tempering' }
+  /** As the Martial Forms chore, merit is paid too. */
+  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null }
+  /** `herbs[i]` is the instance used for `RecipeDef.herbs[i]`. */
   | { readonly kind: 'pill_refining'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | {
       readonly kind: 'meridian_circulation';
@@ -190,7 +193,13 @@ export interface SetbackStageDef {
 
 export type CureOption =
   | { readonly kind: 'item'; readonly item: ItemId; readonly amount: number }
-  | { readonly kind: 'rest'; readonly amount: number }
+  /**
+   * Resting cures `amount` once `consecutive` rests in a row are reached (default 1; the
+   * streak then restarts), and only while the affliction is ≤ `whileAtMost`.
+   */
+  | { readonly kind: 'rest'; readonly amount: number; readonly consecutive?: number; readonly whileAtMost?: number }
+  /** A Dawn meditation (`cultivate`, purpose 'still_heart'): a Willpower check, forgoing progress. */
+  | { readonly kind: 'meditation'; readonly check: number; readonly amount: number }
   | { readonly kind: 'treatment'; readonly npc: NpcId; readonly amount: number; readonly cost: readonly Effect[] }
   | { readonly kind: 'natural_decay'; readonly perDay: number };
 

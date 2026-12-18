@@ -9,11 +9,10 @@
  * M2 authored: zone.outer_courtyard (src/data/zones.ts, with the Bamboo
  * Dormitories). The other zones, their obj.* interactables and the NPCs stay
  * pending until M5.
+ * M4 authored: item.herb_jade_lotus, item.pill_heart_protecting (src/data/items.ts).
  */
 export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   // items
-  'item.herb_jade_lotus',
-  'item.pill_heart_protecting',
   'item.key_second_ledger',
   // techniques & manuals
   'tech.reflected_moon_counter',

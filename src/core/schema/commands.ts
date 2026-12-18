@@ -61,7 +61,8 @@ export type ActivityParams =
       readonly activity: 'cultivate';
       readonly minigame: 'qi_gathering' | 'body_tempering' | 'meridian_circulation';
       readonly tier: number;
-      readonly purpose: 'train' | 'clear' | 'breakthrough';
+      /** 'still_heart': a Dawn Willpower meditation against Heart Demon, forgoing progress (docs/04 §6.5). */
+      readonly purpose: 'train' | 'clear' | 'breakthrough' | 'still_heart';
     }
   | { readonly activity: 'refine_pill'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | { readonly activity: 'study_scripture'; readonly manual: ManualId; readonly copy: ItemInstanceId }
@@ -173,6 +174,8 @@ export type DomainEvent =
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }
   | { readonly type: 'setback'; readonly setback: SetbackKind; readonly amount: number; readonly cause: string }
   | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number }
+  /** A skill check rolled outside dialogue (the Dawn still-heart meditation). */
+  | { readonly type: 'check'; readonly label: string; readonly passed: boolean }
   | { readonly type: 'cultivation'; readonly gain: number; readonly layer: number; readonly progress: number }
   | { readonly type: 'bottleneck'; readonly layer: number }
   | { readonly type: 'breakthrough'; readonly layer: number }
@@ -181,7 +184,11 @@ export type DomainEvent =
       readonly type: 'minigame_resolved';
       readonly minigame: MinigameKind | 'inheritance_trial';
       readonly grade: Grade;
+      readonly score: number;
       readonly catastrophic: boolean;
+      /** Taken by the Practiced Routine (no session played). */
+      readonly auto: boolean;
+      readonly summary: readonly string[];
     }
   | { readonly type: 'battle_started'; readonly encounter: EncounterId; readonly arena: ArenaId }
   | { readonly type: 'battle'; readonly event: BattleEvent }

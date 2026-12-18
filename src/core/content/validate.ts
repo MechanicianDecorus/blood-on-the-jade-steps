@@ -213,12 +213,7 @@ function checkStructure(db: ContentDB, problems: string[], pending: ReadonlySet<
     if (s.fatalAt !== null && s.fatalAt > s.max) p(`setbacks: ${s.id} fatalAt ${s.fatalAt} exceeds max ${s.max}`);
   }
 
-  for (const m of db.minigames.all) {
-    const g = m.grades;
-    if (!(g.C < g.B && g.B < g.A && g.A < g.S)) p(`minigames: ${m.id} grade thresholds must ascend C < B < A < S`);
-    if (m.tiers.length === 0) p(`minigames: ${m.id} has no tiers`);
-  }
-
+  checkCultivation(db, p);
   checkCombat(db, p);
   for (const x of db.expeditions.all) {
     if (x.table.length === 0) p(`expeditions: ${x.id} has an empty node table`);
@@ -232,6 +227,36 @@ function checkStructure(db: ContentDB, problems: string[], pending: ReadonlySet<
     if (q.window.weathers.length === 0) p(`qiyu: ${q.id} weather span names no weather`);
   }
   for (const o of db.origins.all) for (const g of o.startingItems) if (g.qty < 1) p(`origins: ${o.id} gives ${g.qty} × ${g.item}`);
+}
+
+/** Minigames, recipes and scripture lattices (docs/04 §3–§5). */
+function checkCultivation(db: ContentDB, p: (msg: string) => void): void {
+  for (const m of db.minigames.all) {
+    const g = m.grades;
+    if (!(g.C < g.B && g.B < g.A && g.A < g.S)) p(`minigames: ${m.id} grade thresholds must ascend C < B < A < S`);
+    if (m.tiers.length === 0) p(`minigames: ${m.id} has no tiers`);
+    const tiers = m.tiers.map((t) => t.tier);
+    if (tiers.some((t, i) => t < 1 || t > 5 || (i > 0 && t <= (tiers[i - 1] ?? 0)))) p(`minigames: ${m.id} tiers must ascend within 1–5`);
+  }
+  for (const r of db.recipes.all) {
+    const out = db.items.find(r.output);
+    if (out && out.kind !== 'pill') p(`recipes: ${r.id} must yield a pill`);
+    if (r.herbs.length === 0) p(`recipes: ${r.id} uses no herbs`);
+    for (const h of r.herbs) if (db.items.find(h.herb)?.kind !== 'herb' && db.items.find(h.herb)) p(`recipes: ${r.id} uses ${h.herb}, not a herb`);
+    if (r.phases.length === 0) p(`recipes: ${r.id} has no heat phases`);
+    for (const ph of r.phases) {
+      if (!(0 <= ph.band[0] && ph.band[0] < ph.band[1] && ph.band[1] <= 1000)) p(`recipes: ${r.id} heat band ${ph.band.join('–')} is invalid`);
+      if (ph.dropHerb !== null && !r.herbs[ph.dropHerb]) p(`recipes: ${r.id} drops herb ${ph.dropHerb}, which it does not use`);
+      if (!(ph.durationTicks > 0)) p(`recipes: ${r.id} has a phase without ticks`);
+    }
+  }
+  // A Latin-square lattice of opposite bagua pairs needs an even size; the five phases cap wuxing at five.
+  for (const m of db.manuals.all) {
+    const z = m.puzzle;
+    if (z.glyphs === 'bagua' && z.size % 2 !== 0) p(`manuals: ${m.id} bagua lattices need an even size`);
+    if (z.glyphs === 'wuxing' && z.size > 5) p(`manuals: ${m.id} wuxing lattices hold at most five glyphs`);
+    if (z.givens < 0 || z.givens >= z.size * z.size) p(`manuals: ${m.id} givens must leave cells to fill`);
+  }
 }
 
 /** Combat structure (docs/05): formations, AI intents, chants, talismans, Counter-Arts. */

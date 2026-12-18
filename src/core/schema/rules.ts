@@ -4,7 +4,7 @@
  * (pure predicates over run state) and Effects (the ONLY way content mutates a run).
  * Spec: docs/07-data-schemas.md §3.
  */
-import type { HiddenFlaw, ProvenanceSource } from './items.ts';
+import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -16,7 +16,9 @@ import type {
   Faction,
   FateTagId,
   FlagId,
+  HiddenFlawKind,
   ItemId,
+  ItemInstanceId,
   KnowledgeId,
   ManualId,
   Meridian,
@@ -116,8 +118,12 @@ export type Effect =
       readonly qty: number;
       readonly source: ProvenanceSource;
       readonly flaws?: readonly HiddenFlaw[];
+      /** A refined pill's quality, potency and dose (Pill Refining, docs/04 §4.3). */
+      readonly refined?: PillRefinement;
     }
   | { readonly kind: 'take_item'; readonly item: ItemId; readonly qty: number }
+  /** Consume from one specific instance (the herbs a cauldron session was given). */
+  | { readonly kind: 'take_instance'; readonly instance: ItemInstanceId; readonly qty: number }
   | { readonly kind: 'spirit_stones'; readonly delta: number }
   | { readonly kind: 'merit'; readonly delta: number; readonly reason: string; readonly falsified?: boolean }
   | { readonly kind: 'standing'; readonly faction: Faction; readonly delta: number }
@@ -140,7 +146,16 @@ export type Effect =
   | { readonly kind: 'learn_knowledge'; readonly knowledge: KnowledgeId }
   | { readonly kind: 'clue'; readonly clue: ClueId }
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
+  /** Learn a manual. On a known manual, `corrupted: true` taints it and `false` cleanses it (docs/04 §5.2). */
   | { readonly kind: 'learn_manual'; readonly manual: ManualId; readonly corrupted: boolean }
+  /** Lattice cells understood in an unfinished reading (ManualProgress.solvedCells). */
+  | { readonly kind: 'manual_cells'; readonly manual: ManualId; readonly cells: readonly number[] }
+  /** An appraisal-free reveal: the character saw the flaw for themself (a marked tamper). */
+  | { readonly kind: 'reveal_flaw'; readonly item: ItemInstanceId; readonly flaw: HiddenFlawKind }
+  /** Leave the current bottleneck: layer +1, progress 0, HP/Qi full (docs/04 §7). */
+  | { readonly kind: 'breakthrough' }
+  /** Roll on the 'world' stream; on success apply `effects`. */
+  | { readonly kind: 'chance'; readonly chance: number; readonly effects: readonly Effect[] }
   | { readonly kind: 'start_battle'; readonly encounter: EncounterId }
   | { readonly kind: 'rival_merit'; readonly rival: NpcId; readonly delta: number }
   | { readonly kind: 'expose_rival'; readonly rival: NpcId }

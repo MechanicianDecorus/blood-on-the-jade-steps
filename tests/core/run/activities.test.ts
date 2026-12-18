@@ -1,11 +1,13 @@
 /**
- * Slot-consuming activities and the end-of-slot pipeline (docs/03 §3.2–§3.3) in
- * their M1 auto-resolved form, plus the stub Day 30 Assessment (docs/06 §7).
+ * Slot-consuming activities and the end-of-slot pipeline (docs/03 §3.2–§3.3):
+ * cultivation through played minigame sessions and the Practiced Routine (M4),
+ * plus the stub Day 30 Assessment (docs/06 §7).
  */
 import { describe, expect, it } from 'vitest';
 import { M1_STUB_MERIT_CUTOFF } from '../../../src/core/run/assessmentStub';
 import { reduce } from '../../../src/core/run/reduce';
 import type { DomainEvent, GameCommand, RunSaveState } from '../../../src/core/schema';
+import { resolveWith } from '../../helpers/minigames';
 import { content, deepFreeze, frozenRun } from '../../helpers/run';
 
 const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
@@ -96,33 +98,54 @@ describe('sect chores', () => {
   });
 });
 
-describe('cultivation (M1 auto-resolved minigames)', () => {
-  it('Qi Gathering: commit sets pending, auto-resolve grows cultivation and ends the slot', () => {
+describe('cultivation (M4 minigame sessions)', () => {
+  it('Qi Gathering: commit sets pending; a played log resolves, grows cultivation and ends the slot', () => {
     const start = frozenRun();
     const committed = apply(start, cultivate('qi_gathering', 'train'));
     expect(committed.run.calendar.slot).toBe(0);
     expect(committed.run.pending).toMatchObject({ kind: 'minigame', minigame: 'qi_gathering', tier: 1 });
     expect(committed.events).toEqual([{ type: 'minigame_started', minigame: 'qi_gathering', tier: 1 }]);
-    const resolved = apply(committed.run, AUTO);
+    const resolved = apply(committed.run, resolveWith(committed.run));
     expect(resolved.run.pending).toBeNull();
     expect(resolved.run.calendar.slot).toBe(1);
     expect(resolved.run.character.cultivation.progress).toBeGreaterThan(0);
-    expect(resolved.run.stats.bestGrades.qi_gathering).not.toBeNull();
-    expect(resolved.events.map((e) => e.type)).toContain('minigame_resolved');
+    expect(resolved.run.stats.bestGrades.qi_gathering).toBe('S');
+    expect(resolved.run.stats.practiced.qi_gathering).toBe(1);
+    expect(resolved.events.find((e) => e.type === 'minigame_resolved')).toMatchObject({ grade: 'S', auto: false, catastrophic: false });
   });
 
-  it('the outcome is fixed at commit: resolving twice from the same state agrees', () => {
+  it('the outcome is fixed at commit: the same log resolves the same way twice', () => {
     const committed = apply(frozenRun(), cultivate('qi_gathering', 'train')).run;
-    expect(reduce(committed, AUTO, content)).toEqual(reduce(committed, AUTO, content));
+    const cmd = resolveWith(committed);
+    expect(reduce(committed, cmd, content)).toEqual(reduce(committed, cmd, content));
   });
 
-  it('denies wrong purposes and M4 minigames', () => {
+  it('the Practiced Routine opens after a grade B at the tier and yields a calm C', () => {
+    const committed = apply(frozenRun(), cultivate('qi_gathering', 'train')).run;
+    expect(denial(committed, AUTO)).toContain('not yet a practiced routine');
+    const practiced = frozenRun((d) => {
+      d.stats.practiced.qi_gathering = 1;
+    });
+    const pending = apply(practiced, cultivate('qi_gathering', 'train')).run;
+    const auto = apply(pending, AUTO);
+    expect(auto.events.find((e) => e.type === 'minigame_resolved')).toMatchObject({ grade: 'C', auto: true, catastrophic: false });
+    expect(auto.run.stats.bestGrades.qi_gathering).toBeNull(); // a routine is not a performance
+    expect(auto.run.calendar.slot).toBe(1);
+    expect(auto.run.character.cultivation.progress).toBeGreaterThan(0);
+  });
+
+  it('denies wrong purposes, missing reasons and locked minigames', () => {
     const run = frozenRun();
     expect(denial(run, cultivate('qi_gathering', 'breakthrough'))).toContain('Qi Gathering only trains');
     expect(denial(run, cultivate('meridian_circulation', 'breakthrough'))).toBe('there is no bottleneck to break through yet');
-    expect(denial(run, cultivate('meridian_circulation', 'clear'))).toContain('M4');
-    expect(denial(run, cultivate('body_tempering', 'train'))).toContain('M4');
+    expect(denial(run, cultivate('meridian_circulation', 'clear'))).toBe('no strained or blocked channel needs clearing');
+    expect(denial(run, cultivate('body_tempering', 'clear'))).toBe('Body Tempering only trains');
+    expect(denial(run, cultivate('qi_gathering', 'still_heart'))).toBe('no heart demon troubles you');
     expect(denial(run, cultivate('lotus_pond', 'train'))).toBe('unknown minigame');
+    const hurt = frozenRun((d) => {
+      d.character.afflictions.injury = 2;
+    });
+    expect(denial(hurt, cultivate('body_tempering', 'train'))).toBe('Body Tempering waits until your injuries mend');
   });
 
   it('a bottleneck blocks training until a breakthrough', () => {
@@ -138,31 +161,36 @@ describe('cultivation (M1 auto-resolved minigames)', () => {
     });
   });
 
-  it('breakthroughs succeed or fail by seed, and both outcomes occur', () => {
-    const outcomes = new Set<string>();
-    for (let i = 0; i < 60 && outcomes.size < 2; i++) {
-      const run = frozenRun(
-        (d) => {
-          d.character.cultivation.layer = 3;
-          d.character.cultivation.atBottleneck = true;
-          d.character.cultivation.progress = 220;
-        },
-        { seed: `bt-${i}` },
-      );
-      const after = apply(apply(run, cultivate('meridian_circulation', 'breakthrough')).run, AUTO);
-      const c = after.run.character;
-      if (c.cultivation.layer === 4) {
-        expect(c.cultivation).toMatchObject({ atBottleneck: false, progress: 0 });
-        expect(after.events.map((e) => e.type)).toContain('breakthrough');
-        outcomes.add('success');
-      } else {
-        expect(c.afflictions.qiDeviation).toBe(1);
-        expect(c.cultivation.progress).toBe(220 - 44);
-        outcomes.add('failure');
-      }
-      expect(after.run.calendar.slot).toBe(1);
-    }
-    expect([...outcomes].sort()).toEqual(['failure', 'success']);
+  const bottleneck = (arrange?: (d: RunSaveState) => void): RunSaveState =>
+    frozenRun((d) => {
+      d.character.cultivation.layer = 3;
+      d.character.cultivation.atBottleneck = true;
+      d.character.cultivation.progress = 220;
+      arrange?.(d);
+    });
+
+  it('a perfect circuit breaks through on a pure foundation (S: purity +2)', () => {
+    const pending = apply(bottleneck((d) => void (d.character.afflictions.foundationPurity = 90)), cultivate('meridian_circulation', 'breakthrough')).run;
+    const after = apply(pending, resolveWith(pending));
+    const c = after.run.character;
+    expect(c.cultivation).toMatchObject({ layer: 4, atBottleneck: false, progress: 0 });
+    expect(c.afflictions.foundationPurity).toBe(92);
+    expect(after.events.map((e) => e.type)).toContain('breakthrough');
+    expect(after.run.calendar.slot).toBe(1);
+  });
+
+  it('an untouched circuit fails: Qi Deviation +1 and 20% of the threshold lost', () => {
+    const pending = apply(bottleneck(), cultivate('meridian_circulation', 'breakthrough')).run;
+    const after = apply(pending, resolveWith(pending, 'idle'));
+    expect(after.run.character.cultivation).toMatchObject({ layer: 3, progress: 220 - 44 });
+    expect(after.run.character.afflictions.qiDeviation).toBe(1);
+  });
+
+  it('a practiced breakthrough is a rushed foundation (C: purity −10)', () => {
+    const pending = apply(bottleneck((d) => void (d.stats.practiced.meridian_circulation = 5)), cultivate('meridian_circulation', 'breakthrough')).run;
+    const after = apply(pending, AUTO);
+    expect(after.run.character.cultivation.layer).toBe(4);
+    expect(after.run.character.afflictions.foundationPurity).toBe(90);
   });
 });
 

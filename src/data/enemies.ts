@@ -171,4 +171,33 @@ export const ENEMIES: readonly EnemyDef[] = [
     sprite: 'sprite.rogue_talisman_chanter',
     description: 'Expelled for selling sect seals; kept the brush, the ink and the grudge.',
   },
+  {
+    // M4: the Heart-Demon Tribulation (docs/04 §6.5). No sprite: it wears the disciple's own.
+    id: 'enemy.heart_demon_reflection',
+    name: 'Your Reflection',
+    // It wears your face: the outer disciple's own battle sprite.
+    sprite: 'sprite.outer_disciple',
+    realmLayer: 6,
+    element: 'none',
+    stats: { maxHp: 320, maxQi: 80, maxPosture: 100, attack: 26, defense: 16, qiAttack: 24, qiDefense: 14, speed: 22 },
+    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.yin_qi_palm', 'intent.quick_jab'],
+    ai: {
+      kind: 'rules',
+      rules: [
+        // It knows your habits because they are its habits.
+        { when: { kind: 'target_stance', stance: 'guard', heldTurns: 1 }, intent: 'intent.feint_leg_sweep', weight: 6 },
+        { when: { kind: 'target_stance', stance: 'evade', heldTurns: 1 }, intent: 'intent.yin_qi_palm', weight: 6 },
+        { when: { kind: 'target_stance', stance: 'disrupt', heldTurns: 1 }, intent: 'intent.fierce_sabre_cleave', weight: 6 },
+      ],
+      fallback: [
+        { intent: 'intent.quick_jab', weight: 2 },
+        { intent: 'intent.fierce_sabre_cleave', weight: 2 },
+        { intent: 'intent.feint_leg_sweep', weight: 2 },
+      ],
+    },
+    loot: [],
+    meritReward: 0,
+    human: true,
+    description: 'Every grudge and doubt you carried up the Jade Steps, wearing your face.',
+  },
 ];

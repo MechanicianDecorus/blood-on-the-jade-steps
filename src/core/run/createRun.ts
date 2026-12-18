@@ -164,6 +164,7 @@ export function createRun(
     stats: {
       slotsByActivity: record<SlotActivity, number>(SLOT_ACTIVITIES, () => 0),
       bestGrades: record<MinigameKind, Grade | null>(MINIGAME_KINDS, () => null),
+      practiced: record<MinigameKind, number>(MINIGAME_KINDS, () => 0),
       battlesWon: 0,
       battlesLost: 0,
       countersLanded: 0,

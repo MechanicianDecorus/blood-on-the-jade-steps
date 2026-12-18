@@ -15,7 +15,10 @@ import { buildContentDB, counterMatrix } from '../../src/data';
 import { ENEMIES } from '../../src/data/enemies';
 import { INTENTS } from '../../src/data/intents';
 import { MANUALS } from '../../src/data/manuals';
+import { MINIGAMES } from '../../src/data/minigames';
+import { RECIPES } from '../../src/data/recipes';
 import * as S from '../../src/data/samples';
+import { SETBACKS } from '../../src/data/setbacks';
 import { TECHNIQUES } from '../../src/data/techniques';
 import { PENDING_REFERENCES } from './pending';
 
@@ -105,7 +108,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('recipes have valid heat bands and herb drops', () => {
-    for (const r of S.SAMPLE_RECIPES) {
+    for (const r of RECIPES) {
       for (const p of r.phases) {
         expect(p.band[0]).toBeLessThan(p.band[1]);
         expect(p.band[0]).toBeGreaterThanOrEqual(0);
@@ -116,7 +119,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('minigame tiers ascend and grade thresholds ascend', () => {
-    for (const m of S.SAMPLE_MINIGAMES) {
+    for (const m of MINIGAMES) {
       const tiers = m.tiers.map((t) => t.tier);
       expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
       expect(m.grades.C).toBeLessThan(m.grades.B);
@@ -126,7 +129,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('setback stages ascend within max', () => {
-    for (const s of S.SAMPLE_SETBACKS) {
+    for (const s of SETBACKS) {
       const at = s.stages.map((st) => st.atLeast);
       expect([...at].sort((a, b) => a - b)).toEqual(at);
       for (const a of at) expect(a).toBeLessThanOrEqual(s.max);

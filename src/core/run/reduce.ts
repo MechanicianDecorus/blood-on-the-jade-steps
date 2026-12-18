@@ -23,7 +23,7 @@ import { cloneJson } from '../util/json.ts';
 import { commitActivity, expeditionChoice } from './activities.ts';
 import { battleCommand } from './battle.ts';
 import { equip, interact, slotTechnique, step, useItem } from './freeActions.ts';
-import { autoResolveMinigame } from './minigameStub.ts';
+import { autoResolveMinigame, resolveMinigame } from './minigames.ts';
 import { endSlot } from './pipeline.ts';
 
 export interface ReduceResult {
@@ -38,7 +38,6 @@ const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
   request_appraisal: 'appraisers arrive with M5',
   buy: 'merchants arrive with M5',
   sell: 'merchants arrive with M5',
-  resolve_minigame: 'played minigames arrive with M4; use auto_resolve_minigame',
   choose_inheritance: 'the Inheritance arrives with M7',
 };
 
@@ -72,6 +71,8 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return useItem(draft, ctx, cmd.item);
     case 'commit_activity':
       return commitActivity(draft, ctx, cmd.params);
+    case 'resolve_minigame':
+      return resolveMinigame(draft, ctx, cmd.inputs, cmd.endTick);
     case 'auto_resolve_minigame':
       return autoResolveMinigame(draft, ctx);
     case 'expedition_choice':
@@ -87,7 +88,6 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
     case 'request_appraisal':
     case 'buy':
     case 'sell':
-    case 'resolve_minigame':
     case 'choose_inheritance':
       return NOT_YET[cmd.type] ?? 'not available yet';
     default: {

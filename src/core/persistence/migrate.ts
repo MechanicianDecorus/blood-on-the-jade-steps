@@ -5,18 +5,32 @@
  * from a NEWER version is refused (the caller keeps it as `key.bak`); a gap
  * in the chain is a bug and is reported, not guessed around.
  *
- * Version 1 is the first persisted shape, so both tables start empty. Add an
- * entry, bump RUN_SCHEMA_VERSION / META_SCHEMA_VERSION and add a fixture test
- * in the same change.
+ * Add an entry, bump RUN_SCHEMA_VERSION / META_SCHEMA_VERSION and add a
+ * fixture test in the same change.
+ *
+ * Run saves:
+ *   1 → 2 (M4)  stats.practiced (the Practiced Routine, docs/04 §3.4) starts at 0
+ *               for every minigame; a pending Body Tempering session gains
+ *               `chore: null`.
  */
 import { META_SCHEMA_VERSION, RUN_SCHEMA_VERSION } from '../constants.ts';
+import { MINIGAME_KINDS } from '../schema/index.ts';
 import { isRecord } from './guards.ts';
 
 export type SaveRoot = Record<string, unknown>;
 export type Migration = (old: SaveRoot) => SaveRoot;
 export type MigrationTable = Readonly<Record<number, Migration>>;
 
-export const RUN_MIGRATIONS: MigrationTable = {};
+export const RUN_MIGRATIONS: MigrationTable = {
+  1: (old) => {
+    const stats = isRecord(old.stats) ? old.stats : {};
+    const practiced = Object.fromEntries(MINIGAME_KINDS.map((k) => [k, 0]));
+    let pending = old.pending;
+    if (isRecord(pending) && isRecord(pending.context) && pending.context.kind === 'body_tempering')
+      pending = { ...pending, context: { ...pending.context, chore: null } };
+    return { ...old, pending, stats: { ...stats, practiced }, schemaVersion: 2 };
+  },
+};
 export const META_MIGRATIONS: MigrationTable = {};
 
 export type MigrateResult =

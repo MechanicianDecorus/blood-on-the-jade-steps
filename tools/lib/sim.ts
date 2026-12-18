@@ -4,6 +4,10 @@
  * first one the reducer accepts, and checks every run invariant after every
  * applied command. It records the applied commands as a replay capsule.
  *
+ * A bot's `{ play }` choice is played here with a scripted player that reads
+ * only the perceived session (tools/lib/players.ts); the capsule records the
+ * resulting `resolve_minigame` with its whole input log.
+ *
  * A run that has not ended after MAX_COMMANDS applied commands, or a turn in
  * which no candidate (nor the fallbacks) is accepted, is a stuck run: an error.
  */
@@ -20,7 +24,9 @@ import {
 } from '../../src/core/index.ts';
 import type { ContentDB, CreationChoices, GameCommand, RunSaveState } from '../../src/core/index.ts';
 import { REPLAY_PROFILE, type GoldenReplay } from '../../src/core/run/replay.ts';
-import { BOTS, botRng, type BotName } from './bots.ts';
+import type { Rng } from '../../src/core/rng/prng.ts';
+import { BOTS, botRng, type BotChoice, type BotName } from './bots.ts';
+import { makePlayer, playSession } from './players.ts';
 
 /** 116 slots, each with a handful of resolutions and free actions, with room to spare. */
 export const MAX_COMMANDS = 3000;
@@ -89,6 +95,13 @@ interface PlayOut {
   readonly deniedAttempts: number;
 }
 
+/** A bot choice as a command: `{ play }` plays the pending session and resolves it with the log. */
+function toCommand(run: RunSaveState, choice: BotChoice, rng: Rng, content: ContentDB): GameCommand | null {
+  if (!('play' in choice)) return choice;
+  const played = playSession(run, content, makePlayer(choice.play, rng));
+  return played ? { type: 'resolve_minigame', inputs: played.inputs, endTick: played.endTick } : null;
+}
+
 /** Let `bot` play `start` until the run ends, asserting invariants after every applied command. */
 function playOut(start: RunSaveState, bot: BotName, content: ContentDB): PlayOut {
   let run = start;
@@ -102,7 +115,9 @@ function playOut(start: RunSaveState, bot: BotName, content: ContentDB): PlayOut
     if (applied >= MAX_COMMANDS) throw new Error(`sim ${run.seed}/${bot}: no end after ${MAX_COMMANDS} commands`);
     const candidates = [...choose(perceiveRun(run, content), rng, content), ...FALLBACKS];
     let accepted = false;
-    for (const cmd of candidates) {
+    for (const choice of candidates) {
+      const cmd = toCommand(run, choice, rng, content);
+      if (!cmd) continue;
       const r = reduce(run, cmd, content);
       commands.push(cmd);
       if (isDenied(r.events)) {

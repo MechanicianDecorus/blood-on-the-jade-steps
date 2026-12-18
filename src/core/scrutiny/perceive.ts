@@ -21,6 +21,7 @@ import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts'
 import { cloneJson as copy } from '../util/json.ts';
 import { perceiveBattle, type PerceivedBattle } from './perceiveBattle.ts';
 import { currentDay, currentTimeSlot, layerDef, maxLayer, netMerit, todayWeather } from '../run/selectors.ts';
+import { canAutoResolve } from '../run/minigames.ts';
 import type {
   ContentDB,
   ItemInstance,
@@ -44,7 +45,14 @@ export interface PerceivedRival {
 }
 
 export type PerceivedPending =
-  | { readonly kind: 'minigame'; readonly minigame: string; readonly tier: number; readonly activity: string }
+  | {
+      readonly kind: 'minigame';
+      readonly minigame: string;
+      readonly tier: number;
+      readonly activity: string;
+      /** The Practiced Routine is open: `auto_resolve_minigame` is accepted (docs/04 §3.4). */
+      readonly practiced: boolean;
+    }
   | { readonly kind: 'expedition'; readonly expedition: string; readonly step: number; readonly steps: number }
   | { readonly kind: 'inheritance_choice'; readonly qiyu: string };
 
@@ -118,7 +126,8 @@ export function perceiveItem(inst: ItemInstance, content: ContentDB): PerceivedI
     id: inst.id,
     def: inst.def,
     name: def.name,
-    tier: def.tier,
+    // A pill the disciple refined shows the quality it came out at.
+    tier: inst.refined?.quality ?? def.tier,
     qty: inst.qty,
     verdict: last ? VERDICT_VIEW[last.verdict] : 'unexamined',
     knownTells: inst.flaws.filter((f) => revealed.has(f.kind)).map((f) => f.tell),
@@ -149,7 +158,8 @@ export function perceiveRivals(run: RunSaveState): PerceivedRival[] {
 function perceivePending(run: RunSaveState): PerceivedPending | null {
   const p = run.pending;
   if (!p) return null;
-  if (p.kind === 'minigame') return { kind: 'minigame', minigame: p.minigame, tier: p.tier, activity: p.activity };
+  if (p.kind === 'minigame')
+    return { kind: 'minigame', minigame: p.minigame, tier: p.tier, activity: p.activity, practiced: canAutoResolve(run) };
   if (p.kind === 'expedition') return { kind: 'expedition', expedition: p.expedition, step: p.cursor, steps: p.nodes.length };
   return { kind: 'inheritance_choice', qiyu: p.qiyu };
 }

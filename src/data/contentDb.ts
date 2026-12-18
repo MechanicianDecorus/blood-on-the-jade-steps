@@ -3,7 +3,8 @@
  * `buildContentDB()`: the one ContentDB every consumer injects into core
  * (reducer, CLI, store, tests). Composes the M0 registries, the typed samples
  * and the content authored since (M3: techniques, manuals, intents, enemies,
- * encounters and combat items in their own files). It grows milestone by milestone (docs/08);
+ * encounters and combat items; M4: minigames, recipes, setbacks and the
+ * cultivation items, each in its own file). It grows milestone by milestone (docs/08);
  * `core/content/validate.ts` proves every reference resolves or is pending.
  * Spec: docs/07 §12.
  *
@@ -44,14 +45,15 @@ import type {
 import { ENCOUNTERS } from './encounters.ts';
 import { ENEMIES } from './enemies.ts';
 import { INTENTS } from './intents.ts';
-import { COMBAT_ITEMS } from './items.ts';
+import { COMBAT_ITEMS, CULTIVATION_ITEMS } from './items.ts';
 import { MANUALS } from './manuals.ts';
 import { MINIGAMES } from './minigames.ts';
+import { RECIPES } from './recipes.ts';
 import { ORIGIN_GEAR_ITEMS, ORIGIN_GEAR_MANUALS } from './originGear.ts';
 import { QUALITY_TIER_DEFS } from './qualityTiers.ts';
 import { REALM_LAYERS } from './realms.ts';
 import * as S from './samples.ts';
-import { SETBACKS } from './setbacks.ts';
+import { MERIDIAN_RULES, SETBACKS } from './setbacks.ts';
 import { SPIRIT_ROOTS } from './spiritRoots.ts';
 import { TECHNIQUES } from './techniques.ts';
 import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances.ts';
@@ -68,6 +70,7 @@ export function buildContentDB(): ContentDB {
       ...S.SAMPLE_ITEMS,
       ...ORIGIN_GEAR_ITEMS,
       ...COMBAT_ITEMS,
+      ...CULTIVATION_ITEMS,
     ]),
     stances: createRegistry<Stance, (typeof STANCE_DEFS)[number]>('stances', STANCE_DEFS),
     counterOutcomes: createRegistry<CounterOutcome, (typeof COUNTER_OUTCOME_DEFS)[number]>(
@@ -82,9 +85,9 @@ export function buildContentDB(): ContentDB {
     encounters: createRegistry<EncounterId, (typeof ENCOUNTERS)[number]>('encounters', ENCOUNTERS),
     realmLayers: REALM_LAYERS,
     minigames: createRegistry<MinigameKind, (typeof MINIGAMES)[number]>('minigames', MINIGAMES),
-    recipes: createRegistry<RecipeId, (typeof S.SAMPLE_RECIPES)[number]>('recipes', S.SAMPLE_RECIPES),
+    recipes: createRegistry<RecipeId, (typeof RECIPES)[number]>('recipes', RECIPES),
     setbacks: createRegistry<SetbackKind, (typeof SETBACKS)[number]>('setbacks', SETBACKS),
-    meridianRules: S.SAMPLE_MERIDIAN_RULES,
+    meridianRules: MERIDIAN_RULES,
     zones: createRegistry<ZoneId, (typeof ZONES)[number]>('zones', ZONES),
     npcs: createRegistry<NpcId, (typeof S.SAMPLE_NPCS)[number]>('npcs', S.SAMPLE_NPCS),
     rivals: createRegistry<NpcId, (typeof S.SAMPLE_RIVALS)[number]>('rivals', S.SAMPLE_RIVALS),

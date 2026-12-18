@@ -326,7 +326,7 @@ export type RngState = readonly [number, number, number, number];
  * (pure predicates over run state) and Effects (the ONLY way content mutates a run).
  * Spec: docs/07-data-schemas.md §3.
  */
-import type { HiddenFlaw, ProvenanceSource } from './items.ts';
+import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
 import type {
   AnyElement,
   Attribute,
@@ -338,7 +338,9 @@ import type {
   Faction,
   FateTagId,
   FlagId,
+  HiddenFlawKind,
   ItemId,
+  ItemInstanceId,
   KnowledgeId,
   ManualId,
   Meridian,
@@ -438,8 +440,12 @@ export type Effect =
       readonly qty: number;
       readonly source: ProvenanceSource;
       readonly flaws?: readonly HiddenFlaw[];
+      /** A refined pill's quality, potency and dose (Pill Refining, docs/04 §4.3). */
+      readonly refined?: PillRefinement;
     }
   | { readonly kind: 'take_item'; readonly item: ItemId; readonly qty: number }
+  /** Consume from one specific instance (the herbs a cauldron session was given). */
+  | { readonly kind: 'take_instance'; readonly instance: ItemInstanceId; readonly qty: number }
   | { readonly kind: 'spirit_stones'; readonly delta: number }
   | { readonly kind: 'merit'; readonly delta: number; readonly reason: string; readonly falsified?: boolean }
   | { readonly kind: 'standing'; readonly faction: Faction; readonly delta: number }
@@ -462,7 +468,16 @@ export type Effect =
   | { readonly kind: 'learn_knowledge'; readonly knowledge: KnowledgeId }
   | { readonly kind: 'clue'; readonly clue: ClueId }
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
+  /** Learn a manual. On a known manual, `corrupted: true` taints it and `false` cleanses it (docs/04 §5.2). */
   | { readonly kind: 'learn_manual'; readonly manual: ManualId; readonly corrupted: boolean }
+  /** Lattice cells understood in an unfinished reading (ManualProgress.solvedCells). */
+  | { readonly kind: 'manual_cells'; readonly manual: ManualId; readonly cells: readonly number[] }
+  /** An appraisal-free reveal: the character saw the flaw for themself (a marked tamper). */
+  | { readonly kind: 'reveal_flaw'; readonly item: ItemInstanceId; readonly flaw: HiddenFlawKind }
+  /** Leave the current bottleneck: layer +1, progress 0, HP/Qi full (docs/04 §7). */
+  | { readonly kind: 'breakthrough' }
+  /** Roll on the 'world' stream; on success apply `effects`. */
+  | { readonly kind: 'chance'; readonly chance: number; readonly effects: readonly Effect[] }
   | { readonly kind: 'start_battle'; readonly encounter: EncounterId }
   | { readonly kind: 'rival_merit'; readonly rival: NpcId; readonly delta: number }
   | { readonly kind: 'expose_rival'; readonly rival: NpcId }
@@ -489,6 +504,7 @@ import type {
   Element,
   ElementTag,
   FlagId,
+  Grade,
   HiddenFlawKind,
   ItemId,
   ItemInstanceId,
@@ -642,6 +658,16 @@ export interface AppraisalRecord {
   readonly revealed: readonly HiddenFlawKind[];
 }
 
+/** What the cauldron made of a refined pill (docs/04 §4.3). */
+export interface PillRefinement {
+  readonly quality: QualityTier;
+  readonly grade: Grade;
+  /** Multiplier on the pill's effects (quality; a rotten binder halves it: hidden truth). */
+  readonly potency: number;
+  /** Multiplier on the pill's toxicity per dose. */
+  readonly toxicity: number;
+}
+
 /** An owned or stocked item. `flaws` is ground truth and must not reach the UI. */
 export interface ItemInstance {
   id: ItemInstanceId;
@@ -651,6 +677,8 @@ export interface ItemInstance {
   provenance: Provenance;
   appraisals: AppraisalRecord[];
   bound: boolean;
+  /** Crafted pills only. */
+  refined?: PillRefinement;
 }
 
 /** Perception Firewall: the only item shape UI selectors may return. */
@@ -1014,8 +1042,8 @@ export interface BattleState {
   shiftsThisTurn: number;
   phantomsLeft: number;
   log: BattleLogEntry[];
-  /** The slot activity this battle closes when it ends (formal spars); null otherwise. */
-  closesSlot: 'formal_spar' | null;
+  /** The slot activity this battle closes when it ends (formal spars, the Heart-Demon Tribulation); null otherwise. */
+  closesSlot: 'formal_spar' | 'cultivate' | null;
 }
 
 export type BattleCommand =
@@ -1242,6 +1270,7 @@ pair out-of-combat `modifiers` with in-combat `AfflictionCombatRule`s.
  * pill recipes, and the harsh setback model. Spec: docs/04 + docs/07 §7.
  */
 import type {
+  ChoreId,
   Grade,
   IntRange,
   ItemId,
@@ -1369,7 +1398,9 @@ export type MinigameInput =
 
 export type MinigameContext =
   | { readonly kind: 'qi_gathering' }
-  | { readonly kind: 'body_tempering' }
+  /** As the Martial Forms chore, merit is paid too. */
+  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null }
+  /** `herbs[i]` is the instance used for `RecipeDef.herbs[i]`. */
   | { readonly kind: 'pill_refining'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | {
       readonly kind: 'meridian_circulation';
@@ -1428,7 +1459,13 @@ export interface SetbackStageDef {
 
 export type CureOption =
   | { readonly kind: 'item'; readonly item: ItemId; readonly amount: number }
-  | { readonly kind: 'rest'; readonly amount: number }
+  /**
+   * Resting cures `amount` once `consecutive` rests in a row are reached (default 1; the
+   * streak then restarts), and only while the affliction is ≤ `whileAtMost`.
+   */
+  | { readonly kind: 'rest'; readonly amount: number; readonly consecutive?: number; readonly whileAtMost?: number }
+  /** A Dawn meditation (`cultivate`, purpose 'still_heart'): a Willpower check, forgoing progress. */
+  | { readonly kind: 'meditation'; readonly check: number; readonly amount: number }
   | { readonly kind: 'treatment'; readonly npc: NpcId; readonly amount: number; readonly cost: readonly Effect[] }
   | { readonly kind: 'natural_decay'; readonly perDay: number };
 
@@ -1784,6 +1821,8 @@ export interface ChoreDef {
   readonly rumorChance: Ratio;
   readonly available?: Condition;
   readonly risk?: readonly Effect[];
+  /** The chore is played as this minigame (Martial Forms → Body Tempering, docs/04 §4.2). */
+  readonly minigame?: 'body_tempering';
 }
 
 // ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────
@@ -2175,6 +2214,8 @@ export type PendingActivity =
 export interface RunStats {
   slotsByActivity: Record<SlotActivity, number>;
   bestGrades: Record<MinigameKind, Grade | null>;
+  /** Highest tier at which the Practiced Routine requirement was met (0 = never; docs/04 §3.4). */
+  practiced: Record<MinigameKind, number>;
   battlesWon: number;
   battlesLost: number;
   countersLanded: number;
@@ -2333,7 +2374,8 @@ export type ActivityParams =
       readonly activity: 'cultivate';
       readonly minigame: 'qi_gathering' | 'body_tempering' | 'meridian_circulation';
       readonly tier: number;
-      readonly purpose: 'train' | 'clear' | 'breakthrough';
+      /** 'still_heart': a Dawn Willpower meditation against Heart Demon, forgoing progress (docs/04 §6.5). */
+      readonly purpose: 'train' | 'clear' | 'breakthrough' | 'still_heart';
     }
   | { readonly activity: 'refine_pill'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | { readonly activity: 'study_scripture'; readonly manual: ManualId; readonly copy: ItemInstanceId }
@@ -2445,6 +2487,8 @@ export type DomainEvent =
   | { readonly type: 'currency'; readonly spiritStones: number; readonly merit: number }
   | { readonly type: 'setback'; readonly setback: SetbackKind; readonly amount: number; readonly cause: string }
   | { readonly type: 'cured'; readonly setback: SetbackKind; readonly amount: number }
+  /** A skill check rolled outside dialogue (the Dawn still-heart meditation). */
+  | { readonly type: 'check'; readonly label: string; readonly passed: boolean }
   | { readonly type: 'cultivation'; readonly gain: number; readonly layer: number; readonly progress: number }
   | { readonly type: 'bottleneck'; readonly layer: number }
   | { readonly type: 'breakthrough'; readonly layer: number }
@@ -2453,7 +2497,11 @@ export type DomainEvent =
       readonly type: 'minigame_resolved';
       readonly minigame: MinigameKind | 'inheritance_trial';
       readonly grade: Grade;
+      readonly score: number;
       readonly catastrophic: boolean;
+      /** Taken by the Practiced Routine (no session played). */
+      readonly auto: boolean;
+      readonly summary: readonly string[];
     }
   | { readonly type: 'battle_started'; readonly encounter: EncounterId; readonly arena: ArenaId }
   | { readonly type: 'battle'; readonly event: BattleEvent }
@@ -3073,7 +3121,6 @@ Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
  * entries move into that registry's own file and the sample shrinks.
  */
 import type {
-  AnyMinigameDef,
   AssessmentConfig,
   ChoreDef,
   ClueDef,
@@ -3085,14 +3132,11 @@ import type {
   HiddenFlaw,
   ItemDef,
   KnowledgeDef,
-  MeridianRuleDef,
   NpcDef,
   OriginDef,
   QiyuDef,
   QuestDef,
-  RecipeDef,
   RivalDef,
-  SetbackDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
@@ -3157,31 +3201,6 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     modifiers: [],
   },
   {
-    id: 'item.pill_qi_gathering',
-    kind: 'pill',
-    name: 'Qi Gathering Pill',
-    tier: 'mortal',
-    value: 12,
-    stackable: true,
-    description: '+40% cultivation from your next cultivation session.',
-    tags: ['cultivation'],
-    effects: [{ kind: 'set_flag', flag: 'flag.qi_pill_active' }],
-    toxicity: 10,
-    purityCost: 1,
-  },
-  {
-    id: 'item.herb_dewdrop_grass',
-    kind: 'herb',
-    name: 'Dewdrop Grass',
-    tier: 'mortal',
-    value: 3,
-    stackable: true,
-    description: 'Water-aspected. Base herb for Qi Gathering Pills.',
-    tags: ['herb'],
-    element: 'water',
-    potency: 10,
-  },
-  {
     id: 'item.talisman_flame',
     kind: 'talisman',
     name: 'Flame Talisman',
@@ -3204,158 +3223,12 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     modifiers: [{ target: { kind: 'counter_power', stance: 'evade' }, op: 'mul', value: 1.15 }],
     bound: true,
   },
-  {
-    id: 'item.manual_azure_cloud',
-    kind: 'manual',
-    name: 'Azure Cloud Breathing Canon (copy)',
-    tier: 'low_spirit',
-    value: 60,
-    stackable: false,
-    description: 'A hand-copied canon. Study it at the Scripture Pavilion or your dormitory.',
-    tags: ['manual'],
-    manual: 'manual.azure_cloud_breathing',
-  },
 ];
 
 // ── Cultivation ──────────────────────────────────────────────────────────────
-export const SAMPLE_MINIGAMES: readonly AnyMinigameDef[] = [
-  {
-    id: 'qi_gathering',
-    name: 'Qi Gathering — Respiration',
-    hanzi: '吐纳',
-    family: 'timing',
-    activity: 'cultivate',
-    grades: { C: 0.5, B: 0.7, A: 0.85, S: 0.95 },
-    tiers: [
-      {
-        tier: 1,
-        params: {
-          durationTicks: 2400,
-          pulsePeriodTicks: [180, 220],
-          pulseJitter: 0.05,
-          harmonyBand: 14,
-          greedThreshold: 0.8,
-          backlashLimit: 100,
-        },
-      },
-      {
-        tier: 3,
-        params: {
-          durationTicks: 2700,
-          pulsePeriodTicks: [140, 200],
-          pulseJitter: 0.12,
-          harmonyBand: 10,
-          greedThreshold: 0.75,
-          backlashLimit: 90,
-        },
-      },
-      {
-        tier: 5,
-        params: {
-          durationTicks: 3000,
-          pulsePeriodTicks: [100, 180],
-          pulseJitter: 0.2,
-          harmonyBand: 7,
-          greedThreshold: 0.7,
-          backlashLimit: 80,
-        },
-      },
-    ],
-    autoResolve: { requiresBest: 'B', yields: 'C' },
-    description: 'Match your breath to the spirit vein’s pulse. Greedy Deep Draws double the gain and feed backlash.',
-  },
-];
-
-export const SAMPLE_RECIPES: readonly RecipeDef[] = [
-  {
-    id: 'recipe.qi_gathering_pill',
-    name: 'Qi Gathering Pill',
-    output: 'item.pill_qi_gathering',
-    outputQty: [1, 3],
-    herbs: [
-      { herb: 'item.herb_dewdrop_grass', qty: 2 },
-      { herb: 'item.herb_jade_lotus', qty: 1 },
-    ],
-    tier: 1,
-    phases: [
-      { durationTicks: 600, band: [300, 450], dropHerb: 0 },
-      { durationTicks: 480, band: [500, 650], dropHerb: 1 },
-      { durationTicks: 420, band: [380, 520], dropHerb: null },
-    ],
-    alchemyRequired: 15,
-  },
-];
-
-export const SAMPLE_SETBACKS: readonly SetbackDef[] = [
-  {
-    id: 'qi_deviation',
-    name: 'Qi Deviation',
-    hanzi: '走火入魔',
-    description: 'Qi running against its channels. Each stage worse; the fourth cripples.',
-    max: 4,
-    fatalAt: 4,
-    stages: [
-      {
-        atLeast: 1,
-        label: 'Restless Qi',
-        modifiers: [{ target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.9 }],
-        combat: [{ kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.04 }],
-      },
-      {
-        atLeast: 2,
-        label: 'Inverted Flow',
-        modifiers: [
-          { target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.8 },
-          { target: { kind: 'minigame', minigame: 'qi_gathering', param: 'timing_window' }, op: 'mul', value: 0.85 },
-        ],
-        combat: [
-          { kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.08 },
-          { kind: 'technique_power_mult', mult: 0.9 },
-        ],
-      },
-      {
-        atLeast: 3,
-        label: 'Burning Meridians',
-        modifiers: [{ target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.7 }],
-        combat: [
-          { kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.15 },
-          { kind: 'technique_power_mult', mult: 0.85 },
-        ],
-      },
-    ],
-    cures: [
-      { kind: 'rest', amount: 1 },
-      { kind: 'item', item: 'item.pill_heart_protecting', amount: 1 },
-      {
-        kind: 'treatment',
-        npc: 'npc.physician_su',
-        amount: 1,
-        cost: [{ kind: 'spirit_stones', delta: -20 }],
-      },
-      {
-        kind: 'treatment',
-        npc: 'npc.elder_wen',
-        amount: 2,
-        cost: [
-          { kind: 'favor', npc: 'npc.elder_wen', delta: -2 },
-          { kind: 'standing', faction: 'scripture_pavilion', delta: -10 },
-        ],
-      },
-    ],
-  },
-];
-
-export const SAMPLE_MERIDIAN_RULES: readonly MeridianRuleDef[] = [
-  { group: 'leg', fracturedAtLeast: 2, combat: [{ kind: 'downgrade_counter', stance: 'evade' }] },
-  {
-    group: 'arm',
-    fracturedAtLeast: 2,
-    combat: [
-      { kind: 'downgrade_counter', stance: 'guard' },
-      { kind: 'technique_power_mult', mult: 0.9 },
-    ],
-  },
-];
+// Landed at M4 in their own registries: minigames.ts, recipes.ts, setbacks.ts
+// (Qi Deviation and the limb rules), and the herbs, pills and manual copies in
+// items.ts (docs/04).
 
 // ── Character creation ───────────────────────────────────────────────────────
 export const SAMPLE_ORIGINS: readonly OriginDef[] = [
@@ -3371,6 +3244,8 @@ export const SAMPLE_ORIGINS: readonly OriginDef[] = [
     startingItems: [
       { item: 'item.wpn_rusted_dagger', qty: 1 },
       { item: 'item.herb_dewdrop_grass', qty: 3 },
+      { item: 'item.herb_jade_lotus', qty: 1 },
+      { item: 'item.manual_outer_sect_sword', qty: 1 },
     ],
     startingManuals: ['manual.outer_sect_sword'],
     startingKnowledge: ['know.cinnabar_sheen'],
@@ -3389,7 +3264,10 @@ export const SAMPLE_ORIGINS: readonly OriginDef[] = [
     attributeBonus: { willpower: 2, agility: 1 },
     skillBonus: { subterfuge: 20, social_perception: 10 },
     startingSpiritStones: 5,
-    startingItems: [{ item: 'item.manual_nameless_fragment', qty: 1 }],
+    startingItems: [
+      { item: 'item.manual_nameless_fragment', qty: 1 },
+      { item: 'item.manual_outer_sect_sword', qty: 1 },
+    ],
     startingManuals: ['manual.outer_sect_sword', 'manual.nameless_fragment'],
     startingKnowledge: [],
     startingFlags: ['flag.origin_beggar'],
@@ -3513,6 +3391,16 @@ export const SAMPLE_CHORES: readonly ChoreDef[] = [
     skillXp: 6,
     rumorChance: 0.25,
     available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
+  },
+  {
+    id: 'chore.martial_forms',
+    name: 'Drill the Martial Forms',
+    zone: 'zone.outer_courtyard',
+    merit: [15, 25],
+    skill: 'martial_insight',
+    skillXp: 5,
+    rumorChance: 0.1,
+    minigame: 'body_tempering',
   },
 ];
 

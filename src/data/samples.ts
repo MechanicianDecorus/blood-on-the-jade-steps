@@ -6,7 +6,6 @@
  * entries move into that registry's own file and the sample shrinks.
  */
 import type {
-  AnyMinigameDef,
   AssessmentConfig,
   ChoreDef,
   ClueDef,
@@ -18,14 +17,11 @@ import type {
   HiddenFlaw,
   ItemDef,
   KnowledgeDef,
-  MeridianRuleDef,
   NpcDef,
   OriginDef,
   QiyuDef,
   QuestDef,
-  RecipeDef,
   RivalDef,
-  SetbackDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
@@ -90,31 +86,6 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     modifiers: [],
   },
   {
-    id: 'item.pill_qi_gathering',
-    kind: 'pill',
-    name: 'Qi Gathering Pill',
-    tier: 'mortal',
-    value: 12,
-    stackable: true,
-    description: '+40% cultivation from your next cultivation session.',
-    tags: ['cultivation'],
-    effects: [{ kind: 'set_flag', flag: 'flag.qi_pill_active' }],
-    toxicity: 10,
-    purityCost: 1,
-  },
-  {
-    id: 'item.herb_dewdrop_grass',
-    kind: 'herb',
-    name: 'Dewdrop Grass',
-    tier: 'mortal',
-    value: 3,
-    stackable: true,
-    description: 'Water-aspected. Base herb for Qi Gathering Pills.',
-    tags: ['herb'],
-    element: 'water',
-    potency: 10,
-  },
-  {
     id: 'item.talisman_flame',
     kind: 'talisman',
     name: 'Flame Talisman',
@@ -137,158 +108,12 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     modifiers: [{ target: { kind: 'counter_power', stance: 'evade' }, op: 'mul', value: 1.15 }],
     bound: true,
   },
-  {
-    id: 'item.manual_azure_cloud',
-    kind: 'manual',
-    name: 'Azure Cloud Breathing Canon (copy)',
-    tier: 'low_spirit',
-    value: 60,
-    stackable: false,
-    description: 'A hand-copied canon. Study it at the Scripture Pavilion or your dormitory.',
-    tags: ['manual'],
-    manual: 'manual.azure_cloud_breathing',
-  },
 ];
 
 // ── Cultivation ──────────────────────────────────────────────────────────────
-export const SAMPLE_MINIGAMES: readonly AnyMinigameDef[] = [
-  {
-    id: 'qi_gathering',
-    name: 'Qi Gathering — Respiration',
-    hanzi: '吐纳',
-    family: 'timing',
-    activity: 'cultivate',
-    grades: { C: 0.5, B: 0.7, A: 0.85, S: 0.95 },
-    tiers: [
-      {
-        tier: 1,
-        params: {
-          durationTicks: 2400,
-          pulsePeriodTicks: [180, 220],
-          pulseJitter: 0.05,
-          harmonyBand: 14,
-          greedThreshold: 0.8,
-          backlashLimit: 100,
-        },
-      },
-      {
-        tier: 3,
-        params: {
-          durationTicks: 2700,
-          pulsePeriodTicks: [140, 200],
-          pulseJitter: 0.12,
-          harmonyBand: 10,
-          greedThreshold: 0.75,
-          backlashLimit: 90,
-        },
-      },
-      {
-        tier: 5,
-        params: {
-          durationTicks: 3000,
-          pulsePeriodTicks: [100, 180],
-          pulseJitter: 0.2,
-          harmonyBand: 7,
-          greedThreshold: 0.7,
-          backlashLimit: 80,
-        },
-      },
-    ],
-    autoResolve: { requiresBest: 'B', yields: 'C' },
-    description: 'Match your breath to the spirit vein’s pulse. Greedy Deep Draws double the gain and feed backlash.',
-  },
-];
-
-export const SAMPLE_RECIPES: readonly RecipeDef[] = [
-  {
-    id: 'recipe.qi_gathering_pill',
-    name: 'Qi Gathering Pill',
-    output: 'item.pill_qi_gathering',
-    outputQty: [1, 3],
-    herbs: [
-      { herb: 'item.herb_dewdrop_grass', qty: 2 },
-      { herb: 'item.herb_jade_lotus', qty: 1 },
-    ],
-    tier: 1,
-    phases: [
-      { durationTicks: 600, band: [300, 450], dropHerb: 0 },
-      { durationTicks: 480, band: [500, 650], dropHerb: 1 },
-      { durationTicks: 420, band: [380, 520], dropHerb: null },
-    ],
-    alchemyRequired: 15,
-  },
-];
-
-export const SAMPLE_SETBACKS: readonly SetbackDef[] = [
-  {
-    id: 'qi_deviation',
-    name: 'Qi Deviation',
-    hanzi: '走火入魔',
-    description: 'Qi running against its channels. Each stage worse; the fourth cripples.',
-    max: 4,
-    fatalAt: 4,
-    stages: [
-      {
-        atLeast: 1,
-        label: 'Restless Qi',
-        modifiers: [{ target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.9 }],
-        combat: [{ kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.04 }],
-      },
-      {
-        atLeast: 2,
-        label: 'Inverted Flow',
-        modifiers: [
-          { target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.8 },
-          { target: { kind: 'minigame', minigame: 'qi_gathering', param: 'timing_window' }, op: 'mul', value: 0.85 },
-        ],
-        combat: [
-          { kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.08 },
-          { kind: 'technique_power_mult', mult: 0.9 },
-        ],
-      },
-      {
-        atLeast: 3,
-        label: 'Burning Meridians',
-        modifiers: [{ target: { kind: 'cultivation_gain' }, op: 'mul', value: 0.7 }],
-        combat: [
-          { kind: 'shift_backlash', into: 'sword', ratioMaxHp: 0.15 },
-          { kind: 'technique_power_mult', mult: 0.85 },
-        ],
-      },
-    ],
-    cures: [
-      { kind: 'rest', amount: 1 },
-      { kind: 'item', item: 'item.pill_heart_protecting', amount: 1 },
-      {
-        kind: 'treatment',
-        npc: 'npc.physician_su',
-        amount: 1,
-        cost: [{ kind: 'spirit_stones', delta: -20 }],
-      },
-      {
-        kind: 'treatment',
-        npc: 'npc.elder_wen',
-        amount: 2,
-        cost: [
-          { kind: 'favor', npc: 'npc.elder_wen', delta: -2 },
-          { kind: 'standing', faction: 'scripture_pavilion', delta: -10 },
-        ],
-      },
-    ],
-  },
-];
-
-export const SAMPLE_MERIDIAN_RULES: readonly MeridianRuleDef[] = [
-  { group: 'leg', fracturedAtLeast: 2, combat: [{ kind: 'downgrade_counter', stance: 'evade' }] },
-  {
-    group: 'arm',
-    fracturedAtLeast: 2,
-    combat: [
-      { kind: 'downgrade_counter', stance: 'guard' },
-      { kind: 'technique_power_mult', mult: 0.9 },
-    ],
-  },
-];
+// Landed at M4 in their own registries: minigames.ts, recipes.ts, setbacks.ts
+// (Qi Deviation and the limb rules), and the herbs, pills and manual copies in
+// items.ts (docs/04).
 
 // ── Character creation ───────────────────────────────────────────────────────
 export const SAMPLE_ORIGINS: readonly OriginDef[] = [
@@ -304,6 +129,8 @@ export const SAMPLE_ORIGINS: readonly OriginDef[] = [
     startingItems: [
       { item: 'item.wpn_rusted_dagger', qty: 1 },
       { item: 'item.herb_dewdrop_grass', qty: 3 },
+      { item: 'item.herb_jade_lotus', qty: 1 },
+      { item: 'item.manual_outer_sect_sword', qty: 1 },
     ],
     startingManuals: ['manual.outer_sect_sword'],
     startingKnowledge: ['know.cinnabar_sheen'],
@@ -322,7 +149,10 @@ export const SAMPLE_ORIGINS: readonly OriginDef[] = [
     attributeBonus: { willpower: 2, agility: 1 },
     skillBonus: { subterfuge: 20, social_perception: 10 },
     startingSpiritStones: 5,
-    startingItems: [{ item: 'item.manual_nameless_fragment', qty: 1 }],
+    startingItems: [
+      { item: 'item.manual_nameless_fragment', qty: 1 },
+      { item: 'item.manual_outer_sect_sword', qty: 1 },
+    ],
     startingManuals: ['manual.outer_sect_sword', 'manual.nameless_fragment'],
     startingKnowledge: [],
     startingFlags: ['flag.origin_beggar'],
@@ -446,6 +276,16 @@ export const SAMPLE_CHORES: readonly ChoreDef[] = [
     skillXp: 6,
     rumorChance: 0.25,
     available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
+  },
+  {
+    id: 'chore.martial_forms',
+    name: 'Drill the Martial Forms',
+    zone: 'zone.outer_courtyard',
+    merit: [15, 25],
+    skill: 'martial_insight',
+    skillXp: 5,
+    rumorChance: 0.1,
+    minigame: 'body_tempering',
   },
 ];
 

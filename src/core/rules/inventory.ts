@@ -7,7 +7,8 @@
  * Stacking: a grant merges into an existing instance only if the def is
  * stackable, BOTH sides are clean (no hidden flaws), neither carries appraisals
  * or is bound, and provenance source/from match. A flawed grant always gets its
- * own instance, so hidden truth never bleeds between stacks. M5's perceive layer
+ * own instance, so hidden truth never bleeds between stacks. Refined pills
+ * (M4) merge only with the same refinement. M5's perceive layer
  * may group identical-looking stacks for display (Perception Firewall).
  *
  * Taking prefers unequipped instances, then the oldest (lowest seq). An equipped
@@ -21,10 +22,11 @@ import type {
   ItemInstanceId,
   Loadout,
   NpcId,
+  PillRefinement,
   ProvenanceSource,
   RunSaveState,
 } from '../schema/index.ts';
-import { cloneJson } from '../util/json.ts';
+import { cloneJson, jsonEqual } from '../util/json.ts';
 import { emit, type EffectContext } from './context.ts';
 
 /** Clear every loadout slot holding `id`. */
@@ -38,9 +40,10 @@ export function unequip(loadout: Loadout, id: ItemInstanceId): void {
   });
 }
 
-function canMerge(inst: ItemInstance, item: ItemId, source: ProvenanceSource, from: NpcId | undefined): boolean {
+function canMerge(inst: ItemInstance, item: ItemId, source: ProvenanceSource, from: NpcId | undefined, refined?: PillRefinement): boolean {
   return (
     inst.def === item &&
+    jsonEqual(inst.refined ?? null, refined ?? null) &&
     inst.flaws.length === 0 &&
     inst.appraisals.length === 0 &&
     !inst.bound &&
@@ -57,6 +60,7 @@ export function giveItem(
   source: ProvenanceSource,
   flaws: readonly HiddenFlaw[] = [],
   from?: NpcId,
+  refined?: PillRefinement,
 ): void {
   const n = Math.floor(qty);
   if (n <= 0) return;
@@ -72,13 +76,14 @@ export function giveItem(
       provenance: from === undefined ? { source, slot: draft.calendar.slot } : { source, from, slot: draft.calendar.slot },
       appraisals: [],
       bound,
+      ...(refined ? { refined: { ...refined } } : {}),
     };
     inv.nextSeq += 1;
     inv.items.push(inst);
   };
 
   if (def.stackable) {
-    const stack = flaws.length === 0 && !bound ? inv.items.find((i) => canMerge(i, item, source, from)) : undefined;
+    const stack = flaws.length === 0 && !bound ? inv.items.find((i) => canMerge(i, item, source, from, refined)) : undefined;
     if (stack) stack.qty += n;
     else mint(n);
   } else {
@@ -116,6 +121,17 @@ export function consumeInstance(draft: RunSaveState, ctx: EffectContext, id: Ite
   pruneEmpty(draft);
   emit(ctx, { type: 'item_lost', item: inst.def, qty });
   return true;
+}
+
+/** Remove up to `qty` from one specific instance (the herbs a cauldron used); returns how many. */
+export function takeFromInstance(draft: RunSaveState, ctx: EffectContext, id: ItemInstanceId, qty: number): number {
+  const inst = draft.inventory.items.find((i) => i.id === id);
+  const n = inst ? Math.min(inst.qty, Math.floor(qty)) : 0;
+  if (!inst || n <= 0) return 0;
+  inst.qty -= n;
+  pruneEmpty(draft);
+  emit(ctx, { type: 'item_lost', item: inst.def, qty: n });
+  return n;
 }
 
 function pruneEmpty(draft: RunSaveState): void {

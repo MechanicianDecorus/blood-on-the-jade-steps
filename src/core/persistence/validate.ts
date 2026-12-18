@@ -21,6 +21,7 @@ import {
   MERIDIANS,
   MERIDIAN_CONDITIONS,
   MINIGAME_KINDS,
+  QUALITY_TIERS,
   REALMS,
   RNG_STREAMS,
   RUN_END_KINDS,
@@ -86,6 +87,7 @@ export const itemInstance = shape({
     }),
   ),
   bound: bool,
+  refined: optional(shape({ quality: oneOf(QUALITY_TIERS), grade: oneOf(GRADES), potency: num, toxicity: num })),
 });
 
 const stanceLoadout = shape({ techniques: arr(techSlot, 2), counterArt: techSlot, passive: techSlot });
@@ -122,7 +124,7 @@ const character = shape({
 
 const minigameContext = tagged('kind', {
   qi_gathering: shape({ kind: str }),
-  body_tempering: shape({ kind: str }),
+  body_tempering: shape({ kind: str, chore: nullable(prefixed('chore')) }),
   pill_refining: shape({ kind: str, recipe: prefixed('recipe'), herbs: arr(instanceId) }),
   meridian_circulation: shape({ kind: str, purpose: oneOf(['clear', 'breakthrough']), targets: arr(oneOf(MERIDIANS)) }),
   scripture_study: shape({ kind: str, manual: prefixed('manual'), copy: instanceId }),
@@ -209,6 +211,7 @@ const runSave = shape({
   stats: shape({
     slotsByActivity: record(nat, SLOT_ACTIVITIES),
     bestGrades: record(nullable(oneOf(GRADES)), MINIGAME_KINDS),
+    practiced: record(int(0, 5), MINIGAME_KINDS),
     battlesWon: nat,
     battlesLost: nat,
     countersLanded: nat,

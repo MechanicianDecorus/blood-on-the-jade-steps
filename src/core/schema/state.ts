@@ -108,6 +108,8 @@ export type PendingActivity =
 export interface RunStats {
   slotsByActivity: Record<SlotActivity, number>;
   bestGrades: Record<MinigameKind, Grade | null>;
+  /** Highest tier at which the Practiced Routine requirement was met (0 = never; docs/04 §3.4). */
+  practiced: Record<MinigameKind, number>;
   battlesWon: number;
   battlesLost: number;
   countersLanded: number;
