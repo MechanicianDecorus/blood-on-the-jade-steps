@@ -11,12 +11,15 @@
  *   ManualProgress / techniques   → no `corrupted` flag (corruption is a flaw)
  *   world.traces                  → discovered traces only; qiyu: no dormant ones
  *   pending minigame seed, expedition path → never; rng streams → never
+ *   battle                        → perceiveBattle.ts: shown telegraphs only,
+ *                                   never DeclaredIntent.intent (M3)
  *
- * M5 widens scrutiny (tells, suspicions, perceiveBattle); the shapes stay.
+ * M5 widens scrutiny (tells, suspicions); the shapes stay.
  */
 import { moonPhaseOf } from '../calendar/time.ts';
 import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts';
 import { cloneJson as copy } from '../util/json.ts';
+import { perceiveBattle, type PerceivedBattle } from './perceiveBattle.ts';
 import { currentDay, currentTimeSlot, layerDef, maxLayer, netMerit, todayWeather } from '../run/selectors.ts';
 import type {
   ContentDB,
@@ -95,6 +98,8 @@ export interface PerceivedRun {
   };
   readonly pending: PerceivedPending | null;
   readonly inBattle: boolean;
+  /** The battle through the firewall: shown telegraphs only (perceiveBattle.ts). */
+  readonly battle: PerceivedBattle | null;
   readonly stats: RunSaveState['stats'];
   readonly ended: RunSaveState['ended'];
 }
@@ -207,8 +212,11 @@ export function perceiveRun(run: RunSaveState, content: ContentDB): PerceivedRun
     },
     pending: perceivePending(run),
     inBattle: run.battle !== null,
+    battle: perceiveBattle(run, content),
     stats: copy(run.stats),
     ended: copy(run.ended),
   };
 }
 
+export { perceiveBattle };
+export type { PerceivedBattle };

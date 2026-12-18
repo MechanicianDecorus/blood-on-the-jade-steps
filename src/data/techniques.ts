@@ -1,0 +1,232 @@
+/**
+ * @module data/techniques
+ * Player techniques (docs/05 §4.3–§4.4, §7.1): actives that fill the two
+ * stance slots, Counter-Arts that upgrade a stance's mitigate/neutral answers
+ * into counters (never `exposed`), passives, and the talisman casts burned
+ * from the belt (manual null, castable from any stance). Mastery-0 unlocks
+ * give a fresh Outer disciple one active in every stance.
+ */
+import type { TechniqueDef } from '../core/schema/index.ts';
+
+const ANY_STANCE = ['sword', 'guard', 'evade', 'disrupt'] as const;
+
+export const TECHNIQUES: readonly TechniqueDef[] = [
+  // ── Outer Sect Basic Sword Forms ───────────────────────────────────────────
+  {
+    id: 'tech.rising_cut',
+    name: 'Rising Cut',
+    manual: 'manual.outer_sect_sword',
+    role: 'active',
+    stances: ['sword', 'evade'],
+    element: 'none',
+    qiCost: 0,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 40, element: 'none', scaling: 'attack' },
+      { kind: 'posture_damage', amount: 15 },
+    ],
+    delayMult: 1.0,
+    tags: [],
+    description: 'The first form every Outer disciple learns. Honest and reliable.',
+  },
+  {
+    id: 'tech.iron_shoulder',
+    name: 'Iron Shoulder',
+    manual: 'manual.outer_sect_sword',
+    role: 'active',
+    stances: ['guard'],
+    element: 'none',
+    qiCost: 0,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 25, element: 'none', scaling: 'attack' },
+      { kind: 'posture_damage', amount: 30 },
+    ],
+    delayMult: 1.0,
+    tags: [],
+    description: 'Shoulder into the guard behind the blade. Little blood, much balance lost.',
+  },
+  {
+    id: 'tech.pommel_seal',
+    name: 'Pommel Seal',
+    manual: 'manual.outer_sect_sword',
+    role: 'active',
+    stances: ['disrupt'],
+    element: 'none',
+    qiCost: 6,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 30, element: 'none', scaling: 'qi_attack' },
+      { kind: 'interrupt' },
+      { kind: 'apply_status', status: 'sealed', turns: 1, chance: 0.5 },
+    ],
+    delayMult: 0.9,
+    tags: ['interrupt'],
+    description: 'A pommel driven into a meridian point. Breaks a chant mid-syllable.',
+  },
+  {
+    id: 'tech.steady_heart',
+    name: 'Steady Heart',
+    manual: 'manual.outer_sect_sword',
+    role: 'passive',
+    stances: [...ANY_STANCE],
+    element: 'none',
+    qiCost: 0,
+    target: 'self',
+    effects: [],
+    delayMult: 1.0,
+    tags: ['buff'],
+    modifiers: [{ target: { kind: 'derived', stat: 'defense' }, op: 'mul', value: 1.05 }],
+    description: '+5% defense while slotted.',
+  },
+  {
+    id: 'tech.iron_brace_riposte',
+    name: 'Iron Brace Riposte',
+    manual: 'manual.outer_sect_sword',
+    role: 'counter_art',
+    stances: ['guard'],
+    element: 'none',
+    qiCost: 6,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 45, element: 'none', scaling: 'attack' },
+      { kind: 'posture_damage', amount: 30 },
+    ],
+    delayMult: 1.0,
+    tags: [],
+    // Upgrades Iron Deflect vs Qi strikes from 'mitigate' to 'counter'.
+    answers: ['qi'],
+    description: 'Catch the blow on the forte, turn the wrist, cut back along the same line — even a palm strike.',
+  },
+  {
+    id: 'tech.twin_swallow_cut',
+    name: 'Twin Swallow Cut',
+    manual: 'manual.outer_sect_sword',
+    role: 'active',
+    stances: ['sword'],
+    element: 'none',
+    qiCost: 8,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 30, element: 'none', scaling: 'attack' },
+      { kind: 'damage', power: 30, element: 'none', scaling: 'attack' },
+    ],
+    delayMult: 1.1,
+    tags: ['multi_hit'],
+    description: 'Out and back like a swallow over water: two cuts in one breath.',
+  },
+
+  // ── Azure Cloud Breathing Canon ────────────────────────────────────────────
+  {
+    id: 'tech.cloud_drift_step',
+    name: 'Cloud Drift Step',
+    manual: 'manual.azure_cloud_breathing',
+    role: 'active',
+    stances: ['evade'],
+    element: 'water',
+    qiCost: 10,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 30, element: 'water', scaling: 'qi_attack' },
+      { kind: 'hasten', ticks: 120 },
+    ],
+    delayMult: 0.8,
+    tags: [],
+    corruption: {
+      backlashChance: 0.25,
+      effects: [
+        { kind: 'self_damage', ratioMaxHp: 0.08 },
+        { kind: 'delay', ticks: 150 },
+      ],
+    },
+    description: 'Strike while drifting aside; the next turn comes sooner.',
+  },
+  {
+    id: 'tech.azure_mist_palm',
+    name: 'Azure Mist Palm',
+    manual: 'manual.azure_cloud_breathing',
+    role: 'active',
+    stances: ['disrupt'],
+    element: 'water',
+    qiCost: 10,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 40, element: 'water', scaling: 'qi_attack' },
+      { kind: 'apply_status', status: 'chill', turns: 1, chance: 0.4 },
+    ],
+    delayMult: 1.0,
+    tags: ['debuff'],
+    description: 'A palm of cold cloud pressed against the foe’s channels.',
+  },
+  {
+    id: 'tech.tidal_breath',
+    name: 'Tidal Breath',
+    manual: 'manual.azure_cloud_breathing',
+    role: 'passive',
+    stances: ['evade', 'disrupt'],
+    element: 'water',
+    qiCost: 0,
+    target: 'self',
+    effects: [],
+    delayMult: 1.0,
+    tags: ['buff'],
+    modifiers: [{ target: { kind: 'derived', stat: 'qi_attack' }, op: 'mul', value: 1.08 }],
+    description: '+8% Qi attack while slotted in Footwork or Disruption.',
+  },
+  {
+    id: 'tech.azure_cloud_counter',
+    name: 'Azure Cloud Counter',
+    manual: 'manual.azure_cloud_breathing',
+    role: 'counter_art',
+    stances: ['evade'],
+    element: 'water',
+    qiCost: 8,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 35, element: 'water', scaling: 'qi_attack' },
+      { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.7 },
+    ],
+    delayMult: 1.0,
+    tags: [],
+    // Upgrades Cloud Footwork vs heavy from 'mitigate' to 'counter'.
+    answers: ['heavy'],
+    description: 'Let the heavy blow pass through mist, answer from behind it.',
+  },
+
+  // ── Talisman casts (burned from the belt) ──────────────────────────────────
+  {
+    id: 'tech.talisman_fireburst',
+    name: 'Fireburst',
+    manual: null,
+    role: 'active',
+    stances: [...ANY_STANCE],
+    element: 'fire',
+    qiCost: 0,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 60, element: 'fire', scaling: 'qi_attack' },
+      { kind: 'apply_status', status: 'burn', turns: 2, chance: 0.7 },
+    ],
+    delayMult: 1.0,
+    tags: ['talisman'],
+    description: 'The paper flares and the flame leaps the gap on its own.',
+  },
+  {
+    id: 'tech.talisman_thunderclap',
+    name: 'Thunderclap',
+    manual: null,
+    role: 'active',
+    stances: [...ANY_STANCE],
+    element: 'lightning',
+    qiCost: 0,
+    target: 'single_enemy',
+    effects: [
+      { kind: 'damage', power: 45, element: 'lightning', scaling: 'qi_attack' },
+      { kind: 'interrupt' },
+      { kind: 'apply_status', status: 'shock', turns: 1, chance: 1 },
+    ],
+    delayMult: 0.9,
+    tags: ['talisman', 'interrupt'],
+    description: 'A clap of bottled thunder. Nobody finishes a chant through that.',
+  },
+];

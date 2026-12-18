@@ -9,7 +9,7 @@
  * the south-east, so a western afternoon sun throws shadows toward the viewer.
  */
 import type { MoonPhase, TimeSlot, Weather } from '../../core/schema/primitives.ts';
-import type { LightingPreset, WeatherVisual } from './schema.ts';
+import type { ArenaLighting, LightingPreset, WeatherVisual } from './schema.ts';
 
 export const LIGHTING: Readonly<Record<TimeSlot, LightingPreset>> = {
   dawn: {
@@ -95,9 +95,23 @@ export interface ResolvedLighting {
 
 const DEG = Math.PI / 180;
 
-/** Combines a slot preset, the weather and (at night) the moon phase. Pure. */
-export function resolveLighting(slot: TimeSlot, weather: Weather, moon: MoonPhase): ResolvedLighting {
-  const preset = LIGHTING[slot];
+/**
+ * Combines a slot preset, the weather and (at night) the moon phase. Pure.
+ * A battle arena may turn the sun for its composition and keep its lanterns
+ * lit (`ArenaLighting`); the slot still decides the light's colour and strength.
+ */
+export function resolveLighting(slot: TimeSlot, weather: Weather, moon: MoonPhase, arena?: ArenaLighting): ResolvedLighting {
+  const base0 = LIGHTING[slot];
+  const preset: LightingPreset = arena
+    ? {
+        ...base0,
+        sun: {
+          ...base0.sun,
+          azimuthDeg: arena.sunAzimuthDeg ?? base0.sun.azimuthDeg,
+          elevationDeg: arena.sunElevationDeg ?? base0.sun.elevationDeg,
+        },
+      }
+    : base0;
   const w = WEATHER_VISUALS[weather];
   const g = WEATHER_GRADE[weather];
   const base = slot === 'night' ? MOONLIGHT[moon] : preset.sun.intensity;
@@ -114,7 +128,7 @@ export function resolveLighting(slot: TimeSlot, weather: Weather, moon: MoonPhas
     fogFar: preset.fog.far * w.fogMult,
     sunDir,
     // Storms and overcast skies light the lanterns early.
-    lanternMult: Math.min(1, preset.lanternMult + (w.sunMult < 0.65 ? 0.3 : 0)),
+    lanternMult: Math.max(arena?.lanternFloor ?? 0, Math.min(1, preset.lanternMult + (w.sunMult < 0.65 ? 0.3 : 0))),
     saturation: preset.grade.saturation - g.desaturate,
     bloomThreshold: preset.bloom.threshold + g.bloomThresholdDelta,
   };

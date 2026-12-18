@@ -12,16 +12,12 @@ import type {
   ClueDef,
   DaoEchoDef,
   DialogueTree,
-  EncounterDef,
-  EnemyDef,
   ExpeditionDef,
   FactionDef,
   FateTagDef,
   HiddenFlaw,
-  IntentDef,
   ItemDef,
   KnowledgeDef,
-  ManualDef,
   MeridianRuleDef,
   NpcDef,
   OriginDef,
@@ -30,7 +26,6 @@ import type {
   RecipeDef,
   RivalDef,
   SetbackDef,
-  TechniqueDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
@@ -71,287 +66,9 @@ export const FLAW_POISON_NEEDLE: HiddenFlaw = {
   suspicion: 'The hilt wrapping has been re-tied by someone else’s hand.',
 };
 
-// ── Combat: intents (telegraphs) ─────────────────────────────────────────────
-export const SAMPLE_INTENTS: readonly IntentDef[] = [
-  {
-    id: 'intent.fierce_sabre_cleave',
-    name: 'Fierce Sabre Cleave',
-    class: 'heavy',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 70, element: 'metal', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 30 },
-    ],
-    delayMult: 1.3,
-    telegraph: 'raises the sabre high, weight on the back foot…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.feint_leg_sweep',
-    name: 'Feint & Leg Sweep',
-    class: 'feint',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 40, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 40 },
-      { kind: 'apply_status', status: 'slowed', turns: 1, chance: 0.6 },
-    ],
-    delayMult: 0.9,
-    telegraph: 'shoulder dips, eyes on your knees…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.yin_qi_palm',
-    name: 'Yin Qi Palm',
-    class: 'qi',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 55, element: 'water', scaling: 'qi_attack', pierceGuard: true },
-      { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.5 },
-    ],
-    delayMult: 1.0,
-    telegraph: 'a cold mist gathers in an open palm…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.talisman_chant',
-    name: 'Talisman Chant',
-    class: 'chant',
-    windup: 1,
-    target: 'all_enemies',
-    effects: [
-      { kind: 'damage', power: 85, element: 'fire', scaling: 'qi_attack' },
-      { kind: 'apply_status', status: 'burn', turns: 2, chance: 0.8 },
-    ],
-    delayMult: 1.0,
-    telegraph: 'begins chanting over a smouldering talisman (fires in 2 turns)…',
-    interruptible: true,
-  },
-  {
-    id: 'intent.quick_jab',
-    name: 'Quick Jab',
-    class: 'strike',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [{ kind: 'damage', power: 30, element: 'none', scaling: 'attack' }],
-    delayMult: 0.8,
-    telegraph: 'jabs.',
-    interruptible: false,
-  },
-];
-
-// ── Combat: enemies & encounters ─────────────────────────────────────────────
-export const SAMPLE_ENEMIES: readonly EnemyDef[] = [
-  {
-    id: 'enemy.bandit_cultivator',
-    name: 'Foothill Bandit Cultivator',
-    realmLayer: 3,
-    element: 'metal',
-    stats: { maxHp: 150, maxQi: 60, maxPosture: 70, attack: 22, defense: 10, qiAttack: 14, qiDefense: 8, speed: 16 },
-    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab'],
-    ai: {
-      kind: 'rules',
-      rules: [
-        // Punishes turtling: two turns in Guard invites the feint.
-        { when: { kind: 'target_stance', stance: 'guard', heldTurns: 2 }, intent: 'intent.feint_leg_sweep', weight: 6 },
-        { when: { kind: 'target_stance', stance: 'sword', heldTurns: 1 }, intent: 'intent.fierce_sabre_cleave', weight: 4 },
-        { when: { kind: 'self_hp_below', ratio: 0.3 }, intent: 'intent.fierce_sabre_cleave', weight: 5 },
-      ],
-      fallback: [
-        { intent: 'intent.fierce_sabre_cleave', weight: 3 },
-        { intent: 'intent.feint_leg_sweep', weight: 3 },
-        { intent: 'intent.quick_jab', weight: 2 },
-      ],
-    },
-    loot: [
-      { item: 'item.herb_dewdrop_grass', chance: 0.5, qty: [1, 2] },
-      { item: 'item.pill_qi_gathering', chance: 0.25, qty: [1, 1], flaws: [FLAW_HEAVY_METAL] },
-    ],
-    meritReward: 25,
-    human: true,
-    sprite: 'sprite.bandit_cultivator',
-    description: 'A washed-out disciple who found robbery paid better than chores.',
-  },
-  {
-    id: 'enemy.rival_zhao_tiehan',
-    name: 'Zhao Tiehan, the Iron Ox',
-    realmLayer: 4,
-    element: 'earth',
-    stats: { maxHp: 210, maxQi: 70, maxPosture: 110, attack: 26, defense: 16, qiAttack: 12, qiDefense: 10, speed: 14 },
-    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab'],
-    ai: {
-      kind: 'sequence',
-      sequence: ['intent.quick_jab', 'intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.fierce_sabre_cleave'],
-    },
-    loot: [],
-    meritReward: 40,
-    human: true,
-    sprite: 'sprite.zhao_tiehan',
-    description: 'Shoulders like a temple door. Believes subtlety is something that happens to other people.',
-  },
-];
-
-export const SAMPLE_ENCOUNTERS: readonly EncounterDef[] = [
-  {
-    id: 'enc.foothill_ambush',
-    arena: 'arena.forest_clearing',
-    context: 'ambush',
-    enemies: [{ enemy: 'enemy.bandit_cultivator', slot: 0 }],
-    allies: [],
-    lethal: true,
-    fleeable: true,
-    rewards: [{ kind: 'merit', delta: 25, reason: 'bandit bounty' }],
-    defeatEffects: [],
-  },
-  {
-    id: 'enc.spar_zhao',
-    arena: 'arena.stone_ring',
-    context: 'spar',
-    enemies: [{ enemy: 'enemy.rival_zhao_tiehan', slot: 0 }],
-    allies: [],
-    lethal: false,
-    fleeable: false,
-    rewards: [
-      { kind: 'merit', delta: 40, reason: 'formal spar victory' },
-      { kind: 'standing', faction: 'martial_hall', delta: 5 },
-    ],
-    defeatEffects: [
-      { kind: 'merit', delta: -10, reason: 'formal spar defeat' },
-      { kind: 'setback', setback: 'injury', amount: 1, cause: 'beaten in the ring' },
-    ],
-  },
-];
-
-// ── Combat: manuals & techniques ─────────────────────────────────────────────
-export const SAMPLE_TECHNIQUES: readonly TechniqueDef[] = [
-  {
-    id: 'tech.rising_cut',
-    name: 'Rising Cut',
-    manual: 'manual.outer_sect_sword',
-    role: 'active',
-    stances: ['sword', 'evade'],
-    element: 'none',
-    qiCost: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 40, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 15 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    description: 'The first form every Outer disciple learns. Honest and reliable.',
-  },
-  {
-    id: 'tech.iron_brace_riposte',
-    name: 'Iron Brace Riposte',
-    manual: 'manual.outer_sect_sword',
-    role: 'counter_art',
-    stances: ['guard'],
-    element: 'none',
-    qiCost: 6,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 45, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 30 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    // Upgrades Iron Deflect vs Qi strikes from 'mitigate' to 'counter'.
-    answers: ['qi'],
-    description: 'Catch the blow on the forte, turn the wrist, cut back along the same line — even a palm strike.',
-  },
-  {
-    id: 'tech.steady_heart',
-    name: 'Steady Heart',
-    manual: 'manual.outer_sect_sword',
-    role: 'passive',
-    stances: ['sword', 'guard', 'evade', 'disrupt'],
-    element: 'none',
-    qiCost: 0,
-    target: 'self',
-    effects: [],
-    delayMult: 1.0,
-    tags: ['buff'],
-    modifiers: [{ target: { kind: 'derived', stat: 'defense' }, op: 'mul', value: 1.05 }],
-    description: '+5% defense while slotted.',
-  },
-  {
-    id: 'tech.cloud_drift_step',
-    name: 'Cloud Drift Step',
-    manual: 'manual.azure_cloud_breathing',
-    role: 'active',
-    stances: ['evade'],
-    element: 'water',
-    qiCost: 10,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 30, element: 'water', scaling: 'qi_attack' },
-      { kind: 'hasten', ticks: 120 },
-    ],
-    delayMult: 0.8,
-    tags: [],
-    corruption: {
-      backlashChance: 0.25,
-      effects: [
-        { kind: 'self_damage', ratioMaxHp: 0.08 },
-        { kind: 'delay', ticks: 150 },
-      ],
-    },
-    description: 'Strike while drifting aside; the next turn comes sooner.',
-  },
-  {
-    id: 'tech.azure_cloud_counter',
-    name: 'Azure Cloud Counter',
-    manual: 'manual.azure_cloud_breathing',
-    role: 'counter_art',
-    stances: ['evade'],
-    element: 'water',
-    qiCost: 8,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 35, element: 'water', scaling: 'qi_attack' },
-      { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.7 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    // Upgrades Cloud Footwork vs heavy from 'mitigate' to 'counter'.
-    answers: ['heavy'],
-    description: 'Let the heavy blow pass through mist, answer from behind it.',
-  },
-];
-
-export const SAMPLE_MANUALS: readonly ManualDef[] = [
-  {
-    id: 'manual.outer_sect_sword',
-    name: 'Outer Sect Basic Sword Forms',
-    tier: 'mortal',
-    element: 'none',
-    source: 'sect_hall',
-    unlocks: [
-      { technique: 'tech.rising_cut', mastery: 0 },
-      { technique: 'tech.steady_heart', mastery: 20 },
-      { technique: 'tech.iron_brace_riposte', mastery: 40 },
-    ],
-    puzzle: { size: 4, givens: 8, glyphs: 'bagua', masteryPerSolve: 20 },
-    lore: 'Issued to every Outer disciple on arrival. Dog-eared, annotated by a hundred hands.',
-  },
-  {
-    id: 'manual.azure_cloud_breathing',
-    name: 'Azure Cloud Breathing Canon',
-    tier: 'low_spirit',
-    element: 'water',
-    source: 'black_market',
-    unlocks: [
-      { technique: 'tech.cloud_drift_step', mastery: 0 },
-      { technique: 'tech.azure_cloud_counter', mastery: 50 },
-    ],
-    puzzle: { size: 5, givens: 10, glyphs: 'wuxing', masteryPerSolve: 15 },
-    lore: 'Gu Shen sells copies by lantern-light. Whether a copy is honest is another matter.',
-  },
-];
+// ── Combat ───────────────────────────────────────────────────────────────────
+// Moved to their own registries at M3: src/data/intents.ts, enemies.ts,
+// encounters.ts, techniques.ts and manuals.ts (docs/05).
 
 // ── Items ────────────────────────────────────────────────────────────────────
 export const SAMPLE_ITEMS: readonly ItemDef[] = [
@@ -741,7 +458,8 @@ export const SAMPLE_EXPEDITIONS: readonly ExpeditionDef[] = [
     nodes: [3, 4],
     table: [
       { kind: 'herbs', weight: 4, effects: [{ kind: 'give_item', item: 'item.herb_dewdrop_grass', qty: 2, source: 'loot' }] },
-      { kind: 'beast', weight: 3, encounter: 'enc.foothill_ambush', effects: [] },
+      { kind: 'beast', weight: 2, encounter: 'enc.boar_thicket', effects: [] },
+      { kind: 'ambush', weight: 1, encounter: 'enc.foothill_ambush', effects: [] },
       {
         kind: 'shrine',
         weight: 1,

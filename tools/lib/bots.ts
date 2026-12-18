@@ -13,10 +13,15 @@
  *             breaks through at once, rests only near collapse (low HP, or Qi
  *             Deviation one step from fatal)
  *   random    fuzzes: free actions (legal or not), every activity, odd options
+ *
+ * In battle (M3) cautious and greedy play the perfect-read policy
+ * (tools/lib/battleBots.ts) and flee from a fleeable fight below 35% / 15% HP;
+ * random plays the uniform-random policy plus the odd malformed command.
  */
 import { M1_STUB_MERIT_CUTOFF, Rng } from '../../src/core/index.ts';
 import type { ContentDB, GameCommand, PerceivedRun } from '../../src/core/index.ts';
 import { FACINGS, STANCES } from '../../src/core/schema/index.ts';
+import { randomPolicy, reader, type BattlePolicy } from './battleBots.ts';
 
 export const BOT_NAMES = ['cautious', 'greedy', 'random'] as const;
 export type BotName = (typeof BOT_NAMES)[number];
@@ -46,6 +51,17 @@ const daytime = (v: PerceivedRun): boolean => v.calendar.timeSlot === 'morning' 
 const canBreakThrough = (v: PerceivedRun): boolean =>
   v.character.cultivation.atBottleneck && v.character.cultivation.layer < v.character.cultivation.maxLayer;
 
+/** Battle turn: flee below `fleeBelow` HP share (when allowed), else the policy's picks. */
+function fight(v: PerceivedRun, rng: Rng, policy: BattlePolicy, fleeBelow: number): GameCommand[] | null {
+  const b = v.battle;
+  if (!b) return null;
+  const hero = b.combatants.find((c) => c.id === b.player?.id);
+  const out: GameCommand[] = [];
+  if (b.fleeable && hero && hero.hp / Math.max(1, hero.stats.maxHp) < fleeBelow) out.push({ type: 'battle', command: { kind: 'flee' } });
+  for (const command of policy(b, rng)) out.push({ type: 'battle', command });
+  return out;
+}
+
 function resolvePending(v: PerceivedRun, pressOn: boolean): GameCommand[] | null {
   if (!v.pending) return null;
   if (v.pending.kind === 'minigame') return [AUTO];
@@ -53,7 +69,9 @@ function resolvePending(v: PerceivedRun, pressOn: boolean): GameCommand[] | null
   return [{ type: 'abandon_run' }];
 }
 
-export const cautious: Bot = (v, _rng, content) => {
+export const cautious: Bot = (v, rng, content) => {
+  const battle = fight(v, rng, reader, 0.35);
+  if (battle) return battle;
   const a = v.character.afflictions;
   const pending = resolvePending(v, hpShare(v) >= 0.6 && a.injury === 0);
   if (pending) return pending;
@@ -64,7 +82,9 @@ export const cautious: Bot = (v, _rng, content) => {
   return [TRAIN, REST];
 };
 
-export const greedy: Bot = (v, _rng, content) => {
+export const greedy: Bot = (v, rng, content) => {
+  const battle = fight(v, rng, reader, 0.15);
+  if (battle) return battle;
   const a = v.character.afflictions;
   const pending = resolvePending(v, hpShare(v) >= 0.25 && a.injury < 2);
   if (pending) return pending;
@@ -81,6 +101,8 @@ export const greedy: Bot = (v, _rng, content) => {
 };
 
 export const random: Bot = (v, rng, content) => {
+  const battle = fight(v, rng, randomPolicy, 0);
+  if (battle) return rng.chance(0.05) ? [{ type: 'battle', command: { kind: 'technique', technique: 'tech.nope' as never, targets: [] } }, ...battle] : battle;
   if (v.pending) {
     const options: GameCommand[] = [AUTO, PRESS_ON, TURN_BACK, { type: 'expedition_choice', option: rng.int(-1, 3) }, REST];
     return rng.shuffle(options);

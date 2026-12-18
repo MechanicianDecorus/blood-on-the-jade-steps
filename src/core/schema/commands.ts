@@ -133,7 +133,14 @@ export type BattleEvent =
   | { readonly kind: 'interrupted'; readonly target: CombatantId }
   | { readonly kind: 'status'; readonly target: CombatantId; readonly status: StatusId; readonly turns: number }
   | { readonly kind: 'backlash'; readonly target: CombatantId; readonly amount: number }
-  | { readonly kind: 'defeated'; readonly target: CombatantId };
+  | { readonly kind: 'defeated'; readonly target: CombatantId }
+  | { readonly kind: 'basic_attack'; readonly actor: CombatantId; readonly target: CombatantId }
+  | { readonly kind: 'heal'; readonly target: CombatantId; readonly amount: number }
+  | { readonly kind: 'flow'; readonly actor: CombatantId; readonly stacks: number }
+  | { readonly kind: 'item_used'; readonly actor: CombatantId; readonly item: ItemId }
+  | { readonly kind: 'waited'; readonly actor: CombatantId }
+  | { readonly kind: 'turn_skipped'; readonly actor: CombatantId }
+  | { readonly kind: 'flee'; readonly actor: CombatantId; readonly success: boolean };
 
 export type PerceivedVerdict = 'genuine' | 'suspicious' | 'flawed';
 

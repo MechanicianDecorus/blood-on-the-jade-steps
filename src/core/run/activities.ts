@@ -10,10 +10,13 @@
  *   rest        HP/Qi full; injury −1 while ≤ 1; Qi Deviation −1 on every
  *               second consecutive rest
  *   expedition  nodes drawn on 'world' at commit; `expedition_choice` 0 presses
- *               on (battles via the M1 battle stub), 1 turns back; the slot ends
- *               when the path ends or the disciple leaves
- * Pill refining, scripture study and treatment (M4), formal spars (M3) and
- * stakeouts (M5) are denied with the milestone that delivers them.
+ *               on (a node's encounter starts a real battle, M3), 1 turns back;
+ *               the slot ends when the path ends, the disciple leaves, or a
+ *               battle on the way is lost or fled
+ *   formal_spar a spar against a rival (core/run/battle.ts); the slot closes
+ *               when the battle ends
+ * Pill refining, scripture study and treatment (M4) and stakeouts (M5) are
+ * denied with the milestone that delivers them.
  */
 import { invariant } from '../assert.ts';
 import { ASSESSMENT_FIRST_SLOT } from '../constants.ts';
@@ -29,6 +32,7 @@ import type {
   RunSaveState,
   SkillCheckDef,
 } from '../schema/index.ts';
+import { commitFormalSpar } from './battle.ts';
 import { breakthroughTier, qiGatheringTier, startMinigame } from './minigameStub.ts';
 import { endSlot } from './pipeline.ts';
 import { maxLayer } from './selectors.ts';
@@ -54,7 +58,7 @@ export function commitActivity(draft: RunSaveState, ctx: EffectContext, params: 
     case 'treatment':
       return 'treatment arrives with the M4 setback model';
     case 'formal_spar':
-      return 'formal spars arrive with M3 combat';
+      return commitFormalSpar(draft, ctx, params.opponent, (effects) => applyEffectsTo(draft, effects, ctx));
     case 'stakeout':
       return 'stakeouts arrive with the M5 rival simulation';
     default:
@@ -164,7 +168,8 @@ export function expeditionChoice(draft: RunSaveState, ctx: EffectContext, option
   } else effects.push(...node.effects);
   applyEffectsTo(draft, effects, ctx);
 
-  if (draft.ended) return null;
+  // A battle on this node resumes or ends the expedition when it ends (core/run/battle.ts).
+  if (draft.ended || draft.battle) return null;
   if (cursor >= p.nodes.length) {
     draft.pending = null;
     endSlot(draft, ctx, 'expedition');

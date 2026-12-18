@@ -63,7 +63,8 @@ export const M1_SETBACKS: readonly SetbackDef[] = [
         atLeast: 90,
         label: 'Saturated',
         modifiers: [{ target: { kind: 'minigame', minigame: 'pill_refining', param: 'heat_stability' }, op: 'mul', value: 0.7 }],
-        combat: [],
+        // Beyond the (1 − tox/200) cap: saturated channels choke a further tenth in battle (docs/05 §6).
+        combat: [{ kind: 'max_qi_mult', mult: 0.9 }],
       },
     ],
     cures: [

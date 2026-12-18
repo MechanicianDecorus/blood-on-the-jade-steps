@@ -154,7 +154,7 @@ Rows are the incoming intent class; columns are the defender's stance **when the
 |--------------|-------|-------|-------|---------|---------------------|
 | **heavy** | exposed | **COUNTER** | mitigate | neutral | *Fierce Sabre Cleave*: "raises the sabre high, weight on the back foot…" |
 | **feint** | mitigate | exposed | **COUNTER** | neutral | *Feint & Leg Sweep*: "shoulder dips, eyes on your knees…" |
-| **qi** | neutral | mitigate | exposed | **COUNTER** | *Yin Qi Palm*: "a cold mist gathers in an open palm…" |
+| **qi** | neutral | mitigate | exposed | **COUNTER** | *Yin Qi Palm*: "gathers a cold mist in an open palm…" |
 | **chant** | **COUNTER** | mitigate | neutral | exposed | *Talisman Chant*: "begins chanting over a smouldering talisman (fires in 2 turns)…" (windup 1) |
 | strike | neutral | mitigate | mitigate | neutral | basic attack, untelegraphed |
 

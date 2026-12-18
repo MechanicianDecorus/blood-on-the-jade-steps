@@ -4,6 +4,7 @@
  * manuals, battles and run ends behave.
  */
 import { describe, expect, it } from 'vitest';
+import { battleInvariantErrors } from '../../../src/core/combat/invariants';
 import { applyEffects } from '../../../src/core/rules/effects';
 import { netMerit } from '../../../src/core/run/selectors';
 import type { Effect } from '../../../src/core/schema';
@@ -65,6 +66,8 @@ describe('applyEffects: every variant, zero mutation', () => {
     expect(run.character.skills.talismancy).toBe(12);
     expect(run.character.techniques.map((t) => t.technique)).toEqual([
       'tech.rising_cut',
+      'tech.iron_shoulder',
+      'tech.pommel_seal',
       'tech.steady_heart',
       'tech.cloud_drift_step',
     ]);
@@ -176,18 +179,19 @@ describe('quests, manuals and battles', () => {
     expect(run.character.manuals['manual.nameless_fragment']).toBeUndefined();
   });
 
-  it('resolves the M1 stub battle deterministically from the combat stream', () => {
+  it('start_battle opens a real battle that waits for the disciple (M3)', () => {
     const base = frozenRun();
     const a = applyEffects(base, [{ kind: 'start_battle', encounter: 'enc.spar_zhao' }], content);
     const b = applyEffects(base, [{ kind: 'start_battle', encounter: 'enc.spar_zhao' }], content);
     expect(a).toEqual(b);
-    expect(a.run.rng.combat).not.toEqual(base.rng.combat);
     expect(a.events[0]).toEqual({ type: 'battle_started', encounter: 'enc.spar_zhao', arena: 'arena.stone_ring' });
-    const ended = a.events.find((e) => e.type === 'battle_ended');
-    expect(ended).toBeDefined();
-    const won = ended?.type === 'battle_ended' && ended.outcome === 'victory';
-    expect(a.run.stats.battlesWon + a.run.stats.battlesLost).toBe(1);
-    expect(netMerit(a.run.merit)).toBe(won ? 40 : 0);
-    expect(a.run.character.hp).toBeLessThan(base.character.hp);
+    const battle = a.run.battle;
+    expect(battle).toMatchObject({ encounter: 'enc.spar_zhao', phase: 'awaiting_command', active: 'c.player', closesSlot: null });
+    expect(battle?.combatants.map((c) => c.side)).toEqual(['allies', 'enemies']);
+    expect(battleInvariantErrors(battle!)).toEqual([]);
+    // One battle at a time: a second start_battle is ignored.
+    const again = applyEffects(a.run, [{ kind: 'start_battle', encounter: 'enc.boar_thicket' }], content);
+    expect(again.run.battle?.encounter).toBe('enc.spar_zhao');
+    expect(again.events).toEqual([]);
   });
 });

@@ -145,11 +145,17 @@ A fight never happens on the diorama grid. `start_battle` switches to `BattleSce
 - **Layout:** a side-by-side JRPG stage. Enemies stand on the left and allies on the right, on
   `enemySlots` (6) and `allySlots` (4) (constants `FORMATION_SLOTS`). Slot 0 is the front; the back row
   sits 1.5 units further and 0.5 units higher.
+- **Stage (M3):** each arena is a small text-authored stage (`ArenaDef.stage`: legend, terrain and height
+  rows, 24 × 16 today) built by the diorama's own `planDiorama`, so battles share the zones' columns,
+  roofs, water, framing and lighting rig. Props are sprites placed in centred world coordinates (`y` is the
+  lift above the ground under them). `ArenaDef.lighting` turns the sun and can set a lantern floor on top
+  of the run's slot, weather and moon. Each side's occupied slots are re-centred along z, so a lone duellist
+  stands mid-stage. Enemy sprites are mirrored to face the allies.
 - **Camera shots** (`ArenaDef.shots`):
 
   | Shot | When | Focus |
   |------|------|-------|
-  | `establishing` | battle start | wide, slow push-in over 1.2 s |
+  | `establishing` | battle start | wide; held 1.6 s, then eased into the command shot |
   | `command` | the player's command phase | three-quarter over the player's shoulder; DoF on the enemy line |
   | `counter` | counter-art cinematic | low and close, fast dolly; DoF tightens to the attacker |
 

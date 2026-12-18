@@ -34,7 +34,7 @@
 | `commands.ts` | §11 | GameCommand, DomainEvent, BattleEvent | docs/01 §4 |
 | `content.ts` + `index.ts` | §12 | Registry, ContentDB, barrel | docs/01 §3.1 |
 | `engine/assets/schema.ts` | §13 | AssetManifest (presentation only) | docs/02 §8 |
-| `src/data/*` | §14 | M0 registries + typed samples | this doc |
+| `src/data/*` | §14 | registries (M0 tables, M2 zones, M3 combat content) + typed samples | this doc |
 
 ## 2. Primitives
 
@@ -680,6 +680,8 @@ N-vs-M from day one (`EncounterDef.allies`, formation `slot`s, `controller`). `D
  * manuals, enemy intents (telegraphs), encounters and runtime battle state.
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
+import type { StanceLoadout } from './character.ts';
+import type { AfflictionCombatRule } from './cultivation.ts';
 import type { HiddenFlaw } from './items.ts';
 import type {
   ArenaId,
@@ -697,10 +699,12 @@ import type {
   NpcId,
   QualityTier,
   Ratio,
+  RootGrade,
   SpriteId,
   Stance,
   StatusId,
   TechniqueId,
+  WeaponKind,
 } from './primitives.ts';
 import type { Effect, Modifier } from './rules.ts';
 
@@ -928,6 +932,30 @@ export interface DeclaredIntent {
   chargeLeft: number;
 }
 
+/**
+ * A stance-holder's build, snapshotted when the battle starts (docs/05 §4.4,
+ * §7). Stats per held stance already include the stance and its slotted
+ * passive; `powerMods` keeps the stance_power / counter_power / element_power
+ * modifiers that multiply damage instead of stats.
+ */
+export interface CombatKit {
+  stances: Record<Stance, StanceLoadout>;
+  stanceStats: Record<Stance, CombatStats>;
+  powerMods: Record<Stance, Modifier[]>;
+  /** Learned from a tampered manual: may roll `corruption` instead of `effects`. */
+  corrupted: TechniqueId[];
+  weaponKind: WeaponKind | null;
+  /** Basic attack: element, explicit posture damage and tempo of the equipped weapon. */
+  weaponElement: ElementTag;
+  weaponPosture: number;
+  weaponDelay: number;
+  rootGrade: RootGrade | null;
+  rootElements: ElementTag[];
+  rootAffinity: number;
+  offAffinity: number;
+  weaknessMult: number;
+}
+
 export interface CombatantState {
   id: CombatantId;
   side: Side;
@@ -935,6 +963,7 @@ export interface CombatantState {
   controller: 'player' | 'ai';
   ref: CombatantRef;
   name: string;
+  /** Stance-free stats; maxima (HP, Qi, posture) always come from here. */
   stats: CombatStats;
   hp: number;
   qi: number;
@@ -944,9 +973,27 @@ export interface CombatantState {
   statuses: StatusInstance[];
   /** Timeline clock value at which this combatant next acts. */
   nextActAt: number;
+  /** Ticks added to (or, negative, taken from) this combatant's next advance while it is acting. */
+  tempo: number;
   declared: DeclaredIntent | null;
   element: ElementTag;
+  /** Elements this combatant defends with (root elements, dual-element beasts). */
+  defElements: ElementTag[];
   defeated: boolean;
+  /** Flow 势 stacks, 0..3 (docs/05 §4.5). */
+  flow: number;
+  /** Element of the last technique used, for generation chains. */
+  lastElement: ElementTag | null;
+  /** Own turns completed. */
+  turnsTaken: number;
+  /** Struck since the start of its last turn (posture regenerates only when false). */
+  hitSinceTurn: boolean;
+  /** Position in a `sequence` AI. */
+  aiStep: number;
+  /** Combat rules from afflictions and fractured meridians (docs/05 §6). */
+  rules: AfflictionCombatRule[];
+  /** Stance-holders only (the protagonist); null for AI combatants. */
+  kit: CombatKit | null;
 }
 
 export type BattlePhase = 'awaiting_command' | 'resolving' | 'victory' | 'defeat' | 'fled';
@@ -967,6 +1014,8 @@ export interface BattleState {
   shiftsThisTurn: number;
   phantomsLeft: number;
   log: BattleLogEntry[];
+  /** The slot activity this battle closes when it ends (formal spars); null otherwise. */
+  closesSlot: 'formal_spar' | null;
 }
 
 export type BattleCommand =
@@ -2356,7 +2405,14 @@ export type BattleEvent =
   | { readonly kind: 'interrupted'; readonly target: CombatantId }
   | { readonly kind: 'status'; readonly target: CombatantId; readonly status: StatusId; readonly turns: number }
   | { readonly kind: 'backlash'; readonly target: CombatantId; readonly amount: number }
-  | { readonly kind: 'defeated'; readonly target: CombatantId };
+  | { readonly kind: 'defeated'; readonly target: CombatantId }
+  | { readonly kind: 'basic_attack'; readonly actor: CombatantId; readonly target: CombatantId }
+  | { readonly kind: 'heal'; readonly target: CombatantId; readonly amount: number }
+  | { readonly kind: 'flow'; readonly actor: CombatantId; readonly stacks: number }
+  | { readonly kind: 'item_used'; readonly actor: CombatantId; readonly item: ItemId }
+  | { readonly kind: 'waited'; readonly actor: CombatantId }
+  | { readonly kind: 'turn_skipped'; readonly actor: CombatantId }
+  | { readonly kind: 'flee'; readonly actor: CombatantId; readonly success: boolean };
 
 export type PerceivedVerdict = 'genuine' | 'suspicious' | 'flawed';
 
@@ -2554,6 +2610,7 @@ These types are engine-only, and the sim never imports them. MVP sprites are TAP
  * a PNG sprite sheet without touching sim data. Spec: docs/02 §8 + docs/07 §13.
  */
 import type { ArenaId, SpriteId, TimeSlot, Weather } from '../../core/schema/primitives.ts';
+import type { TerrainKind } from '../../core/schema/world.ts';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 /** CSS hex colour "#rrggbb". */
@@ -2642,17 +2699,39 @@ export interface CameraShot {
   readonly bokehScale: number;
 }
 
+/**
+ * A battle stage as a tiny text-authored map, built by the same column builder
+ * as the zone dioramas (docs/02 §3.1, §4). The map's centre is the world
+ * origin; one height digit is 0.5 units.
+ */
+export interface ArenaStage {
+  readonly legend: Readonly<Record<string, { readonly terrain: TerrainKind; readonly roof?: string }>>;
+  /** `depth` rows (north to south) of `width` legend keys. */
+  readonly terrain: readonly string[];
+  /** Height digits 0–9, same shape as `terrain`. */
+  readonly heights: readonly string[];
+}
+
+/** How an arena bends the time-of-day light: the slot still sets colour and strength. */
+export interface ArenaLighting {
+  readonly sunAzimuthDeg?: number;
+  readonly sunElevationDeg?: number;
+  /** Lanterns burn at least this bright (an alley lit at every hour). */
+  readonly lanternFloor?: number;
+}
+
 export interface ArenaDef {
   readonly id: ArenaId;
   readonly name: string;
   readonly biome: 'stone_ring' | 'forest_clearing' | 'back_alley' | 'jade_summit' | 'moon_pool';
-  readonly ground: Hex;
+  readonly stage: ArenaStage;
+  /** Sprite props; `position` is centred world x/z, y is the lift above the ground under it. */
   readonly props: readonly { readonly prop: string; readonly position: Vec3 }[];
   /** World positions per formation slot (allies on the right, enemies on the left). */
   readonly allySlots: readonly Vec3[];
   readonly enemySlots: readonly Vec3[];
   readonly shots: { readonly establishing: CameraShot; readonly command: CameraShot; readonly counter: CameraShot };
-  readonly lighting?: Partial<LightingPreset>;
+  readonly lighting?: ArenaLighting;
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 
@@ -2676,7 +2755,12 @@ export interface AssetManifest {
 | `src/data/qualityTiers.ts` | **final** | 5 gear grades (docs/05 §7.3) |
 | `src/data/realms.ts` | **final shape**, tuned at M4 | 9 Qi Condensation layers (docs/04 §1) |
 | `src/data/index.ts` | M0 | registries built with `createRegistry` |
-| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M3–M7). |
+| `src/data/zones.ts` | M2 | the Bamboo Dormitories and the Outer Courtyard (docs/03 §7) |
+| `src/data/techniques.ts`, `manuals.ts`, `intents.ts` | M3 | the disciple's basic set and Counter-Arts, the stance manuals, and every enemy intent. A `telegraph` is a predicate that follows the actor's name ("raises the sabre high…") because the battle log and the HUD print `<name> <telegraph>` (docs/05 §3) |
+| `src/data/enemies.ts`, `encounters.ts` | M3 | 6 enemies (sequence, weighted and rules AI) and 8 encounters across the three arenas (docs/05 §9) |
+| `src/data/items.ts` | M3 | weapons, talismans and belt pills |
+| `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
+| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
 
 ### 14.2 The pending-reference ledger
 
@@ -2974,9 +3058,10 @@ export const REALM_LAYERS: readonly RealmLayerDef[] = [
 
 ### 14.4 Sample content
 
-Each sample is cited by the design docs: the Bandit Cultivator's habit-punishing AI (docs/05 §5.2), the
-doctored Azure Cloud manual (docs/04 §5.2), the Drowned Moon (docs/04 §8), Steward Pang's dialogue and
-*Ledger of Lies* (docs/06 §6.3), and the Bamboo Dormitories map excerpt (docs/03 §7).
+Each sample is cited by the design docs: the doctored Azure Cloud manual copy (docs/04 §5.2), Steward
+Pang's dialogue and *Ledger of Lies* (docs/06 §6.3), and the hidden flaws of forged goods. Content that has
+landed lives in its own registry: the Bamboo Dormitories map in `zones.ts` (M2), and the Bandit
+Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
 
 <!-- mirror: src/data/samples.ts -->
 ```ts
@@ -2994,16 +3079,12 @@ import type {
   ClueDef,
   DaoEchoDef,
   DialogueTree,
-  EncounterDef,
-  EnemyDef,
   ExpeditionDef,
   FactionDef,
   FateTagDef,
   HiddenFlaw,
-  IntentDef,
   ItemDef,
   KnowledgeDef,
-  ManualDef,
   MeridianRuleDef,
   NpcDef,
   OriginDef,
@@ -3012,7 +3093,6 @@ import type {
   RecipeDef,
   RivalDef,
   SetbackDef,
-  TechniqueDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
@@ -3053,287 +3133,9 @@ export const FLAW_POISON_NEEDLE: HiddenFlaw = {
   suspicion: 'The hilt wrapping has been re-tied by someone else’s hand.',
 };
 
-// ── Combat: intents (telegraphs) ─────────────────────────────────────────────
-export const SAMPLE_INTENTS: readonly IntentDef[] = [
-  {
-    id: 'intent.fierce_sabre_cleave',
-    name: 'Fierce Sabre Cleave',
-    class: 'heavy',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 70, element: 'metal', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 30 },
-    ],
-    delayMult: 1.3,
-    telegraph: 'raises the sabre high, weight on the back foot…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.feint_leg_sweep',
-    name: 'Feint & Leg Sweep',
-    class: 'feint',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 40, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 40 },
-      { kind: 'apply_status', status: 'slowed', turns: 1, chance: 0.6 },
-    ],
-    delayMult: 0.9,
-    telegraph: 'shoulder dips, eyes on your knees…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.yin_qi_palm',
-    name: 'Yin Qi Palm',
-    class: 'qi',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 55, element: 'water', scaling: 'qi_attack', pierceGuard: true },
-      { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.5 },
-    ],
-    delayMult: 1.0,
-    telegraph: 'a cold mist gathers in an open palm…',
-    interruptible: false,
-  },
-  {
-    id: 'intent.talisman_chant',
-    name: 'Talisman Chant',
-    class: 'chant',
-    windup: 1,
-    target: 'all_enemies',
-    effects: [
-      { kind: 'damage', power: 85, element: 'fire', scaling: 'qi_attack' },
-      { kind: 'apply_status', status: 'burn', turns: 2, chance: 0.8 },
-    ],
-    delayMult: 1.0,
-    telegraph: 'begins chanting over a smouldering talisman (fires in 2 turns)…',
-    interruptible: true,
-  },
-  {
-    id: 'intent.quick_jab',
-    name: 'Quick Jab',
-    class: 'strike',
-    windup: 0,
-    target: 'single_enemy',
-    effects: [{ kind: 'damage', power: 30, element: 'none', scaling: 'attack' }],
-    delayMult: 0.8,
-    telegraph: 'jabs.',
-    interruptible: false,
-  },
-];
-
-// ── Combat: enemies & encounters ─────────────────────────────────────────────
-export const SAMPLE_ENEMIES: readonly EnemyDef[] = [
-  {
-    id: 'enemy.bandit_cultivator',
-    name: 'Foothill Bandit Cultivator',
-    realmLayer: 3,
-    element: 'metal',
-    stats: { maxHp: 150, maxQi: 60, maxPosture: 70, attack: 22, defense: 10, qiAttack: 14, qiDefense: 8, speed: 16 },
-    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab'],
-    ai: {
-      kind: 'rules',
-      rules: [
-        // Punishes turtling: two turns in Guard invites the feint.
-        { when: { kind: 'target_stance', stance: 'guard', heldTurns: 2 }, intent: 'intent.feint_leg_sweep', weight: 6 },
-        { when: { kind: 'target_stance', stance: 'sword', heldTurns: 1 }, intent: 'intent.fierce_sabre_cleave', weight: 4 },
-        { when: { kind: 'self_hp_below', ratio: 0.3 }, intent: 'intent.fierce_sabre_cleave', weight: 5 },
-      ],
-      fallback: [
-        { intent: 'intent.fierce_sabre_cleave', weight: 3 },
-        { intent: 'intent.feint_leg_sweep', weight: 3 },
-        { intent: 'intent.quick_jab', weight: 2 },
-      ],
-    },
-    loot: [
-      { item: 'item.herb_dewdrop_grass', chance: 0.5, qty: [1, 2] },
-      { item: 'item.pill_qi_gathering', chance: 0.25, qty: [1, 1], flaws: [FLAW_HEAVY_METAL] },
-    ],
-    meritReward: 25,
-    human: true,
-    sprite: 'sprite.bandit_cultivator',
-    description: 'A washed-out disciple who found robbery paid better than chores.',
-  },
-  {
-    id: 'enemy.rival_zhao_tiehan',
-    name: 'Zhao Tiehan, the Iron Ox',
-    realmLayer: 4,
-    element: 'earth',
-    stats: { maxHp: 210, maxQi: 70, maxPosture: 110, attack: 26, defense: 16, qiAttack: 12, qiDefense: 10, speed: 14 },
-    intents: ['intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.quick_jab'],
-    ai: {
-      kind: 'sequence',
-      sequence: ['intent.quick_jab', 'intent.fierce_sabre_cleave', 'intent.feint_leg_sweep', 'intent.fierce_sabre_cleave'],
-    },
-    loot: [],
-    meritReward: 40,
-    human: true,
-    sprite: 'sprite.zhao_tiehan',
-    description: 'Shoulders like a temple door. Believes subtlety is something that happens to other people.',
-  },
-];
-
-export const SAMPLE_ENCOUNTERS: readonly EncounterDef[] = [
-  {
-    id: 'enc.foothill_ambush',
-    arena: 'arena.forest_clearing',
-    context: 'ambush',
-    enemies: [{ enemy: 'enemy.bandit_cultivator', slot: 0 }],
-    allies: [],
-    lethal: true,
-    fleeable: true,
-    rewards: [{ kind: 'merit', delta: 25, reason: 'bandit bounty' }],
-    defeatEffects: [],
-  },
-  {
-    id: 'enc.spar_zhao',
-    arena: 'arena.stone_ring',
-    context: 'spar',
-    enemies: [{ enemy: 'enemy.rival_zhao_tiehan', slot: 0 }],
-    allies: [],
-    lethal: false,
-    fleeable: false,
-    rewards: [
-      { kind: 'merit', delta: 40, reason: 'formal spar victory' },
-      { kind: 'standing', faction: 'martial_hall', delta: 5 },
-    ],
-    defeatEffects: [
-      { kind: 'merit', delta: -10, reason: 'formal spar defeat' },
-      { kind: 'setback', setback: 'injury', amount: 1, cause: 'beaten in the ring' },
-    ],
-  },
-];
-
-// ── Combat: manuals & techniques ─────────────────────────────────────────────
-export const SAMPLE_TECHNIQUES: readonly TechniqueDef[] = [
-  {
-    id: 'tech.rising_cut',
-    name: 'Rising Cut',
-    manual: 'manual.outer_sect_sword',
-    role: 'active',
-    stances: ['sword', 'evade'],
-    element: 'none',
-    qiCost: 0,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 40, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 15 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    description: 'The first form every Outer disciple learns. Honest and reliable.',
-  },
-  {
-    id: 'tech.iron_brace_riposte',
-    name: 'Iron Brace Riposte',
-    manual: 'manual.outer_sect_sword',
-    role: 'counter_art',
-    stances: ['guard'],
-    element: 'none',
-    qiCost: 6,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 45, element: 'none', scaling: 'attack' },
-      { kind: 'posture_damage', amount: 30 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    // Upgrades Iron Deflect vs Qi strikes from 'mitigate' to 'counter'.
-    answers: ['qi'],
-    description: 'Catch the blow on the forte, turn the wrist, cut back along the same line — even a palm strike.',
-  },
-  {
-    id: 'tech.steady_heart',
-    name: 'Steady Heart',
-    manual: 'manual.outer_sect_sword',
-    role: 'passive',
-    stances: ['sword', 'guard', 'evade', 'disrupt'],
-    element: 'none',
-    qiCost: 0,
-    target: 'self',
-    effects: [],
-    delayMult: 1.0,
-    tags: ['buff'],
-    modifiers: [{ target: { kind: 'derived', stat: 'defense' }, op: 'mul', value: 1.05 }],
-    description: '+5% defense while slotted.',
-  },
-  {
-    id: 'tech.cloud_drift_step',
-    name: 'Cloud Drift Step',
-    manual: 'manual.azure_cloud_breathing',
-    role: 'active',
-    stances: ['evade'],
-    element: 'water',
-    qiCost: 10,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 30, element: 'water', scaling: 'qi_attack' },
-      { kind: 'hasten', ticks: 120 },
-    ],
-    delayMult: 0.8,
-    tags: [],
-    corruption: {
-      backlashChance: 0.25,
-      effects: [
-        { kind: 'self_damage', ratioMaxHp: 0.08 },
-        { kind: 'delay', ticks: 150 },
-      ],
-    },
-    description: 'Strike while drifting aside; the next turn comes sooner.',
-  },
-  {
-    id: 'tech.azure_cloud_counter',
-    name: 'Azure Cloud Counter',
-    manual: 'manual.azure_cloud_breathing',
-    role: 'counter_art',
-    stances: ['evade'],
-    element: 'water',
-    qiCost: 8,
-    target: 'single_enemy',
-    effects: [
-      { kind: 'damage', power: 35, element: 'water', scaling: 'qi_attack' },
-      { kind: 'apply_status', status: 'chill', turns: 2, chance: 0.7 },
-    ],
-    delayMult: 1.0,
-    tags: [],
-    // Upgrades Cloud Footwork vs heavy from 'mitigate' to 'counter'.
-    answers: ['heavy'],
-    description: 'Let the heavy blow pass through mist, answer from behind it.',
-  },
-];
-
-export const SAMPLE_MANUALS: readonly ManualDef[] = [
-  {
-    id: 'manual.outer_sect_sword',
-    name: 'Outer Sect Basic Sword Forms',
-    tier: 'mortal',
-    element: 'none',
-    source: 'sect_hall',
-    unlocks: [
-      { technique: 'tech.rising_cut', mastery: 0 },
-      { technique: 'tech.steady_heart', mastery: 20 },
-      { technique: 'tech.iron_brace_riposte', mastery: 40 },
-    ],
-    puzzle: { size: 4, givens: 8, glyphs: 'bagua', masteryPerSolve: 20 },
-    lore: 'Issued to every Outer disciple on arrival. Dog-eared, annotated by a hundred hands.',
-  },
-  {
-    id: 'manual.azure_cloud_breathing',
-    name: 'Azure Cloud Breathing Canon',
-    tier: 'low_spirit',
-    element: 'water',
-    source: 'black_market',
-    unlocks: [
-      { technique: 'tech.cloud_drift_step', mastery: 0 },
-      { technique: 'tech.azure_cloud_counter', mastery: 50 },
-    ],
-    puzzle: { size: 5, givens: 10, glyphs: 'wuxing', masteryPerSolve: 15 },
-    lore: 'Gu Shen sells copies by lantern-light. Whether a copy is honest is another matter.',
-  },
-];
+// ── Combat ───────────────────────────────────────────────────────────────────
+// Moved to their own registries at M3: src/data/intents.ts, enemies.ts,
+// encounters.ts, techniques.ts and manuals.ts (docs/05).
 
 // ── Items ────────────────────────────────────────────────────────────────────
 export const SAMPLE_ITEMS: readonly ItemDef[] = [
@@ -3723,7 +3525,8 @@ export const SAMPLE_EXPEDITIONS: readonly ExpeditionDef[] = [
     nodes: [3, 4],
     table: [
       { kind: 'herbs', weight: 4, effects: [{ kind: 'give_item', item: 'item.herb_dewdrop_grass', qty: 2, source: 'loot' }] },
-      { kind: 'beast', weight: 3, encounter: 'enc.foothill_ambush', effects: [] },
+      { kind: 'beast', weight: 2, encounter: 'enc.boar_thicket', effects: [] },
+      { kind: 'ambush', weight: 1, encounter: 'enc.foothill_ambush', effects: [] },
       {
         kind: 'shrine',
         weight: 1,

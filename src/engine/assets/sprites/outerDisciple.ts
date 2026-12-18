@@ -12,12 +12,17 @@
  * mirror them with scale.x = -1 (engine/sprites/facing.ts). The back view is
  * derived from the front (mirrored, face repainted as hair, sash knot), so both
  * silhouettes always agree.
+ *
+ * Since M3 the canvas is 32 px wide (the body box at column 8) and carries the
+ * battle poses (engine/assets/sprites/discipleCombat.ts): stance_sword,
+ * stance_guard, stance_evade, stance_disrupt, attack, hurt, stagger, cast.
  */
-import type { PixelArtDef } from '../schema.ts';
-import { frame, withBackViews, type Rows } from './paperDoll.ts';
+import type { PixelArtDef, PixelFrame } from '../schema.ts';
+import { COMBAT_PALETTE, discipleCombatAnims } from './discipleCombat.ts';
+import { frame, widen, withBackViews, type Rows } from './paperDoll.ts';
 
 /** Front three-quarter head: rows 0–8, bun and pin at the back (screen-right). */
-const HEAD: Rows = [
+export const HEAD: Rows = [
   '................',
   '.........ooo....',
   '......ppohHho...',
@@ -125,9 +130,11 @@ const MEDITATE = [
   frame([BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, ...HEAD, ...SEATED.slice(0, 4), '.orrrjosQsojRjjo', ...SEATED.slice(5)]),
 ];
 
+const wide = (frames: readonly PixelFrame[]) => frames.map((f) => widen(f));
+
 export const OUTER_DISCIPLE: PixelArtDef = {
   id: 'sprite.outer_disciple',
-  width: 16,
+  width: 32,
   height: 24,
   palette: {
     o: '#1b1a22', // ink outline
@@ -145,11 +152,17 @@ export const OUTER_DISCIPLE: PixelArtDef = {
     B: '#8a6a2c', // sash shadow, knot and tails
     k: '#2a2a31', // cloth shoes
     Q: '#9ff2d0', // Qi glow (emissive)
+    ...COMBAT_PALETTE,
   },
-  frames: withBackViews({ idle: [IDLE_A, IDLE_B], walk: WALK, meditate: MEDITATE }),
+  frames: withBackViews({
+    idle: wide([IDLE_A, IDLE_B]),
+    walk: wide(WALK),
+    meditate: wide(MEDITATE),
+    ...discipleCombatAnims(HEAD),
+  }),
   fps: 2,
-  anchor: { x: 8, y: 22 },
-  emissive: ['Q'],
+  anchor: { x: 16, y: 22 },
+  emissive: ['Q', 'E'],
   normals: 'bevel',
   castsShadow: true,
 };

@@ -95,7 +95,7 @@ const tmp = {
 };
 
 /** World matrix of one sprite: stand on the anchor pixel (billboard) or centre on it (decal). */
-function spriteMatrix(p: Placement, decal: boolean): THREE.Matrix4 {
+function spriteMatrix(p: Placement, decal: boolean, yaw: number = CAMERA_YAW): THREE.Matrix4 {
   const { entry: e, scale } = p;
   const w = (e.width / PX) * scale;
   const h = (e.height / PX) * scale;
@@ -105,7 +105,7 @@ function spriteMatrix(p: Placement, decal: boolean): THREE.Matrix4 {
   tmp.s.makeScale(sx, h, 1);
   tmp.o.makeTranslation(-lx * sx, -ly * h, 0);
   if (decal) tmp.r.makeRotationX(-Math.PI / 2);
-  else tmp.r.makeRotationY(CAMERA_YAW);
+  else tmp.r.makeRotationY(yaw);
   return tmp.m.makeTranslation(p.x, p.y + (decal ? 0.012 : 0), p.z).multiply(tmp.r).multiply(tmp.o).multiply(tmp.s);
 }
 
@@ -152,6 +152,8 @@ export interface BillboardLayers {
   readonly casters: THREE.InstancedMesh;
   readonly plain: THREE.InstancedMesh;
   readonly decals: THREE.InstancedMesh;
+  /** The standing sprites behind each layer, for re-aiming at a moving camera. */
+  readonly standing: readonly { readonly mesh: THREE.InstancedMesh; readonly list: readonly Placement[] }[];
 }
 
 /** Sorts a zone's props and framing into the three instanced layers. */
@@ -169,11 +171,12 @@ export function buildBillboards(plan: DioramaPlan, uniforms: SpriteUniforms): Bi
   }
   const bamboo = atlas.entries.get('sprite.prop_bamboo_clump');
   if (bamboo) for (const b of plan.bamboo) casters.push({ entry: bamboo, x: b.x, y: b.y, z: b.z, scale: b.scale, flip: b.flip });
-  return {
+  const layers = {
     casters: buildMesh(casters, false, true, uniforms, 'billboards:casters'),
     plain: buildMesh(plain, false, false, uniforms, 'billboards:plain'),
     decals: buildMesh(decals, true, false, uniforms, 'billboards:decals'),
   };
+  return { ...layers, standing: [{ mesh: layers.casters, list: casters }, { mesh: layers.plain, list: plain }] };
 }
 
 export function createSpriteUniforms(): SpriteUniforms {
@@ -181,20 +184,40 @@ export function createSpriteUniforms(): SpriteUniforms {
   return { uTime: { value: 0 }, uAtlasSize: { value: new THREE.Vector2(atlas.image.width, atlas.image.height) } };
 }
 
-export function Billboards({ plan, uniforms, frozen, glow }: { plan: DioramaPlan; uniforms: SpriteUniforms; frozen: boolean; glow: number }) {
+export interface BillboardsProps {
+  readonly plan: DioramaPlan;
+  readonly uniforms: SpriteUniforms;
+  readonly frozen: boolean;
+  readonly glow: number;
+  /**
+   * Battle stages: turn every standing sprite toward the camera (cylindrical,
+   * per instance) whenever it moves. The diorama's camera keeps one yaw, so
+   * its sprites are aimed once.
+   */
+  readonly faceCamera?: boolean;
+}
+
+export function Billboards({ plan, uniforms, frozen, glow, faceCamera = false }: BillboardsProps) {
   const layers = useMemo(() => buildBillboards(plan, uniforms), [plan, uniforms]);
+  const aimedFrom = useMemo(() => new THREE.Vector3(Infinity, 0, 0), [layers]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => () => {
-      for (const m of Object.values(layers)) m.geometry.dispose();
+      for (const m of [layers.casters, layers.plain, layers.decals]) m.geometry.dispose();
     },
     [layers],
   );
   useEffect(() => {
     // Lantern paper and embers glow brighter as the light fails.
-    for (const m of Object.values(layers)) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.55 + 1.9 * glow;
+    for (const m of [layers.casters, layers.plain, layers.decals]) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.55 + 1.9 * glow;
   }, [layers, glow]);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     if (!frozen) uniforms.uTime.value += delta;
+    if (!faceCamera || camera.position.distanceToSquared(aimedFrom) < 1e-6) return;
+    aimedFrom.copy(camera.position);
+    for (const { mesh, list } of layers.standing) {
+      list.forEach((p, i) => mesh.setMatrixAt(i, spriteMatrix(p, false, Math.atan2(camera.position.x - p.x, camera.position.z - p.z))));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   });
   return (
     <group name="billboards">

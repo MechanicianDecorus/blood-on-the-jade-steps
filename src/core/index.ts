@@ -35,10 +35,30 @@ export {
   perceiveItems,
   perceiveRivals,
   perceiveRun,
+  perceiveBattle,
+  type PerceivedBattle,
   type PerceivedPending,
   type PerceivedRival,
   type PerceivedRun,
 } from './scrutiny/perceive.ts';
+export type {
+  PerceivedBeltItem,
+  PerceivedCombatant,
+  PerceivedCounter,
+  PerceivedPlayerOptions,
+  PerceivedTechnique,
+  PerceivedTelegraph,
+} from './scrutiny/perceiveBattle.ts';
+
+// M3: the stance-and-telegraph battle engine (docs/05).
+export { BASIC_ATTACK_POWER, MAX_BATTLE_TURNS, WAIT_DELAY_MULT } from './combat/constants.ts';
+export type { AllyBrain, AllyReaction, CombatEnv } from './combat/env.ts';
+export { computeHit, rawDamage, resolveOutcome, type HitResult, type HitSpec } from './combat/formulas.ts';
+export { battleInvariantErrors } from './combat/invariants.ts';
+export { activePlayer, playerCommand } from './combat/player.ts';
+export { aiCombatant, createBattle, newBattle, protagonistCombatant, PLAYER_ID } from './combat/setup.ts';
+export { projectTimeline, turnDelay, type TimelineEntry } from './combat/timeline.ts';
+export { battleVerdict, runUntilInput } from './combat/turn.ts';
 
 // M2: walkability, zone legality and free-roam examining.
 export {
@@ -73,5 +93,6 @@ export {
 /**
  * Bumped when the public core API changes shape (not content).
  * 0.2.0: the M1 headless run. 0.3.0: M2 walkability, exits and examining.
+ * 0.4.0: M3 battles (engine, perceiveBattle).
  */
-export const CORE_API_VERSION = '0.3.0';
+export const CORE_API_VERSION = '0.4.0';

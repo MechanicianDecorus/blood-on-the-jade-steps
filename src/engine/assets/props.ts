@@ -3,7 +3,7 @@
  * Prop keys used by zone and arena data → presentation (docs/02 §3.1 step 6).
  * A sprite prop with `billboard: true` stands facing the camera; with
  * `billboard: false` it lies flat on its tile as a ground decal (mats,
- * bedrolls). Mesh props are simple primitives used by the battle arenas.
+ * bedrolls). `mesh` props (simple primitives) stay possible; none ship today.
  * Lights follow docs/02 §3.4: base × lanternMult × (1 − flicker·0.35·noise).
  */
 import type { PointLightDef, PropDef } from './schema.ts';
@@ -39,18 +39,13 @@ const LIST: readonly PropDef[] = [
   { id: 'npc_sweeper_bai', sprite: 'sprite.sweeper_bai', billboard: true, castsShadow: true },
   { id: 'npc_disciple_reading', sprite: 'sprite.disciple_reading', billboard: true, castsShadow: true },
   { id: 'npc_disciple_meditating', sprite: 'sprite.disciple_meditating', billboard: true, castsShadow: true },
-  // Arena set pieces (docs/02 §4), simple meshes until the battle scene lands.
-  { id: 'weapon_rack', mesh: { shape: 'box', size: [1.4, 1.2, 0.3], color: '#6e4a2c' }, billboard: false, castsShadow: true },
-  { id: 'sect_banner', mesh: { shape: 'plane', size: [0.8, 2.2, 0], color: '#3f7a64' }, billboard: false, castsShadow: true },
-  { id: 'crate', mesh: { shape: 'box', size: [0.9, 0.8, 0.9], color: '#7a5634' }, billboard: false, castsShadow: true },
-  {
-    id: 'red_lantern',
-    mesh: { shape: 'cylinder', size: [0.35, 0.5, 0.35], color: '#b23a2e' },
-    light: { color: '#ff7a52', intensity: 2, distance: 5, flicker: 0.6 },
-    billboard: false,
-    castsShadow: false,
-  },
-  { id: 'mossy_root', mesh: { shape: 'cylinder', size: [0.5, 0.4, 1.6], color: '#4b5e3a' }, billboard: false, castsShadow: true },
+  // Arena set pieces (docs/02 §4).
+  sprite('weapon_rack'),
+  sprite('sect_banner'),
+  sprite('training_post'),
+  sprite('crate'),
+  sprite('red_lantern', { light: { color: '#ff7a52', intensity: 2, distance: 5, flicker: 0.6 }, castsShadow: false }),
+  sprite('mossy_root'),
 ];
 
 export const PROPS: Readonly<Record<string, PropDef>> = Object.fromEntries(LIST.map((p) => [p.id, p]));

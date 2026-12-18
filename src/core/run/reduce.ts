@@ -12,13 +12,16 @@
  *
  * Free actions (step, interact, equip, slot_technique, use_item) never advance the slot
  * unless content explicitly fires `consume_slot`. While an activity is pending,
- * only its resolution commands and `abandon_run` are accepted.
+ * only its resolution commands and `abandon_run` are accepted; while a battle
+ * runs, only `battle` commands and `abandon_run` (core/run/battle.ts).
  */
 import { endRun, newContext, type EffectContext } from '../rules/context.ts';
+import { applyEffectsTo } from '../rules/effects.ts';
 import { clampVitals } from '../rules/vitals.ts';
 import type { ContentDB, DomainEvent, GameCommand, RunSaveState } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { commitActivity, expeditionChoice } from './activities.ts';
+import { battleCommand } from './battle.ts';
 import { equip, interact, slotTechnique, step, useItem } from './freeActions.ts';
 import { autoResolveMinigame } from './minigameStub.ts';
 import { endSlot } from './pipeline.ts';
@@ -36,7 +39,6 @@ const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
   buy: 'merchants arrive with M5',
   sell: 'merchants arrive with M5',
   resolve_minigame: 'played minigames arrive with M4; use auto_resolve_minigame',
-  battle: 'turn-based battles arrive with M3',
   choose_inheritance: 'the Inheritance arrives with M7',
 };
 
@@ -55,6 +57,7 @@ export function denied(run: RunSaveState, reason: string): ReduceResult {
 
 /** Route one command onto the draft. Returns a denial reason, or null when applied. */
 function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): string | null {
+  if (draft.battle && cmd.type !== 'battle' && cmd.type !== 'abandon_run') return 'finish the battle first';
   if (draft.pending && !RESOLVING.has(cmd.type)) return 'finish the current activity first';
   switch (cmd.type) {
     case 'step':
@@ -73,6 +76,8 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return autoResolveMinigame(draft, ctx);
     case 'expedition_choice':
       return expeditionChoice(draft, ctx, cmd.option);
+    case 'battle':
+      return battleCommand(draft, ctx, cmd.command, (effects) => applyEffectsTo(draft, effects, ctx));
     case 'abandon_run':
       endRun(draft, ctx, 'abandoned', 'abandoned by the disciple');
       return null;
@@ -83,7 +88,6 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
     case 'buy':
     case 'sell':
     case 'resolve_minigame':
-    case 'battle':
     case 'choose_inheritance':
       return NOT_YET[cmd.type] ?? 'not available yet';
     default: {
@@ -102,7 +106,7 @@ export function reduce(run: RunSaveState, cmd: GameCommand, content: ContentDB):
   const ctx = newContext(content);
   const reason = route(draft, cmd, ctx);
   if (reason !== null) return denied(run, reason);
-  if (ctx.consumeSlot !== null && !draft.ended && draft.pending === null) endSlot(draft, ctx, null);
+  if (ctx.consumeSlot !== null && !draft.ended && draft.pending === null && draft.battle === null) endSlot(draft, ctx, null);
   clampVitals(draft, content);
   return { run: draft, events: ctx.events };
 }

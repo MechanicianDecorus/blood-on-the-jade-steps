@@ -46,7 +46,7 @@ export function roll<R>(draft: RunSaveState, stream: RngStream, fn: (rng: Rng) =
   return result;
 }
 
-/** End the run once (later calls are ignored); clears any pending activity. */
+/** End the run once (later calls are ignored); clears any pending activity and battle. */
 export function endRun(
   draft: RunSaveState,
   ctx: EffectContext,
@@ -57,5 +57,6 @@ export function endRun(
   if (draft.ended) return;
   draft.ended = { kind, slot: draft.calendar.slot, cause, assessment };
   draft.pending = null;
+  draft.battle = null;
   emit(ctx, { type: 'run_ended', kind, cause });
 }

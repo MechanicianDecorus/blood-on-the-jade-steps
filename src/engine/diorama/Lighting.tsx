@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import type { MoonPhase, TimeSlot, Weather } from '../../core/schema/primitives.ts';
 import { MANIFEST } from '../assets/manifest.ts';
 import { resolveLighting, type ResolvedLighting } from '../assets/lighting.ts';
-import type { PointLightDef } from '../assets/schema.ts';
+import type { ArenaLighting, PointLightDef } from '../assets/schema.ts';
 import type { DioramaPlan } from './plan.ts';
 import { hash, prng } from './terrainArt.ts';
 import type { WaterUniforms } from './Water.tsx';
@@ -92,6 +92,8 @@ export interface LightingProps {
   readonly water: WaterUniforms;
   /** Written by the weather (lightning): 0 = none, 1 = full flash. */
   readonly flash: { value: number };
+  /** A battle arena's turn of the sun and lantern floor. */
+  readonly arena?: ArenaLighting;
   readonly onResolved?: (r: ResolvedLighting) => void;
 }
 
@@ -123,13 +125,13 @@ function target(r: ResolvedLighting): Live {
   };
 }
 
-export function Lighting({ plan, slot, weather, moon, focus, frozen, water, flash, onResolved }: LightingProps) {
+export function Lighting({ plan, slot, weather, moon, focus, frozen, water, flash, arena, onResolved }: LightingProps) {
   const scene = useThree((s) => s.scene);
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const points = useRef<(THREE.PointLight | null)[]>([]);
   const hero = useRef<THREE.PointLight>(null);
-  const resolved = useMemo(() => resolveLighting(slot, weather, moon), [slot, weather, moon]);
+  const resolved = useMemo(() => resolveLighting(slot, weather, moon, arena), [slot, weather, moon, arena]);
   const goal = useMemo(() => target(resolved), [resolved]);
   const live = useRef<Live | null>(null);
   const spots = useMemo(() => lanternSpots(plan), [plan]);

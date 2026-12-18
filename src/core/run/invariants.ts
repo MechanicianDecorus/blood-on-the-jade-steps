@@ -116,7 +116,12 @@ export function runInvariantProblems(run: RunSaveState, content: ContentDB): str
 
   // Pending activity and run end.
   const pend = run.pending;
-  if (pend?.kind === 'expedition' && !(pend.cursor >= 0 && pend.cursor < pend.nodes.length)) p('expedition cursor out of range');
+  // A battle on the last node holds the cursor one past the end until it settles.
+  if (pend?.kind === 'expedition') {
+    const last = run.battle ? pend.nodes.length : pend.nodes.length - 1;
+    if (!(pend.cursor >= 0 && pend.cursor <= last)) p('expedition cursor out of range');
+  }
+  if (run.ended && run.battle !== null) p('an ended run still has a battle');
   if (run.ended && pend !== null) p('an ended run still has a pending activity');
   if (run.ended && run.ended.slot !== slot) p(`ended.slot ${run.ended.slot} ≠ calendar.slot ${slot}`);
   const consumed = Object.values(run.stats.slotsByActivity).reduce((s, n) => s + n, 0);

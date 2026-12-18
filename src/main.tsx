@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { devSetSlot, devTeleport } from './core/run/devTools.ts';
-import type { ZoneId } from './core/schema/index.ts';
+import { devSetSlot, devStartBattle, devTeleport } from './core/run/devTools.ts';
+import type { EncounterId, ZoneId } from './core/schema/index.ts';
 import { App } from './ui/App.tsx';
 import { installAudio } from './ui/audio.ts';
 import { installDebugHook } from './ui/debugHook.ts';
@@ -21,7 +21,11 @@ else game.resume();
 
 // `?scene=diorama` walks straight in (starting the quick-start run if needed);
 // in dev builds `?zone=` (`&at=x,y`) and `?slot=` then patch the run for screenshots and probes.
-if (params.scene === 'diorama') {
+// `?scene=battle-test` (dev) starts a fresh quick-start run and throws it into `?enc=` at once.
+if (params.scene === 'battle-test' && import.meta.env.DEV) {
+  gameStore.getState().newRun(devCreation(useAppStore.getState().seed));
+}
+if (params.scene === 'diorama' || params.scene === 'battle-test') {
   if (!gameStore.getState().run) gameStore.getState().newRun(devCreation(useAppStore.getState().seed));
   if (import.meta.env.DEV) {
     const store = gameStore.getState();
@@ -32,6 +36,11 @@ if (params.scene === 'diorama') {
     if (params.slot !== null) {
       const r = gameStore.getState().devPatch((run) => devSetSlot(run, params.slot ?? 0));
       if (!r.ok) console.warn(`?slot=${params.slot}: ${r.reason}`);
+    }
+    if (params.scene === 'battle-test') {
+      const enc = (params.encounter ?? 'enc.spar_zhao') as EncounterId;
+      const r = gameStore.getState().devPatch((run) => devStartBattle(run, enc, gameContent));
+      if (!r.ok) console.warn(`?enc=${enc}: ${r.reason}`);
     }
   }
   useAppStore.getState().setScene('diorama');

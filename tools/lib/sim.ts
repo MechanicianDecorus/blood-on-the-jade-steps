@@ -26,6 +26,7 @@ import { BOTS, botRng, type BotName } from './bots.ts';
 export const MAX_COMMANDS = 3000;
 
 const FALLBACKS: readonly GameCommand[] = [
+  { type: 'battle', command: { kind: 'wait' } },
   { type: 'auto_resolve_minigame' },
   { type: 'expedition_choice', option: 1 },
   { type: 'commit_activity', params: { activity: 'rest' } },

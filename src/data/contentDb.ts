@@ -2,7 +2,8 @@
  * @module data/contentDb
  * `buildContentDB()`: the one ContentDB every consumer injects into core
  * (reducer, CLI, store, tests). Composes the M0 registries, the typed samples
- * and the content authored since. It grows milestone by milestone (docs/08);
+ * and the content authored since (M3: techniques, manuals, intents, enemies,
+ * encounters and combat items in their own files). It grows milestone by milestone (docs/08);
  * `core/content/validate.ts` proves every reference resolves or is pending.
  * Spec: docs/07 §12.
  *
@@ -40,6 +41,11 @@ import type {
   TraitId,
   ZoneId,
 } from '../core/schema/index.ts';
+import { ENCOUNTERS } from './encounters.ts';
+import { ENEMIES } from './enemies.ts';
+import { INTENTS } from './intents.ts';
+import { COMBAT_ITEMS } from './items.ts';
+import { MANUALS } from './manuals.ts';
 import { MINIGAMES } from './minigames.ts';
 import { ORIGIN_GEAR_ITEMS, ORIGIN_GEAR_MANUALS } from './originGear.ts';
 import { QUALITY_TIER_DEFS } from './qualityTiers.ts';
@@ -47,6 +53,7 @@ import { REALM_LAYERS } from './realms.ts';
 import * as S from './samples.ts';
 import { SETBACKS } from './setbacks.ts';
 import { SPIRIT_ROOTS } from './spiritRoots.ts';
+import { TECHNIQUES } from './techniques.ts';
 import { COUNTER_MATRIX, COUNTER_OUTCOME_DEFS, STANCE_DEFS } from './stances.ts';
 import { ZONES } from './zones.ts';
 
@@ -57,21 +64,22 @@ export function buildContentDB(): ContentDB {
     traits: createRegistry<TraitId, (typeof S.SAMPLE_TRAITS)[number]>('traits', S.SAMPLE_TRAITS),
     fateTags: createRegistry<FateTagId, (typeof S.SAMPLE_FATE_TAGS)[number]>('fateTags', S.SAMPLE_FATE_TAGS),
     qualityTiers: createRegistry<QualityTier, (typeof QUALITY_TIER_DEFS)[number]>('qualityTiers', QUALITY_TIER_DEFS),
-    items: createRegistry<ItemId, (typeof S.SAMPLE_ITEMS)[number]>('items', [...S.SAMPLE_ITEMS, ...ORIGIN_GEAR_ITEMS]),
+    items: createRegistry<ItemId, (typeof S.SAMPLE_ITEMS)[number]>('items', [
+      ...S.SAMPLE_ITEMS,
+      ...ORIGIN_GEAR_ITEMS,
+      ...COMBAT_ITEMS,
+    ]),
     stances: createRegistry<Stance, (typeof STANCE_DEFS)[number]>('stances', STANCE_DEFS),
     counterOutcomes: createRegistry<CounterOutcome, (typeof COUNTER_OUTCOME_DEFS)[number]>(
       'counterOutcomes',
       COUNTER_OUTCOME_DEFS,
     ),
     counterMatrix: COUNTER_MATRIX,
-    techniques: createRegistry<TechniqueId, (typeof S.SAMPLE_TECHNIQUES)[number]>('techniques', S.SAMPLE_TECHNIQUES),
-    manuals: createRegistry<ManualId, (typeof S.SAMPLE_MANUALS)[number]>('manuals', [
-      ...S.SAMPLE_MANUALS,
-      ...ORIGIN_GEAR_MANUALS,
-    ]),
-    intents: createRegistry<IntentId, (typeof S.SAMPLE_INTENTS)[number]>('intents', S.SAMPLE_INTENTS),
-    enemies: createRegistry<EnemyId, (typeof S.SAMPLE_ENEMIES)[number]>('enemies', S.SAMPLE_ENEMIES),
-    encounters: createRegistry<EncounterId, (typeof S.SAMPLE_ENCOUNTERS)[number]>('encounters', S.SAMPLE_ENCOUNTERS),
+    techniques: createRegistry<TechniqueId, (typeof TECHNIQUES)[number]>('techniques', TECHNIQUES),
+    manuals: createRegistry<ManualId, (typeof MANUALS)[number]>('manuals', [...MANUALS, ...ORIGIN_GEAR_MANUALS]),
+    intents: createRegistry<IntentId, (typeof INTENTS)[number]>('intents', INTENTS),
+    enemies: createRegistry<EnemyId, (typeof ENEMIES)[number]>('enemies', ENEMIES),
+    encounters: createRegistry<EncounterId, (typeof ENCOUNTERS)[number]>('encounters', ENCOUNTERS),
     realmLayers: REALM_LAYERS,
     minigames: createRegistry<MinigameKind, (typeof MINIGAMES)[number]>('minigames', MINIGAMES),
     recipes: createRegistry<RecipeId, (typeof S.SAMPLE_RECIPES)[number]>('recipes', S.SAMPLE_RECIPES),

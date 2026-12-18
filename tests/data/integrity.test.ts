@@ -1,5 +1,6 @@
 /**
- * Data-integrity & design-invariant tests for M0 registries. Every later
+ * Data-integrity & design-invariant tests for M0 registries (and, since M3,
+ * the combat content: Counter-Art invariant, enemies, encounters). Every later
  * registry gets the same treatment (docs/01 §7.1–7.2): ids unique and namespaced,
  * references resolve, tuning tables monotonic, design rules machine-checked.
  */
@@ -11,7 +12,9 @@ import {
   STANCES,
   TELEGRAPHED_INTENT_CLASSES,
 } from '../../src/core/schema';
-import { counterMatrix, counterOutcomes, qualityTiers, realmLayers, roots, stances } from '../../src/data';
+import { validateContent } from '../../src/core/content/validate';
+import { buildContentDB, counterMatrix, counterOutcomes, qualityTiers, realmLayers, roots, stances } from '../../src/data';
+import { PENDING_REFERENCES } from './pending';
 
 describe('spirit roots', () => {
   it('ids are namespaced and every base grade is present', () => {
@@ -116,5 +119,77 @@ describe('realm ladder (docs/04 §1)', () => {
     expect(cumulativeTo(4)).toBe(470);
     expect(cumulativeTo(6)).toBe(1170);
     expect(cumulativeTo(7)).toBe(1690);
+  });
+});
+
+// ── M3 combat content (docs/05, docs/08 M3) ──────────────────────────────────
+describe('combat content (M3)', () => {
+  const db = buildContentDB();
+  /** The one art allowed to turn an exposed read into mitigation (docs/05 §4.3); still pending its manual. */
+  const FORBIDDEN_ALLOWLIST = new Set(['tech.reflected_moon_counter']);
+
+  it('the M3 combat ContentDB validates against the pending ledger', () => {
+    expect(validateContent(db, { pending: PENDING_REFERENCES })).toEqual([]);
+  });
+
+  it('Counter-Art invariant: arts upgrade mitigate/neutral, never an exposed read', () => {
+    const arts = db.techniques.all.filter((t) => t.role === 'counter_art');
+    expect(arts.length).toBeGreaterThanOrEqual(2);
+    for (const art of arts) {
+      expect(art.answers?.length, art.id).toBeGreaterThan(0);
+      if (art.tags.includes('forbidden')) expect(FORBIDDEN_ALLOWLIST.has(art.id), art.id).toBe(true);
+      for (const stance of art.stances)
+        for (const cls of art.answers ?? []) {
+          const base = db.counterMatrix[cls][stance];
+          // An art answering a class its stance is exposed to would be the forbidden exception.
+          if (base === 'exposed') expect(FORBIDDEN_ALLOWLIST.has(art.id), `${art.id} answers ${cls} in ${stance}`).toBe(true);
+        }
+    }
+    expect(PENDING_REFERENCES.has('tech.reflected_moon_counter')).toBe(true);
+  });
+
+  it('six enemies spanning every AI kind and at least four Wu Xing elements', () => {
+    expect(db.enemies.all).toHaveLength(6);
+    expect(new Set(db.enemies.all.map((e) => e.ai.kind))).toEqual(new Set(['sequence', 'weighted', 'rules']));
+    expect(new Set(db.enemies.all.map((e) => e.element)).size).toBeGreaterThanOrEqual(5);
+    for (const e of db.enemies.all) {
+      expect(e.sprite, e.id).toMatch(/^sprite\./);
+      expect(e.intents.length, e.id).toBeGreaterThanOrEqual(2);
+      for (const i of e.intents) expect(db.intents.find(i), `${e.id} → ${i}`).toBeDefined();
+    }
+  });
+
+  it('eight encounters across spar, ambush, beast and duel in the three arenas', () => {
+    expect(db.encounters.all).toHaveLength(8);
+    expect(new Set(db.encounters.all.map((e) => e.context))).toEqual(new Set(['spar', 'ambush', 'beast', 'duel']));
+    expect(new Set(db.encounters.all.map((e) => e.arena))).toEqual(new Set(['arena.stone_ring', 'arena.forest_clearing', 'arena.back_alley']));
+    for (const enc of db.encounters.all) {
+      expect(enc.enemies.length, enc.id).toBeGreaterThan(0);
+      expect(enc.enemies.length).toBeLessThanOrEqual(6);
+      expect(new Set(enc.enemies.map((s) => s.slot)).size).toBe(enc.enemies.length);
+      // A spar is never lethal; a lethal fight is never a spar.
+      if (enc.context === 'spar') expect(enc.lethal).toBe(false);
+    }
+  });
+
+  it('the fireburst talisman and the rusted dagger are defined and wired', () => {
+    const fire = db.techniques.get('tech.talisman_fireburst');
+    expect(fire).toMatchObject({ manual: null, role: 'active' });
+    expect(fire.tags).toContain('talisman');
+    expect(fire.effects.some((e) => e.kind === 'damage' && e.element === 'fire')).toBe(true);
+    const flame = db.items.get('item.talisman_flame');
+    expect(flame).toMatchObject({ kind: 'talisman', technique: 'tech.talisman_fireburst' });
+    const dagger = db.items.get('item.wpn_rusted_dagger');
+    expect(dagger).toMatchObject({ kind: 'weapon', weaponKind: 'dagger' });
+    expect(PENDING_REFERENCES.has('tech.talisman_fireburst')).toBe(false);
+    expect(PENDING_REFERENCES.has('item.wpn_rusted_dagger')).toBe(false);
+  });
+
+  it('every intent is reachable by some enemy, and every technique by a manual or a talisman', () => {
+    const used = new Set(db.enemies.all.flatMap((e) => e.intents));
+    for (const i of db.intents.all) expect(used.has(i.id), i.id).toBe(true);
+    const taught = new Set(db.manuals.all.flatMap((m) => m.unlocks.map((u) => u.technique)));
+    const burned = new Set(db.items.all.flatMap((i) => (i.kind === 'talisman' ? [i.technique] : [])));
+    for (const t of db.techniques.all) expect(taught.has(t.id) || burned.has(t.id), t.id).toBe(true);
   });
 });
