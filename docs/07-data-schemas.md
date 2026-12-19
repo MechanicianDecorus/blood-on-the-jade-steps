@@ -3141,6 +3141,16 @@ export interface ArenaLighting {
   readonly sunElevationDeg?: number;
   /** Lanterns burn at least this bright (an alley lit at every hour). */
   readonly lanternFloor?: number;
+  /** Pushes the fog back (> 1) for clear mountain air. */
+  readonly fogMult?: number;
+  /** Added to the slot's grade saturation (a crisp, high-key day). */
+  readonly saturation?: number;
+  /**
+   * Lantern bounce without another light: the hemisphere fill leans toward
+   * this colour by `amount` × the lantern level (the ground fully, the sky a
+   * third as much), so a lantern-hung alley glows warm at night.
+   */
+  readonly glow?: { readonly color: Hex; readonly amount: number };
 }
 
 export interface ArenaDef {
@@ -3155,6 +3165,10 @@ export interface ArenaDef {
   readonly enemySlots: readonly Vec3[];
   readonly shots: { readonly establishing: CameraShot; readonly command: CameraShot; readonly counter: CameraShot };
   readonly lighting?: ArenaLighting;
+  /** Multiplies a terrain kind's texture (jade paving); absent kinds keep their own colour. */
+  readonly tints?: Readonly<Partial<Record<TerrainKind, Hex>>>;
+  /** Something drifting over the stage in one Points draw (falling petals). */
+  readonly drift?: 'petals';
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 
@@ -3191,7 +3205,12 @@ export interface AssetManifest {
 | `src/data/sabotage.ts` | M5 | the 7 sabotage methods: site, trace check (look, eavesdrop or chore), planted flaws, days and uses, the chance the sect catches the act, and the effect on a rival (docs/03 §5.3) |
 | `src/data/merchants.ts` | M5 | the Contribution Hall (merit, ×1.7), the Pill Pavilion counter, the Black Market (25–40 % flawed) and Mo's garden stall (10 %, 60 % while adulterated), with stock tables and restock intervals (docs/03 §4.3) |
 | `src/data/chores.ts`, `expeditions.ts` | M5 | 10 sect chores (merit, skill xp, rumors, the ledger copying that uncovers forgeries) and 3 expeditions with node paths (docs/03 §3) |
-| `src/data/dialogues.ts`, `knowledge.ts`, `flaws.ts`, `sectItems.ts` | M5 | the NPCs' opening dialogue trees (choices arrive in M6), scrutiny knowledge, the hidden-flaw table, and the sect's market goods |
+| `src/data/knowledge.ts`, `flaws.ts`, `sectItems.ts` | M5, knowledge grown at M6 | scrutiny knowledge (origin and quest lore among it), the hidden-flaw table, and the sect's market goods |
+| `src/data/origins.ts`, `traits.ts`, `fateTags.ts`, `echoes.ts` | M6 | 6 origins (4 open, 2 sealed behind Dao Echoes) with bonuses, gear, standings and their own quest; 12 traits (point costs, exclusions, modifiers, knowledge); 6 Fate Tags; the Dao Echoes that unlock options and grant knowledge, never stats (docs/06 §2–§3, §8) |
+| `src/data/factions.ts` | M6 | the 5 factions with leaders, seats, four ranks each and their perks as modifiers, and the endorsement bar at standing 60 (docs/06 §5) |
+| `src/data/questsOrigin.ts`, `questsRival.ts`, `questItems.ts` | M6 | 10 quest state machines (4 origin quests, 6 rival arcs) with stages, journal lines, deadlines, success and failure, and the letters, ledgers and pages they turn on (docs/06 §6) |
+| `src/data/dialoguesHall.ts`, `dialoguesGutter.ts`, `dialoguesRivals.ts`, `narrativeKit.ts` | M6 (replaces M5 `dialogues.ts`) | 15 dialogue trees: entries by condition, nodes, choices with `showIf`/`enableIf`, revealed d21 checks with authored failures, favor work; the kit's `node`/`say`/`check` helpers (docs/06 §4.4) |
+| `src/data/assessment.ts`, `narrativeEncounters.ts` | M6 | the Day 30 numbers (three seats, Layer 4, 99 steps, score weights, the audit, hold bonuses, the foundation reading, an eight-seed bracket); the six summit duels and the quest bouts (docs/06 §7) |
 | `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
 | `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
 
@@ -3199,7 +3218,8 @@ export interface AssetManifest {
 
 Samples deliberately reference content that later milestones will author, such as
 `manual.drowned_moon_canon` and `quest.whose_scroll`. M5 removed the zones, NPCs and `obj.*` entries
-(23 → 14). `tests/data/pending.ts` keeps an explicit
+(23 → 14); M6 authored the quests, origins, traits, fate tags and narrative knowledge (14 → 4: only the
+Drowned Moon's rewards and echoes remain, for M7). `tests/data/pending.ts` keeps an explicit
 `PENDING_REFERENCES` set, which `core/content/validate.ts` checks against the whole ContentDB
 (`tests/core/content/validate.test.ts`) and `tests/data/samples.test.ts` against the samples:
 

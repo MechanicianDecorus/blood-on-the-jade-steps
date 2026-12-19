@@ -104,6 +104,9 @@ Qiyu therefore *looks* different on the nights it can trigger. **Lanterns** are 
 `flicker`. Intensity = base × lanternMult × (1 − flicker × 0.35 × n(t)), where n is 1D value noise from an
 engine-local PRNG. At most 6 lights are live, chosen nearest to the camera target; the rest bake into
 emissive only. Only the sun and one hero lantern cast shadows (PCF filtering via R3F `shadows="percentage"`; three 0.187 removed PCFSoft; 2048² sun map).
+A lantern-hung zone can add a **glow** without another light (M6, `ZONE_LIGHTING` in `engine/assets/lighting.ts`):
+the hemisphere fill leans toward a warm colour by `amount × lanternMult` (the ground fully, the sky a third as
+much), so the Black Market's alleys read warm at night within the 6-light budget.
 
 ### 3.5 Water shader
 
@@ -136,20 +139,22 @@ A fight never happens on the diorama grid. `start_battle` switches to `BattleSce
 
 | Arena | Biome | Used by | Signature props & light |
 |-------|-------|---------|------------------------|
-| `arena.stone_ring` | stone_ring | Martial Grounds spars, Assessment duels | octagonal flagstone ring, weapon racks, banners; noon top light |
+| `arena.stone_ring` | stone_ring | Martial Grounds spars, honour bouts | octagonal flagstone ring, weapon racks, banners; noon top light |
 | `arena.forest_clearing` | forest_clearing | Misty Foothills expeditions | mossy roots, shafts of god-rays (additive quads), drifting mist |
 | `arena.back_alley` | back_alley | Black Market ambushes, Gutter Lantern jobs | wet cobbles, hanging red lanterns ×5 (flicker 0.6), crates |
-| `arena.jade_summit` | jade_summit | Day 30 Afternoon bracket | jade steps, elders' dais, falling petals |
+| `arena.jade_summit` | jade_summit | Day 30 Afternoon bracket (M6) | a 24 × 20 stage: jade-tinted court and a flight of steps up to the elders' dais (Examiner Yan, Elder Wen, Instructor Kuang, Steward Pang), banners, incense, stone lanterns; 260 falling petals in one Points draw; crisp high sun (azimuth 150°, elevation 58°), fog pushed back ×1.6, +0.06 saturation |
 | `arena.moon_pool` | moon_pool | Inheritance Trial guardian (optional) | still water, giant moon reflection |
 
 - **Layout:** a side-by-side JRPG stage. Enemies stand on the left and allies on the right, on
   `enemySlots` (6) and `allySlots` (4) (constants `FORMATION_SLOTS`). Slot 0 is the front; the back row
   sits 1.5 units further and 0.5 units higher.
 - **Stage (M3):** each arena is a small text-authored stage (`ArenaDef.stage`: legend, terrain and height
-  rows, 24 × 16 today) built by the diorama's own `planDiorama`, so battles share the zones' columns,
+  rows, 24 × 16; the summit 24 × 20) built by the diorama's own `planDiorama`, so battles share the zones' columns,
   roofs, water, framing and lighting rig. Props are sprites placed in centred world coordinates (`y` is the
   lift above the ground under them). `ArenaDef.lighting` turns the sun and can set a lantern floor on top
-  of the run's slot, weather and moon. Each side's occupied slots are re-centred along z, so a lone duellist
+  of the run's slot, weather and moon; since M6 it can also push the fog back (`fogMult`), add saturation and
+  a lantern glow, while `ArenaDef.tints` recolours a terrain kind (the summit's jade paving) and
+  `ArenaDef.drift: 'petals'` scatters falling petals in one draw. Each side's occupied slots are re-centred along z, so a lone duellist
   stands mid-stage. Enemy sprites are mirrored to face the allies.
 - **Camera shots** (`ArenaDef.shots`):
 

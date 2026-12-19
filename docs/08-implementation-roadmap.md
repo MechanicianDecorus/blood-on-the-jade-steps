@@ -329,7 +329,7 @@
 - Not yet: dialogue choices (talk opens a tree; choices are M6); the Assessment itself (the slot-116 stub stays
   until M6); qiyu clues beyond the samples (M7).
 
-### M6 — The cRPG Layer
+### M6 — The cRPG Layer ✅
 **Goal:** creation to Assessment, with dialogue and quests.
 - Creation screens plus `createRun` validation. Dialogue runner, skill checks, quest state machines.
   Factions and endorsements.
@@ -341,6 +341,56 @@
 - Assessment golden scores.
 - Every quest has a reachable success *and* failure (graph search over conditions).
 - Every dialogue node is reachable.
+
+**Delivered (M6 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `character/creation.ts` (validation with reasons, points left, unlock hints; moved from `run/`); `narrative/` `dialogue` (first matching entry, node effects, a once-per-slot passive look with a told whisper, `showIf`/`enableIf` with reasons, d21 checks with authored failures; modal while open), `quests` (forward-only stages, terminal locks, deadlines fail at slot end), `endorsements` (standing 60, lapse below it), `pacts`, `describe` (requirement and modifier text), `assessment` + `assessmentScore` + `assessmentHooks` (Dawn audit, the ascent with a Body Tempering final hold and the foundation reading, an eight-seed bracket of real summit duels and rival spars, the Night verdict); `rivals/testimony`; `scrutiny/perceiveNarrative` (perceived dialogue, journal, factions, Assessment); the M1 Assessment stub removed; Day 30 invariants; save schema v4 with migration; sabotage `until` may outlive the month in a save; `CORE_API_VERSION` 0.7.0 |
+| Data | `origins.ts` (6: Fallen Apothecary, Disgraced Duelist, Desperate Beggar, Exiled Heir; Thunder-Struck Woodcutter and Pill-Poisoned Orphan sealed behind echoes), `traits.ts` (12, costs 2 to −2), `fateTags.ts` (6), `echoes.ts` (6), `factions.ts` (5, four ranks each), `questsOrigin.ts` (4) + `questsRival.ts` (6) + `questItems.ts`, `dialoguesHall.ts` + `dialoguesGutter.ts` + `dialoguesRivals.ts` (15 trees) + `narrativeKit.ts`, `assessment.ts`, `narrativeEncounters.ts` (six summit duels, the quest bouts); the ledger keeps only the Drowned Moon's M7 rewards (14 → 4) |
+| Engine | `arena.jade_summit` (`assets/arenaSummit.ts`: a 24 × 20 stage, jade-tinted court, steps to the elders' dais with Examiner Yan, Elder Wen, Instructor Kuang and Steward Pang); `battle/Petals.tsx` (260 petals, one Points draw); arena `tints`, `drift`, `fogMult`, `saturation` and lantern `glow`; `ZONE_LIGHTING` warms the Black Market at night without a seventh light; Examiner Yan's TAPA sprite refined (brow, short beard, jade tablet) |
+| UI | `creation/` (Origin → Spirit Root → Attributes → Traits → Echoes & Heirloom → Name & Seed → Confirm; live derived stats and starting standings; sealed silhouettes with their unlock hints; validation by step); `narrative/` `DialogueBox` (portrait from the speaker's sprite, title, whisper banner, odds badges such as `[Alchemy 57%]` hidden from the Tone-Deaf on social checks, reasons on closed choices, the last check's result, 1–9 / Esc / a leave line on final nodes), `JournalDrawer` (Quests with deadlines, Factions with standing bar, rank, perks and endorsement progress, Fate; J or the Journal button); `assessment/` (Dawn audit, Morning climb and reading, Afternoon bracket, Night verdict scroll over the Mountain Gate; Enter advances); the final hold retitled; quest and Fate toasts; "Enter the Sect" opens creation with no live run; debug hook `creation()` |
+| Tools | `tools/lib/socialBot.ts` (conversations by odds floor, visits by schedule, Day 30 turns), `tools/lib/walk.ts` (BFS walks); `simCreation` varies origin, traits and attributes; summaries carry rank, score, talks, quests and summit duels |
+| Tests | `core/character/creation`, `core/narrative/dialogue` (exact odds, authored failures, the Tone-Deaf), `core/narrative/assessment` (golden scores, the 1,580 reference, audit odds over 400 seeds, tie-breaks), `data/narrative` (every quest's success and failure reachable, every node reachable), Day 30 invariants, `engine/lighting`, the summit stage, a save round-trip at every slot of each golden replay; the three 1,000-seed fleets now run creation → 116 slots → the whole Assessment; `tests/e2e/crpg.spec.ts` |
+
+![Creation: origin, attributes, traits, confirm](./media/m6/creation.jpg)
+
+![Ouyang's odds and reasons, Auntie Rong's whisper and check, the faction drawer](./media/m6/dialogue-and-journal.jpg)
+
+![Day 30: the Dawn audit, the climb, the bracket, the verdict scroll](./media/m6/assessment.jpg)
+
+![A semi-final on the Jade Summit; the Black Market by lantern light](./media/m6/summit-and-market.jpg)
+
+**M6 notes:**
+- Gate results at close: `npm run verify` green (74 Vitest files, 787 tests; both typechecks; 20 doc mirrors in sync);
+  `npm run test:e2e` 44/44 (`crpg.spec.ts` 6/6).
+- The sweep: the random, greedy and cautious fleets each run 1,000 seeds from creation through the whole
+  Assessment with zero invariant errors. Over 300 further seeds (`fleet-0000…0299`):
+  - cautious: 75 % promoted, 25 % missed the cutoff; 9.6 conversations a run; 654 summit duels, 72 % won;
+  - greedy: 53 % promoted, 37 % killed, 5 % crippled, 4 % missed the cutoff, 1 % expelled by the audit;
+  - random: 57 % killed, 24 % crippled, 15 % missed the cutoff, 4 % abandoned, one promoted.
+- Rival bands unchanged (`node tools/balance.ts`): passive cutoff median 1,294, 99.6 % in band; contender 98.7 %,
+  targeted in 100 % of contending seeds.
+- Golden replays were re-recorded twice: once when the bots learned to talk, walk and play Day 30, once when the
+  dialogue checks were retuned. The pinned cautious run is promoted 1st of 7 (score 1,669).
+- Draw budget: the summit duel draws 60 calls and 10,404 triangles; the Day 30 screens over the Mountain Gate
+  draw 37; the Black Market at night draws 32 (budgets 150 and 120,000).
+- Deviations, kept deliberately:
+  - Dialogue check difficulties were lowered (22–38, from 30–55). At the first draft every check showed 0 %
+    at creation, even an origin's own: Auntie Rong's "Jog her memory" was 0 % for the Fallen Apothecary.
+    Now each origin's first quest check starts near even odds (48–57 %), and social checks against willpower
+    stay hard until social perception is trained or Silver Tongue is taken.
+  - Between duels the Assessment screens sit over the Mountain Gate (where the Jade Steps climb) with no
+    one walking it. The summit itself is the duel stage.
+  - The final hold can be abandoned like any session; it is then graded on what was done.
+- Fixed on the way: a save from late in the month was refused on resume, because a sabotage's `until` (the slot
+  it lapses) can fall past slot 119; the validator now accepts any non-negative slot there, as it did for bribes.
+- Visual review: two passes over 2× captures (`crpg.spec.ts` writes them to `artifacts/crpg/`, git-ignored).
+  Fixes: duplicated `[Alchemy]` tags in choice text; the dock and walk hint hidden while talking; the journal
+  button under its own drawer; the faction hanzi column; "The month is young" on Day 29; an expelled rival
+  read as below Layer 4 at Dawn; a leave line on final nodes; Examiner Yan's brow and beard; the summit's
+  judges behind the turn-order bar; the jade tint, which read olive.
+- Not yet: the Drowned Moon and the Inheritance Trial, Samsara's echo choice at run end (M7).
 
 ### M7 — Qiyu & Samsara
 **Goal:** the Drowned Moon and the Wheel.
@@ -435,5 +485,6 @@ each, because they touch disjoint folders.
 | M3 Combat | ✅ complete |
 | M4 Minigames & Setbacks | ✅ complete |
 | M5 The Living Sect | ✅ complete |
-| M6 The cRPG Layer | ⏭ next |
-| M7–M9 | planned |
+| M6 The cRPG Layer | ✅ complete |
+| M7 Qiyu & Samsara | ⏭ next |
+| M8–M9 | planned |
