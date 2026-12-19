@@ -28,7 +28,6 @@ describe('reduce: routing and denials', () => {
   const run = frozenRun();
 
   const notYet: [GameCommand, string][] = [
-    [{ type: 'choose', choice: 'x' }, 'M6'],
     [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
   ];
   it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
@@ -45,8 +44,12 @@ describe('reduce: routing and denials', () => {
     [{ type: 'buy', merchant: 'npc.steward_pang', index: 0 }, 'Steward Pang Fu is not trading now'],
     [{ type: 'sell', merchant: 'npc.lame_feng', item: 'ii.1' }, 'Lame Feng is not trading now'],
     [{ type: 'accuse', judge: 'npc.steward_pang', rival: 'npc.lan_qiuye', evidence: 'tr.1' }, 'Steward Pang Fu is not here'],
+    // M6: dialogue and the Assessment refuse when there is nothing to answer.
+    [{ type: 'choose', choice: 'x' }, 'no one is speaking with you'],
+    [{ type: 'end_dialogue' }, 'no one is speaking with you'],
+    [{ type: 'advance_assessment' }, 'the Assessment has not begun'],
   ];
-  it.each(refused)('denies %j for a reason of the world (M5)', (cmd, reason) => {
+  it.each(refused)('denies %j for a reason of the world (M5, M6)', (cmd, reason) => {
     expect(deniedReason(run, cmd)).toBe(reason);
   });
 

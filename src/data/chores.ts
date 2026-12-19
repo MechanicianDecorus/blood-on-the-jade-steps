@@ -4,7 +4,9 @@
  * xp and a rumour chance, at least one in every zone. `chore.copy_ledgers`
  * puts the ledgers under the disciple's eyes (the main way to find forged
  * lines); cleaning the weapon racks is a close look at Zhao's favourite peg.
- * `risk` effects land 10% of the time (CHORE_RISK_CHANCE).
+ * `risk` effects land 10% of the time (CHORE_RISK_CHANCE). Since M6 the faction
+ * that sets a chore notices it (`effects`: standing), and copying the ledgers is
+ * how the Ledger of Lies begins.
  */
 import type { ChoreDef } from '../core/schema/index.ts';
 
@@ -19,6 +21,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'social_perception',
     skillXp: 6,
     rumorChance: 0.25,
+    effects: [{ kind: 'standing', faction: 'stewardry', delta: 2 }, { kind: 'set_flag', flag: 'flag.copied_ledgers' }, { kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'rumor' }],
     available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
     uncovers: { methods: ['ledger_forgery'], bonus: 10 },
   },
@@ -30,6 +33,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'martial_insight',
     skillXp: 5,
     rumorChance: 0.1,
+    effects: [{ kind: 'standing', faction: 'martial_hall', delta: 2 }],
     minigame: 'body_tempering',
   },
   {
@@ -40,6 +44,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'martial_insight',
     skillXp: 4,
     rumorChance: 0.15,
+    effects: [{ kind: 'standing', faction: 'martial_hall', delta: 1 }],
     available: DAYLIGHT,
     risk: [{ kind: 'setback', setback: 'injury', amount: 1, cause: 'a blade slipped off the rack' }],
     uncovers: { methods: ['spike_blade'], bonus: 5 },
@@ -52,6 +57,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'alchemy',
     skillXp: 5,
     rumorChance: 0.15,
+    effects: [{ kind: 'standing', faction: 'pill_pavilion', delta: 1 }],
     available: DAYLIGHT,
     uncovers: { methods: ['adulterate_herbs'], bonus: 5 },
   },
@@ -63,6 +69,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'alchemy',
     skillXp: 4,
     rumorChance: 0.1,
+    effects: [{ kind: 'standing', faction: 'pill_pavilion', delta: 2 }],
     risk: [{ kind: 'setback', setback: 'pill_toxicity', amount: 10, cause: 'furnace fumes' }],
   },
   {
@@ -73,6 +80,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'scripture_insight',
     skillXp: 6,
     rumorChance: 0.15,
+    effects: [{ kind: 'standing', faction: 'scripture_pavilion', delta: 2 }],
     available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
     uncovers: { methods: ['doctor_manual'], bonus: 5 },
   },
@@ -84,6 +92,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: null,
     skillXp: 0,
     rumorChance: 0.35,
+    effects: [{ kind: 'standing', faction: 'stewardry', delta: 1 }],
     available: DAYLIGHT,
   },
   {
@@ -94,6 +103,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: null,
     skillXp: 0,
     rumorChance: 0.25,
+    effects: [{ kind: 'standing', faction: 'stewardry', delta: 1 }],
     available: { kind: 'time_slot', slots: ['dawn', 'morning'] },
   },
   {
@@ -104,6 +114,7 @@ export const CHORES: readonly ChoreDef[] = [
     skill: 'subterfuge',
     skillXp: 5,
     rumorChance: 0.3,
+    effects: [{ kind: 'standing', faction: 'stewardry', delta: 1 }, { kind: 'standing', faction: 'gutter_lantern', delta: -1 }],
     available: { kind: 'time_slot', slots: ['night'] },
     risk: [{ kind: 'setback', setback: 'injury', amount: 1, cause: 'a scuffle in the alleys' }],
   },

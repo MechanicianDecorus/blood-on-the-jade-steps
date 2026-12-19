@@ -1,7 +1,7 @@
 /**
  * @module core/run/createRun
  * The only place a ReincarnationMetaState is read for a run (docs/01 §5): choices
- * are validated (core/run/creation.ts), carried memory echoes are COPIED in as
+ * are validated (core/character/creation.ts), carried memory echoes are COPIED in as
  * knowledge and burden, and the result is a self-contained RunSaveState.
  * Samsara grants options and knowledge, never stats (docs/06 §8.3).
  *
@@ -26,6 +26,7 @@ import { hashHex } from '../rng/hash.ts';
 import { createStreams, withStream } from '../rng/streams.ts';
 import { newContext } from '../rules/context.ts';
 import { applyEffectsTo } from '../rules/effects.ts';
+import { startOriginQuests } from '../narrative/quests.ts';
 import { restoreVitals } from '../rules/vitals.ts';
 import type {
   Attribute,
@@ -45,7 +46,7 @@ import type {
   StanceLoadout,
 } from '../schema/index.ts';
 import { ATTRIBUTES, FACTIONS, MERIDIANS, MINIGAME_KINDS, SKILLS, SLOT_ACTIVITIES, STANCES } from '../schema/index.ts';
-import { validateCreation } from './creation.ts';
+import { validateCreation } from '../character/creation.ts';
 
 export type CreateRunResult =
   | { readonly ok: true; readonly run: RunSaveState }
@@ -77,6 +78,8 @@ export function createRun(
   const echoes = choices.carriedEchoes.map((id) => content.echoes.get(id));
   const burden = echoes.reduce((sum, e) => sum + e.burden, 0);
   const knowledge: KnowledgeId[] = [...origin.startingKnowledge];
+  for (const id of choices.traits)
+    for (const k of content.traits.find(id)?.knowledge ?? []) if (!knowledge.includes(k)) knowledge.push(k);
   for (const echo of echoes)
     for (const g of echo.grants) if (g.kind === 'knowledge' && !knowledge.includes(g.knowledge)) knowledge.push(g.knowledge);
 
@@ -108,8 +111,8 @@ export function createRun(
       meridians: record<Meridian, MeridianCondition>(MERIDIANS, () => 'open'),
       afflictions: {
         qiDeviation: 0,
-        toxicity: 0,
-        foundationPurity: 100,
+        toxicity: origin.startingAfflictions?.toxicity ?? 0,
+        foundationPurity: origin.startingAfflictions?.foundationPurity ?? 100,
         // One light memory is free; more haunt you (docs/06 §8.2).
         heartDemon: Math.min(HEART_DEMON_MAX, Math.max(0, burden - 1)),
         injury: 0,
@@ -173,6 +176,8 @@ export function createRun(
     },
     pending: null,
     battle: null,
+    dialogue: null,
+    assessment: null,
     carriedEchoes: [...choices.carriedEchoes],
     stats: {
       slotsByActivity: record<SlotActivity, number>(SLOT_ACTIVITIES, () => 0),
@@ -207,6 +212,13 @@ export function createRun(
   );
   const weapon = run.inventory.items.find((i) => content.items.find(i.def)?.kind === 'weapon');
   if (weapon) run.character.loadout.weapon = weapon.id;
+  const relic = run.inventory.items.find((i) => content.items.find(i.def)?.kind === 'relic');
+  if (relic) run.character.loadout.relics[0] = relic.id;
+  // Lame Feng's debts and anyone else's are favors owed the other way (negative).
+  for (const d of origin.startingFavors ?? []) run.social.favors[d.npc] = d.favors;
+  for (const id of choices.traits) for (const d of content.traits.find(id)?.startingFavors ?? []) run.social.favors[d.npc] = (run.social.favors[d.npc] ?? 0) + d.favors;
+  // An origin's own quest opens on the first morning (docs/06 §6.2).
+  startOriginQuests(run, ctx);
   restoreVitals(run, content);
   // The world wakes: markets stock their counters, everyone takes their Dawn place.
   restockMerchants(run, content);

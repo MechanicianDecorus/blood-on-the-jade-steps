@@ -376,6 +376,10 @@ export type MinigameParam = (typeof MINIGAME_PARAMS)[number];
 export type ModifierTarget =
   | { readonly kind: 'attribute'; readonly attribute: Attribute }
   | { readonly kind: 'skill'; readonly skill: Skill }
+  /** Active skill checks of one skill only (Silver Tongue: social checks +10), not looks. */
+  | { readonly kind: 'skill_check'; readonly skill: Skill }
+  /** Checks marked `intimidation` (Ruthless +10, docs/06 §2.6). */
+  | { readonly kind: 'intimidation' }
   | { readonly kind: 'derived'; readonly stat: DerivedStat }
   | { readonly kind: 'scrutiny'; readonly domain: ScrutinyDomain }
   | { readonly kind: 'element_power'; readonly element: AnyElement }
@@ -401,6 +405,9 @@ export interface Modifier {
 }
 
 // ── Conditions ───────────────────────────────────────────────────────────────
+export const QUEST_STATUSES = ['unstarted', 'active', 'success', 'failure', 'neutral'] as const;
+export type QuestStatus = (typeof QUEST_STATUSES)[number];
+
 export type Condition =
   | { readonly kind: 'all'; readonly of: readonly Condition[] }
   | { readonly kind: 'any'; readonly of: readonly Condition[] }
@@ -422,6 +429,8 @@ export type Condition =
   | { readonly kind: 'knows'; readonly knowledge: KnowledgeId }
   | { readonly kind: 'clue_known'; readonly clue: ClueId }
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
+  /** Unstarted, active (a non-terminal stage), or ended in a terminal of that kind. */
+  | { readonly kind: 'quest_status'; readonly quest: QuestId; readonly status: QuestStatus }
   | { readonly kind: 'standing_at_least'; readonly faction: Faction; readonly value: number }
   | { readonly kind: 'attitude_at_least'; readonly npc: NpcId; readonly value: number }
   | { readonly kind: 'favor_at_least'; readonly npc: NpcId; readonly value: number }
@@ -431,7 +440,9 @@ export type Condition =
   | { readonly kind: 'rival_exposed'; readonly rival: NpcId }
   /** The rival's last simulated action (rival whereabouts follow what they did, docs/03 §6). */
   | { readonly kind: 'rival_action'; readonly rival: NpcId; readonly actions: readonly RivalAction[] }
-  | { readonly kind: 'echo_carried'; readonly echo: EchoId };
+  | { readonly kind: 'echo_carried'; readonly echo: EchoId }
+  /** The disciple's pact with a rival (public: the rival knows, and so do you). */
+  | { readonly kind: 'pact'; readonly rival: NpcId; readonly pact: 'none' | 'allied' | 'betrayed' };
 
 // ── Effects ──────────────────────────────────────────────────────────────────
 export type Effect =
@@ -485,6 +496,25 @@ export type Effect =
   | { readonly kind: 'rival_merit'; readonly rival: NpcId; readonly delta: number }
   | { readonly kind: 'expose_rival'; readonly rival: NpcId }
   | { readonly kind: 'consume_slot'; readonly reason: string }
+  /** Apply `effects` if `cond` holds now, else `otherwise` (content branches without code). */
+  | {
+      readonly kind: 'when';
+      readonly cond: Condition;
+      readonly effects: readonly Effect[];
+      readonly otherwise?: readonly Effect[];
+    }
+  /**
+   * Swear, dissolve or break a pact with a rival. Breaking an alliance ('betrayed')
+   * earns `fate.oathbreaker` and, for the Ruthless, a Heart Demon stack; an
+   * Oathbreaker can swear no new pact (docs/06 §2.6).
+   */
+  | { readonly kind: 'pact'; readonly rival: NpcId; readonly pact: 'none' | 'allied' | 'betrayed' }
+  /**
+   * Bought testimony (the Gutter Lantern, docs/06 §5): evidence against a rival, laid
+   * at the seller's corner. If the rival has done dirty work it is a discovered
+   * trace; if not, only a rumour the disciple senses (it backfires before a judge).
+   */
+  | { readonly kind: 'testimony'; readonly rival: NpcId }
   | { readonly kind: 'end_run'; readonly reason: RunEndKind; readonly cause: string };
 ```
 
@@ -1162,7 +1192,16 @@ export interface OriginDef {
   readonly standing: Readonly<Partial<Record<Faction, number>>>;
   readonly attitudes: readonly NpcAttitudeSeed[];
   readonly exclusiveQuests: readonly QuestId[];
+  /** Afflictions that differ from a clean start (the Pill-Poisoned Orphan). */
+  readonly startingAfflictions?: { readonly foundationPurity?: number; readonly toxicity?: number };
+  /** Favors owed at the start: positive, they owe you; negative, you owe them. */
+  readonly startingFavors?: readonly FavorSeed[];
   readonly unlock: UnlockRule;
+}
+
+export interface FavorSeed {
+  readonly npc: NpcId;
+  readonly favors: number;
 }
 
 export interface TraitDef {
@@ -1173,6 +1212,10 @@ export interface TraitDef {
   readonly cost: number;
   readonly modifiers: readonly Modifier[];
   readonly exclusiveWith: readonly TraitId[];
+  /** Favors owed at the start (Indebted: −2 with Lame Feng). */
+  readonly startingFavors?: readonly FavorSeed[];
+  /** Knowledge the trait brings (flaw-specific scrutiny bonuses, e.g. Ledger Eye). */
+  readonly knowledge?: readonly KnowledgeId[];
   readonly unlock: UnlockRule;
 }
 
@@ -1405,8 +1448,11 @@ export type MinigameInput =
 
 export type MinigameContext =
   | { readonly kind: 'qi_gathering' }
-  /** As the Martial Forms chore, merit is paid too. */
-  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null }
+  /**
+   * As the Martial Forms chore, merit is paid too. `ascent`: the final hold of the
+   * Jade Steps on Day 30 (docs/06 §7.3): every prompt a hold, no tempering paid.
+   */
+  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null; readonly ascent?: boolean }
   /** `herbs[i]` is the instance used for `RecipeDef.herbs[i]`. */
   | { readonly kind: 'pill_refining'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | {
@@ -1767,6 +1813,8 @@ export interface ChoreDef {
   readonly minigame?: 'body_tempering';
   /** Sabotage traces this chore lets the disciple see (`copy_ledgers` → `ledger_forgery`), with a look bonus. */
   readonly uncovers?: { readonly methods: readonly SabotageMethod[]; readonly bonus: number };
+  /** Applied when the chore is done (since M6: the faction that sets it notices, flags for quests). */
+  readonly effects?: readonly Effect[];
 }
 
 // ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────
@@ -2045,11 +2093,13 @@ carried, burdened memories.
  * Spec: docs/06 + docs/07 §9.
  */
 import type {
+  ArenaId,
   Attribute,
   Day,
   DialogueId,
   EchoId,
   Faction,
+  Grade,
   HiddenFlawKind,
   ItemId,
   KnowledgeId,
@@ -2072,8 +2122,10 @@ export interface SkillCheckDef {
   readonly skill?: Skill;
   readonly attribute?: Attribute;
   readonly difficulty: number;
-  /** Show the computed success odds before committing. */
+  /** Show the computed success odds before committing (hidden on social checks for the Tone-Deaf). */
   readonly revealOdds: boolean;
+  /** An intimidation: Ruthless and Cold Eyes add to it (docs/06 §2.6). */
+  readonly intimidation?: boolean;
 }
 
 /** Passive perception check against something hidden. Resolution: docs/06 §4. */
@@ -2155,6 +2207,14 @@ export interface FactionDef {
   readonly seat: ZoneId;
   readonly ranks: readonly FactionRankDef[];
   readonly description: string;
+  /**
+   * An official faction's leader endorses one Assessment candidate (docs/06 §5): the
+   * disciple, if they asked at `AssessmentConfig.endorsementStanding`, else the protégé.
+   * The Gutter Lantern cannot endorse; it sells testimony instead.
+   */
+  readonly endorses: boolean;
+  /** Whom the leader endorses when the disciple has not earned it; lost if they are exposed or expelled. */
+  readonly protege: NpcId | null;
 }
 
 // ── Knowledge & Samsara ──────────────────────────────────────────────────────
@@ -2216,6 +2276,27 @@ export interface AssessmentConfig {
   };
   /** Base chance per falsified ledger entry of being caught at the audit. */
   readonly auditBaseChance: number;
+  /** The rest of the Dawn audit (docs/06 §7.2). */
+  readonly audit: {
+    /** Added per entry for a candidate tagged `fate.ledger_buyer`. */
+    readonly ledgerBuyerBonus: number;
+    /** Added per entry once a whistleblower has exposed the Stewardry. */
+    readonly whistleblowerBonus: number;
+    /** Subtracted per favor Steward Pang owes the candidate. */
+    readonly perFavorOwed: number;
+    readonly minChance: number;
+    /** Rivals' falsified merit is audited in entries of this size. */
+    readonly rivalEntry: number;
+    /** A caught candidate whose falsified total reaches this is disqualified and expelled. */
+    readonly expelAt: number;
+  };
+  /** The final hold at the top of the Jade Steps (docs/06 §7.3). */
+  readonly holdBonus: Readonly<Record<Grade, number>>;
+  /** Standing at which an official faction's leader will endorse the disciple (docs/06 §5). */
+  readonly endorsementStanding: number;
+  /** Candidates seeded into the Afternoon bracket (1v8, 2v7, …). */
+  readonly bracketSize: number;
+  readonly arena: ArenaId;
   /** Examiner's foundation reading (docs/06 §7.3). Candidates without a purity value get 0. */
   readonly foundation: {
     readonly penaltyBelow: number;
@@ -2236,6 +2317,9 @@ export interface AssessmentEntry {
   readonly endorsements: number;
   /** Signed score adjustment from the foundation reading. */
   readonly foundationAdjust: number;
+  /** Layer ≥ minLayer and not expelled at Dawn; the ineligible only watch. */
+  readonly eligible: boolean;
+  /** Caught by the audit with too much forged merit: expelled from the sect. */
   readonly disqualified: boolean;
   readonly score: number;
 }
@@ -2243,7 +2327,59 @@ export interface AssessmentEntry {
 export interface AssessmentResult {
   readonly entries: readonly AssessmentEntry[];
   readonly promoted: readonly Candidate[];
+  /** 1-based rank in `entries` (disqualified and ineligible candidates rank last). */
   readonly playerRank: number;
+}
+
+/** Day 30's four slots, one phase each (docs/06 §7). */
+export const ASSESSMENT_PHASES = ['dawn', 'morning', 'afternoon', 'night'] as const;
+export type AssessmentPhase = (typeof ASSESSMENT_PHASES)[number];
+
+/** One candidate through Day 30 (core/narrative/assessment.ts). Hidden truth: `falsified`, `entries`. */
+export interface AssessmentCandidateState {
+  readonly candidate: Candidate;
+  /** Layer ≥ minLayer and not expelled when Day 30 dawned. */
+  readonly eligible: boolean;
+  readonly layer: number;
+  /** Net merit, falsified credits included until the audit catches them. */
+  merit: number;
+  /** Falsified merit carried into the audit. */
+  readonly falsified: number;
+  /** Ledger entries the audit examines (rivals: falsified ÷ rivalEntry, rounded up). */
+  readonly entries: number;
+  /** Entries the audit caught; any catch voids every falsified credit. */
+  caught: number;
+  /** Merit taken by the audit: the void plus a penalty equal to the falsified total. */
+  penalty: number;
+  disqualified: boolean;
+  /** Steps climbed (null until the Morning). */
+  steps: number | null;
+  foundationAdjust: number;
+  endorsements: number;
+  duelWins: number;
+}
+
+export interface BracketMatch {
+  /** 0 quarter-finals, 1 semi-finals, 2 the final. */
+  readonly round: number;
+  /** Null: a bye. */
+  readonly a: Candidate | null;
+  readonly b: Candidate | null;
+  winner: Candidate | null;
+}
+
+export interface AssessmentState {
+  phase: AssessmentPhase;
+  candidates: AssessmentCandidateState[];
+  /** The disciple's final hold on the steps (null until resolved). */
+  hold: Grade | null;
+  /** The Afternoon bracket, round by round (empty until seeded). */
+  bracket: BracketMatch[];
+  /** The round being fought: −1 before seeding, bracket rounds after the last. */
+  round: number;
+  /** Index into `bracket` of the disciple's duel while it is fought. */
+  duel: number | null;
+  result: AssessmentResult | null;
 }
 ```
 
@@ -2265,11 +2401,12 @@ bridge out.
 import type { BattleState } from './combat.ts';
 import type { CharacterState } from './character.ts';
 import type { MinigameContext } from './cultivation.ts';
-import type { AssessmentResult } from './narrative.ts';
+import type { AssessmentResult, AssessmentState } from './narrative.ts';
 import type { ItemInstance } from './items.ts';
 import type {
   Attribute,
   ClueId,
+  DialogueId,
   EchoId,
   Element,
   EncounterId,
@@ -2400,6 +2537,14 @@ export interface RunStats {
   activityStreak: number;
 }
 
+/** The conversation open with an NPC (core/narrative/dialogue.ts). */
+export interface OpenDialogue {
+  readonly tree: DialogueId;
+  node: string;
+  /** What the node's passive check told the disciple on entering it (the perceived verdict and line). */
+  whisper: { readonly perceived: 'genuine' | 'suspicious' | 'flawed'; readonly text: string } | null;
+}
+
 export interface RunEndRecord {
   readonly kind: RunEndKind;
   readonly slot: SlotIndex;
@@ -2421,6 +2566,10 @@ export interface RunSaveState {
   world: WorldState;
   pending: PendingActivity | null;
   battle: BattleState | null;
+  /** While a conversation is open only `choose`, `end_dialogue` and `abandon_run` are accepted. */
+  dialogue: OpenDialogue | null;
+  /** Day 30 (docs/06 §7): set at Day 30 Dawn, cleared only by the run's end. */
+  assessment: AssessmentState | null;
   /** Memory echoes copied in at creation; the run never reads meta afterwards. */
   carriedEchoes: EchoId[];
   stats: RunStats;
@@ -2531,6 +2680,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
+import type { AssessmentPhase } from './narrative.ts';
 import type { SabotageMethod } from './rivals.ts';
 import type { InteractableKind } from './world.ts';
 
@@ -2565,7 +2715,10 @@ export type GameCommand =
   | { readonly type: 'step'; readonly dir: Facing }
   | { readonly type: 'interact'; readonly target: InteractableId }
   | { readonly type: 'talk'; readonly npc: NpcId }
+  /** Pick a choice of the open dialogue node (docs/06 §4.4). */
   | { readonly type: 'choose'; readonly choice: string }
+  /** Walk away from the open dialogue. */
+  | { readonly type: 'end_dialogue' }
   /** Listen in on a scheduled NPC within EAVESDROP_REACH (docs/03 §6.1). Free, once per NPC per slot. */
   | { readonly type: 'eavesdrop'; readonly npc: NpcId }
   /** Lay evidence (a perceived trace id) against a rival before a judge (docs/03 §5.4). Free. */
@@ -2593,6 +2746,8 @@ export type GameCommand =
   | { readonly type: 'expedition_choice'; readonly option: number }
   | { readonly type: 'battle'; readonly command: BattleCommand }
   | { readonly type: 'choose_inheritance'; readonly reward: number }
+  /** Day 30: move the Assessment on to its next phase, or the bracket to its next round (docs/06 §7). */
+  | { readonly type: 'advance_assessment' }
   | { readonly type: 'abandon_run' };
 
 /** Battle presentation events (hit-stop, shakes, sparks are keyed off these). */
@@ -2659,7 +2814,8 @@ export type DomainEvent =
       readonly consumesSlot: boolean;
     }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
-  | { readonly type: 'dialogue_closed' }
+  /** `choice`: the choice that closed it (null when the disciple walked away). */
+  | { readonly type: 'dialogue_closed'; readonly choice: string | null }
   /** A look (self) or a paid appraisal: the PERCEIVED verdict and line, never the outcome. */
   | {
       readonly type: 'scrutiny';
@@ -2718,6 +2874,8 @@ export type DomainEvent =
   | { readonly type: 'inheritance'; readonly qiyu: QiyuId; readonly reward: number }
   | { readonly type: 'quest'; readonly quest: QuestId; readonly stage: string }
   | { readonly type: 'fate_tag'; readonly tag: FateTagId }
+  /** Day 30 moved to a phase (or, in the Afternoon, a bracket round): the perceived Assessment has the rest. */
+  | { readonly type: 'assessment'; readonly phase: AssessmentPhase; readonly round: number }
   | { readonly type: 'denied'; readonly reason: string }
   | { readonly type: 'run_ended'; readonly kind: RunEndKind; readonly cause: string };
 ```
@@ -3348,19 +3506,7 @@ Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
  * tests/data/samples.test.ts. When a system lands (docs/08), its SAMPLE_*
  * entries move into that registry's own file and the sample shrinks.
  */
-import type {
-  AssessmentConfig,
-  ClueDef,
-  DaoEchoDef,
-  DialogueTree,
-  FactionDef,
-  FateTagDef,
-  ItemDef,
-  OriginDef,
-  QiyuDef,
-  QuestDef,
-  TraitDef,
-} from '../core/schema/index.ts';
+import type { ClueDef, ItemDef, QiyuDef } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
 // Moved to src/data/flaws.ts at M5 with the market and sabotage flaw pools.
@@ -3419,93 +3565,7 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
 // items.ts (docs/04).
 
 // ── Character creation ───────────────────────────────────────────────────────
-export const SAMPLE_ORIGINS: readonly OriginDef[] = [
-  {
-    id: 'origin.fallen_apothecary',
-    name: 'Fallen Apothecary Apprentice',
-    epithet: 'Ash-Stained Hands',
-    description:
-      'Your master sold a tainted longevity pill to a magistrate and hanged for it. You know poisons by smell — and the Pill Pavilion knows your face.',
-    attributeBonus: { spirit: 2, comprehension: 1 },
-    skillBonus: { alchemy: 25, social_perception: 5 },
-    startingSpiritStones: 25,
-    startingItems: [
-      { item: 'item.wpn_rusted_dagger', qty: 1 },
-      { item: 'item.herb_dewdrop_grass', qty: 3 },
-      { item: 'item.herb_jade_lotus', qty: 1 },
-      { item: 'item.manual_outer_sect_sword', qty: 1 },
-    ],
-    startingManuals: ['manual.outer_sect_sword'],
-    startingKnowledge: ['know.cinnabar_sheen'],
-    startingFlags: ['flag.origin_apothecary'],
-    standing: { pill_pavilion: -20, gutter_lantern: 10 },
-    attitudes: [{ npc: 'npc.pill_master_ouyang', attitude: -25, reason: 'Your master’s disgrace stained her pavilion.' }],
-    exclusiveQuests: ['quest.masters_last_recipe'],
-    unlock: { kind: 'base' },
-  },
-  {
-    id: 'origin.desperate_beggar',
-    name: 'Desperate Beggar with a Stolen Scroll Fragment',
-    epithet: 'Gutter-Born',
-    description:
-      'You stole a scroll fragment from a dying cultivator in a ditch and talked your way through the Mountain Gate. Nobody vouches for you. Somebody wants that scroll back.',
-    attributeBonus: { willpower: 2, agility: 1 },
-    skillBonus: { subterfuge: 20, social_perception: 10 },
-    startingSpiritStones: 5,
-    startingItems: [
-      { item: 'item.manual_nameless_fragment', qty: 1 },
-      { item: 'item.manual_outer_sect_sword', qty: 1 },
-    ],
-    startingManuals: ['manual.outer_sect_sword', 'manual.nameless_fragment'],
-    startingKnowledge: [],
-    startingFlags: ['flag.origin_beggar'],
-    standing: { stewardry: -15, gutter_lantern: 20 },
-    attitudes: [{ npc: 'npc.ren_jiu', attitude: 20, reason: 'You shared a bridge in the rain, once.' }],
-    exclusiveQuests: ['quest.whose_scroll'],
-    unlock: { kind: 'base' },
-  },
-];
-
-export const SAMPLE_TRAITS: readonly TraitDef[] = [
-  {
-    id: 'trait.keen_nose',
-    name: 'Keen Nose',
-    description: '+15 to alchemical scrutiny.',
-    cost: 2,
-    modifiers: [{ target: { kind: 'scrutiny', domain: 'alchemical' }, op: 'add', value: 15 }],
-    exclusiveWith: [],
-    unlock: { kind: 'base' },
-  },
-  {
-    id: 'trait.iron_stomach',
-    name: 'Iron Stomach',
-    description: 'Pill toxicity accrues 30% slower.',
-    cost: 2,
-    modifiers: [{ target: { kind: 'setback_gain', setback: 'pill_toxicity' }, op: 'mul', value: 0.7 }],
-    exclusiveWith: [],
-    unlock: { kind: 'base' },
-  },
-  {
-    id: 'trait.gullible',
-    name: 'Gullible',
-    description: '−15 to social scrutiny. Refunds 2 points.',
-    cost: -2,
-    modifiers: [{ target: { kind: 'scrutiny', domain: 'social' }, op: 'add', value: -15 }],
-    exclusiveWith: ['trait.ledger_eye'],
-    unlock: { kind: 'base' },
-  },
-];
-
-export const SAMPLE_FATE_TAGS: readonly FateTagDef[] = [
-  {
-    id: 'fate.whistleblower',
-    name: 'Whistleblower',
-    description: 'You exposed sect corruption. The Stewardry remembers; so do the honest.',
-    polarity: 'virtuous',
-    modifiers: [{ target: { kind: 'standing_gain', faction: 'stewardry' }, op: 'mul', value: 0.5 }],
-    echoOnRunEnd: 'echo.ledger_sight',
-  },
-];
+// Landed at M6 in their own registries: origins.ts, traits.ts, fateTags.ts.
 
 // ── World ────────────────────────────────────────────────────────────────────
 // Zones moved to src/data/zones/ at M2 and M5. The M0 sample NPC (Steward
@@ -3591,158 +3651,10 @@ export const SAMPLE_QIYU: readonly QiyuDef[] = [
 ];
 
 // ── Narrative ────────────────────────────────────────────────────────────────
-export const SAMPLE_DIALOGUES: readonly DialogueTree[] = [
-  {
-    id: 'dlg.steward_pang',
-    npc: 'npc.steward_pang',
-    entries: [
-      { when: { kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'evidence' }, node: 'confront' },
-      { when: { kind: 'all', of: [] }, node: 'greet' },
-    ],
-    nodes: {
-      greet: {
-        id: 'greet',
-        speaker: 'npc.steward_pang',
-        text: 'Merit is earned, disciple. Or… arranged. Which are you here for?',
-        scrutiny: {
-          domain: 'social',
-          concealment: 40,
-          reveal: 'His thumb brushes the ledger’s spine — he keeps a second book.',
-          suspicion: 'He is too relaxed for a man who counts other people’s futures.',
-          deceived: 'A tired functionary, nothing more.',
-          onReveal: [{ kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'suspected' }],
-          onSuspicion: [],
-        },
-        choices: [
-          { id: 'chores', text: 'Assign me a chore.', effects: [], next: null },
-          {
-            id: 'arrange',
-            text: '[50 Spirit Stones] I would like my merit… arranged.',
-            enableIf: { kind: 'spirit_stones_at_least', amount: 50 },
-            effects: [
-              { kind: 'spirit_stones', delta: -50 },
-              { kind: 'merit', delta: 80, reason: 'ledger adjustment', falsified: true },
-              { kind: 'fate_tag', tag: 'fate.ledger_buyer' },
-            ],
-            next: 'arranged',
-          },
-        ],
-      },
-      arranged: {
-        id: 'arranged',
-        speaker: 'npc.steward_pang',
-        text: 'Ink is such a forgiving substance. Mind the audit on the thirtieth.',
-        choices: [],
-      },
-      confront: {
-        id: 'confront',
-        speaker: 'player',
-        text: 'I have your second ledger, Steward.',
-        choices: [
-          {
-            id: 'expose',
-            text: 'Take it to the Assessment Examiner.',
-            check: { label: 'Make the charge stick', skill: 'social_perception', attribute: 'willpower', difficulty: 55, revealOdds: true },
-            effects: [
-              { kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'exposed' },
-              { kind: 'expose_rival', rival: 'npc.lan_qiuye' },
-              { kind: 'fate_tag', tag: 'fate.whistleblower' },
-            ],
-            next: null,
-            fail: { effects: [{ kind: 'standing', faction: 'stewardry', delta: -30 }], next: null },
-          },
-          {
-            id: 'extort',
-            text: 'Perhaps we can both keep a secret. For a price.',
-            effects: [
-              { kind: 'favor', npc: 'npc.steward_pang', delta: 3 },
-              { kind: 'fate_tag', tag: 'fate.ruthless' },
-            ],
-            next: null,
-          },
-        ],
-      },
-    },
-  },
-];
-
-export const SAMPLE_QUESTS: readonly QuestDef[] = [
-  {
-    id: 'quest.ledger_of_lies',
-    name: 'Ledger of Lies',
-    giver: null,
-    origin: null,
-    summary: 'Someone is buying merit from the Contribution Hall. Expose it, exploit it, or join it.',
-    deadline: 29,
-    stages: [
-      { id: 'rumor', journal: 'Pang mentioned “silver that doesn’t show in a ledger.”', onEnter: [], next: [] },
-      { id: 'suspected', journal: 'Steward Pang keeps a second ledger.', onEnter: [], next: [] },
-      {
-        id: 'evidence',
-        journal: 'You hold the second ledger. Lan Qiuye’s name is on every page.',
-        onEnter: [{ kind: 'give_item', item: 'item.key_second_ledger', qty: 1, source: 'stolen' }],
-        next: [],
-      },
-      {
-        id: 'exposed',
-        journal: 'The Examiner has the ledger. Lan Qiuye’s falsified merit is void.',
-        onEnter: [{ kind: 'standing', faction: 'scripture_pavilion', delta: 10 }],
-        next: [],
-        terminal: 'success',
-      },
-    ],
-  },
-];
-
-export const SAMPLE_FACTIONS: readonly FactionDef[] = [
-  {
-    id: 'stewardry',
-    name: 'The Stewardry',
-    hanzi: '管事院',
-    leader: 'npc.steward_pang',
-    seat: 'zone.contribution_hall',
-    description: 'Ledgers, chores, rations and favours. Nothing moves in the Outer Sect without a Steward’s chop.',
-    ranks: [
-      { atLeast: -50, title: 'Troublemaker', perks: [{ target: { kind: 'merit_gain' }, op: 'mul', value: 0.9 }] },
-      { atLeast: 0, title: 'Disciple', perks: [] },
-      { atLeast: 30, title: 'Reliable Hand', perks: [{ target: { kind: 'price', market: 'hall' }, op: 'mul', value: 0.9 }] },
-      { atLeast: 60, title: 'Steward’s Favourite', perks: [{ target: { kind: 'merit_gain' }, op: 'mul', value: 1.1 }] },
-    ],
-  },
-];
-
-// SAMPLE_KNOWLEDGE moved to src/data/knowledge.ts at M5 (scrutiny bonuses, docs/06 §4.2).
-
-export const SAMPLE_ECHOES: readonly DaoEchoDef[] = [
-  {
-    id: 'echo.toxic_communion',
-    name: 'Toxic Communion',
-    kind: 'unlock',
-    trigger: 'End a run with toxicity ≥ 90, or die of pill toxicity.',
-    grants: [
-      { kind: 'root', root: 'root.variant_venom' },
-      { kind: 'origin', origin: 'origin.pill_poisoned_orphan' },
-    ],
-    burden: 0,
-  },
-  {
-    id: 'echo.cinnabar_memory',
-    name: 'Memory of Cinnabar',
-    kind: 'memory',
-    trigger: 'Detect, or be poisoned by, a heavy-metal pill.',
-    grants: [{ kind: 'knowledge', knowledge: 'know.cinnabar_sheen' }],
-    burden: 1,
-  },
-];
-
-export const SAMPLE_ASSESSMENT: AssessmentConfig = {
-  seats: 3,
-  minLayer: 4,
-  steps: 99,
-  weights: { merit: 1, step: 3, duelWin: 150, layer: 40, endorsement: 100 },
-  auditBaseChance: 0.35,
-  foundation: { penaltyBelow: 50, penalty: -100, bonusAtLeast: 90, bonus: 50 },
-};
+// Landed at M6: the dialogue trees (dialoguesHall.ts, dialoguesGutter.ts,
+// dialoguesRivals.ts), the quests (questsRival.ts, questsOrigin.ts), factions.ts,
+// echoes.ts and the Assessment's numbers (assessment.ts). SAMPLE_KNOWLEDGE moved
+// to knowledge.ts at M5.
 ```
 
 ## 15. Consistency Rules (enforced)

@@ -78,6 +78,14 @@ export function evaluateCondition(run: RunSaveState, cond: Condition, content: C
     }
     case 'echo_carried':
       return run.carriedEchoes.includes(cond.echo);
+    case 'quest_status': {
+      const id = run.world.quests[cond.quest];
+      const stage = id === undefined ? undefined : content.quests.find(cond.quest)?.stages.find((st) => st.id === id);
+      const status = id === undefined ? 'unstarted' : (stage?.terminal ?? 'active');
+      return status === cond.status;
+    }
+    case 'pact':
+      return (run.rivals[cond.rival]?.pact ?? 'none') === cond.pact;
     default:
       return assertNever(cond, 'evaluateCondition');
   }

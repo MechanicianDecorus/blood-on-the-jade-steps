@@ -90,7 +90,16 @@ export interface OriginDef {
   readonly standing: Readonly<Partial<Record<Faction, number>>>;
   readonly attitudes: readonly NpcAttitudeSeed[];
   readonly exclusiveQuests: readonly QuestId[];
+  /** Afflictions that differ from a clean start (the Pill-Poisoned Orphan). */
+  readonly startingAfflictions?: { readonly foundationPurity?: number; readonly toxicity?: number };
+  /** Favors owed at the start: positive, they owe you; negative, you owe them. */
+  readonly startingFavors?: readonly FavorSeed[];
   readonly unlock: UnlockRule;
+}
+
+export interface FavorSeed {
+  readonly npc: NpcId;
+  readonly favors: number;
 }
 
 export interface TraitDef {
@@ -101,6 +110,10 @@ export interface TraitDef {
   readonly cost: number;
   readonly modifiers: readonly Modifier[];
   readonly exclusiveWith: readonly TraitId[];
+  /** Favors owed at the start (Indebted: −2 with Lame Feng). */
+  readonly startingFavors?: readonly FavorSeed[];
+  /** Knowledge the trait brings (flaw-specific scrutiny bonuses, e.g. Ledger Eye). */
+  readonly knowledge?: readonly KnowledgeId[];
   readonly unlock: UnlockRule;
 }
 

@@ -5,11 +5,13 @@
  * Spec: docs/06 + docs/07 §9.
  */
 import type {
+  ArenaId,
   Attribute,
   Day,
   DialogueId,
   EchoId,
   Faction,
+  Grade,
   HiddenFlawKind,
   ItemId,
   KnowledgeId,
@@ -32,8 +34,10 @@ export interface SkillCheckDef {
   readonly skill?: Skill;
   readonly attribute?: Attribute;
   readonly difficulty: number;
-  /** Show the computed success odds before committing. */
+  /** Show the computed success odds before committing (hidden on social checks for the Tone-Deaf). */
   readonly revealOdds: boolean;
+  /** An intimidation: Ruthless and Cold Eyes add to it (docs/06 §2.6). */
+  readonly intimidation?: boolean;
 }
 
 /** Passive perception check against something hidden. Resolution: docs/06 §4. */
@@ -115,6 +119,14 @@ export interface FactionDef {
   readonly seat: ZoneId;
   readonly ranks: readonly FactionRankDef[];
   readonly description: string;
+  /**
+   * An official faction's leader endorses one Assessment candidate (docs/06 §5): the
+   * disciple, if they asked at `AssessmentConfig.endorsementStanding`, else the protégé.
+   * The Gutter Lantern cannot endorse; it sells testimony instead.
+   */
+  readonly endorses: boolean;
+  /** Whom the leader endorses when the disciple has not earned it; lost if they are exposed or expelled. */
+  readonly protege: NpcId | null;
 }
 
 // ── Knowledge & Samsara ──────────────────────────────────────────────────────
@@ -176,6 +188,27 @@ export interface AssessmentConfig {
   };
   /** Base chance per falsified ledger entry of being caught at the audit. */
   readonly auditBaseChance: number;
+  /** The rest of the Dawn audit (docs/06 §7.2). */
+  readonly audit: {
+    /** Added per entry for a candidate tagged `fate.ledger_buyer`. */
+    readonly ledgerBuyerBonus: number;
+    /** Added per entry once a whistleblower has exposed the Stewardry. */
+    readonly whistleblowerBonus: number;
+    /** Subtracted per favor Steward Pang owes the candidate. */
+    readonly perFavorOwed: number;
+    readonly minChance: number;
+    /** Rivals' falsified merit is audited in entries of this size. */
+    readonly rivalEntry: number;
+    /** A caught candidate whose falsified total reaches this is disqualified and expelled. */
+    readonly expelAt: number;
+  };
+  /** The final hold at the top of the Jade Steps (docs/06 §7.3). */
+  readonly holdBonus: Readonly<Record<Grade, number>>;
+  /** Standing at which an official faction's leader will endorse the disciple (docs/06 §5). */
+  readonly endorsementStanding: number;
+  /** Candidates seeded into the Afternoon bracket (1v8, 2v7, …). */
+  readonly bracketSize: number;
+  readonly arena: ArenaId;
   /** Examiner's foundation reading (docs/06 §7.3). Candidates without a purity value get 0. */
   readonly foundation: {
     readonly penaltyBelow: number;
@@ -196,6 +229,9 @@ export interface AssessmentEntry {
   readonly endorsements: number;
   /** Signed score adjustment from the foundation reading. */
   readonly foundationAdjust: number;
+  /** Layer ≥ minLayer and not expelled at Dawn; the ineligible only watch. */
+  readonly eligible: boolean;
+  /** Caught by the audit with too much forged merit: expelled from the sect. */
   readonly disqualified: boolean;
   readonly score: number;
 }
@@ -203,5 +239,57 @@ export interface AssessmentEntry {
 export interface AssessmentResult {
   readonly entries: readonly AssessmentEntry[];
   readonly promoted: readonly Candidate[];
+  /** 1-based rank in `entries` (disqualified and ineligible candidates rank last). */
   readonly playerRank: number;
+}
+
+/** Day 30's four slots, one phase each (docs/06 §7). */
+export const ASSESSMENT_PHASES = ['dawn', 'morning', 'afternoon', 'night'] as const;
+export type AssessmentPhase = (typeof ASSESSMENT_PHASES)[number];
+
+/** One candidate through Day 30 (core/narrative/assessment.ts). Hidden truth: `falsified`, `entries`. */
+export interface AssessmentCandidateState {
+  readonly candidate: Candidate;
+  /** Layer ≥ minLayer and not expelled when Day 30 dawned. */
+  readonly eligible: boolean;
+  readonly layer: number;
+  /** Net merit, falsified credits included until the audit catches them. */
+  merit: number;
+  /** Falsified merit carried into the audit. */
+  readonly falsified: number;
+  /** Ledger entries the audit examines (rivals: falsified ÷ rivalEntry, rounded up). */
+  readonly entries: number;
+  /** Entries the audit caught; any catch voids every falsified credit. */
+  caught: number;
+  /** Merit taken by the audit: the void plus a penalty equal to the falsified total. */
+  penalty: number;
+  disqualified: boolean;
+  /** Steps climbed (null until the Morning). */
+  steps: number | null;
+  foundationAdjust: number;
+  endorsements: number;
+  duelWins: number;
+}
+
+export interface BracketMatch {
+  /** 0 quarter-finals, 1 semi-finals, 2 the final. */
+  readonly round: number;
+  /** Null: a bye. */
+  readonly a: Candidate | null;
+  readonly b: Candidate | null;
+  winner: Candidate | null;
+}
+
+export interface AssessmentState {
+  phase: AssessmentPhase;
+  candidates: AssessmentCandidateState[];
+  /** The disciple's final hold on the steps (null until resolved). */
+  hold: Grade | null;
+  /** The Afternoon bracket, round by round (empty until seeded). */
+  bracket: BracketMatch[];
+  /** The round being fought: −1 before seeding, bracket rounds after the last. */
+  round: number;
+  /** Index into `bracket` of the disciple's duel while it is fought. */
+  duel: number | null;
+  result: AssessmentResult | null;
 }

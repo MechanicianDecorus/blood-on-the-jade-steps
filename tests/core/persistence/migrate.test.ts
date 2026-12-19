@@ -39,8 +39,8 @@ describe('migrate', () => {
       expect(migrate(bad, 3, FAKE)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
-  it('the real run table lifts 1 → 2 (M4) → 3 (M5); the meta table is still empty', () => {
-    expect(Object.keys(RUN_MIGRATIONS)).toEqual(['1', '2']);
+  it('the real run table lifts 1 → 2 (M4) → 3 (M5) → 4 (M6); the meta table is still empty', () => {
+    expect(Object.keys(RUN_MIGRATIONS)).toEqual(['1', '2', '3']);
     expect(Object.keys(META_MIGRATIONS)).toEqual([]);
   });
 
@@ -48,20 +48,24 @@ describe('migrate', () => {
     const run = newRun();
     const v1 = JSON.parse(serializeRun(run)) as Record<string, unknown> & { stats: Record<string, unknown> };
     delete v1.stats.practiced;
+    delete v1.dialogue;
+    delete v1.assessment;
     v1.schemaVersion = 1;
     v1.pending = { kind: 'minigame', activity: 'cultivate', minigame: 'body_tempering', tier: 1, seed: [1, 2, 3, 4], context: { kind: 'body_tempering' } };
     const loaded = deserializeRun(JSON.stringify(v1));
     expect(loaded).toMatchObject({ ok: true, migratedFrom: 1 });
     if (!loaded.ok) return;
-    expect(loaded.value.schemaVersion).toBe(3);
+    expect(loaded.value.schemaVersion).toBe(4);
     expect(Object.values(loaded.value.stats.practiced)).toEqual([0, 0, 0, 0, 0]);
     expect(loaded.value.pending).toMatchObject({ context: { kind: 'body_tempering', chore: null } });
   });
 
-  it('a version-2 save (no rival counters, old traces and appraisals) loads as version 3', () => {
+  it('a version-2 save (no rival counters, old traces and appraisals) loads as the current version', () => {
     const run = newRun();
     const v2 = JSON.parse(serializeRun(run)) as Record<string, any>;
     v2.schemaVersion = 2;
+    delete v2.dialogue;
+    delete v2.assessment;
     for (const r of Object.values(v2.rivals) as Record<string, unknown>[])
       for (const k of ['exposures', 'sabotages', 'paranoia', 'stones', 'idle', 'pill']) delete r[k];
     for (const k of ['present', 'sabotage', 'bribes', 'stakeout', 'looked']) delete v2.world[k];
@@ -76,12 +80,34 @@ describe('migrate', () => {
     expect(loaded).toMatchObject({ ok: true, migratedFrom: 2 });
     if (!loaded.ok) return;
     const v3 = loaded.value;
-    expect(v3.schemaVersion).toBe(3);
+    expect(v3.schemaVersion).toBe(4);
     expect(Object.values(v3.rivals)[0]).toMatchObject({ exposures: 0, sabotages: 0, paranoia: 0, stones: 0, idle: 0, pill: false });
     expect(v3.world).toMatchObject({ present: [], sabotage: [], bribes: [], stakeout: null, looked: {} });
     expect(v3.world.traces[0]).toMatchObject({ suspected: false, lookedAt: null, spent: false });
     expect(v3.inventory.items[0]?.appraisals[0]?.suspected).toEqual([]);
     expect(v3.pending).toMatchObject({ kind: 'expedition', ambush: null });
+  });
+
+  it('a version-3 save (no dialogue, no Assessment, old verdict entries) loads as version 4', () => {
+    const v3 = JSON.parse(serializeRun(newRun())) as Record<string, any>;
+    v3.schemaVersion = 3;
+    delete v3.dialogue;
+    delete v3.assessment;
+    v3.ended = {
+      kind: 'missed_cutoff',
+      slot: 116,
+      cause: 'Net merit 120 is below 400',
+      assessment: {
+        entries: [{ candidate: 'player', merit: 120, steps: 0, duelWins: 0, layer: 5, endorsements: 0, foundationAdjust: 0, disqualified: false, score: 120 }],
+        promoted: [],
+        playerRank: 1,
+      },
+    };
+    const loaded = deserializeRun(JSON.stringify(v3));
+    expect(loaded).toMatchObject({ ok: true, migratedFrom: 3 });
+    if (!loaded.ok) return;
+    expect(loaded.value).toMatchObject({ schemaVersion: 4, dialogue: null, assessment: null });
+    expect(loaded.value.ended?.assessment?.entries[0]).toMatchObject({ candidate: 'player', eligible: true, score: 120 });
   });
 
   it('deserializeRun leaves a current save unmigrated', () => {

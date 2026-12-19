@@ -65,7 +65,8 @@ export function simulateBalance(seed: string, scenario: BalanceScenario, content
   let run = created.run;
   let topFourSlots = 0;
   let caught = 0;
-  while (!run.ended) {
+  // The standings are read at the dawn of Day 30, before the Assessment plays out.
+  while (!run.ended && !run.assessment) {
     if (scenario === 'contender') run = keepPace(run, content);
     const rank = rankOf(projectedStandings(run, content), 'player');
     if (rank >= 1 && rank <= 4) topFourSlots++;

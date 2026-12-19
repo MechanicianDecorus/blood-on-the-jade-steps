@@ -12,7 +12,6 @@
  * which no candidate (nor the fallbacks) is accepted, is a stuck run: an error.
  */
 import {
-  M1_STUB_MERIT_CUTOFF,
   assertRunInvariants,
   createMeta,
   createRun,
@@ -36,6 +35,8 @@ const FALLBACKS: readonly GameCommand[] = [
   { type: 'auto_resolve_minigame' },
   { type: 'expedition_choice', option: 1 },
   { type: 'commit_activity', params: { activity: 'rest' } },
+  { type: 'end_dialogue' },
+  { type: 'advance_assessment' },
 ];
 
 /** The default disciple, varied per seed so sims cover both origins and every base root. */
@@ -71,7 +72,10 @@ export interface SimSummary {
   readonly timeSlot: string;
   readonly layer: number;
   readonly netMerit: number;
-  readonly promotedCutoff: number;
+  /** The disciple's place on the Day 30 verdict (null when the run ended before it). */
+  readonly rank: number | null;
+  /** The disciple's Assessment score (null when the run ended before it, or they never competed). */
+  readonly score: number | null;
   readonly spiritStones: number;
   readonly setbacksSuffered: number;
   readonly afflictions: RunSaveState['character']['afflictions'];
@@ -148,7 +152,8 @@ function summarize(out: PlayOut, bot: BotName): SimSummary {
     timeSlot: currentTimeSlot(run),
     layer: ch.cultivation.layer,
     netMerit: netMerit(run.merit),
-    promotedCutoff: M1_STUB_MERIT_CUTOFF,
+    rank: run.ended?.assessment?.playerRank ?? null,
+    score: run.ended?.assessment?.entries.find((e) => e.candidate === 'player')?.score ?? null,
     spiritStones: run.inventory.spiritStones,
     setbacksSuffered: run.stats.setbacksSuffered,
     afflictions: { ...ch.afflictions },
@@ -179,7 +184,8 @@ export function formatSummary(s: SimSummary): string {
     `ended     ${s.endKind} — ${s.cause}`,
     `calendar  Day ${s.day}, ${s.timeSlot} (slot ${s.slot})`,
     `layer     Qi Condensation ${s.layer}`,
-    `merit     ${s.netMerit} net (stub cutoff ${s.promotedCutoff})`,
+    `merit     ${s.netMerit} net`,
+    `verdict   ${s.rank === null ? 'no Assessment' : `rank ${s.rank}, score ${s.score ?? '—'}`}`,
     `stones    ${s.spiritStones}`,
     `setbacks  ${s.setbacksSuffered} suffered · injury ${a.injury} · qi deviation ${a.qiDeviation} · toxicity ${a.toxicity} · purity ${a.foundationPurity} · heart demon ${a.heartDemon}`,
     `commands  ${s.commands} applied, ${s.deniedAttempts} denied attempts`,

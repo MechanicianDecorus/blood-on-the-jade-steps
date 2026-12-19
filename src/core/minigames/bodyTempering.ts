@@ -61,16 +61,19 @@ export interface BodyTemperingState {
   readonly bias: number;
   readonly tears: number;
   readonly tearMeridian: Meridian;
+  /** The Assessment's final hold: scored for steps, pays no tempering and tears nothing. */
+  readonly ascent: boolean;
   readonly lastJudged: { readonly prompt: number; readonly judgement: Judgement; readonly tick: number } | null;
   readonly aborted: boolean;
   readonly done: boolean;
 }
 
-function buildPrompts(p: BodyTemperingParams, rng: Rng, interval: number): TemperingPrompt[] {
+function buildPrompts(p: BodyTemperingParams, rng: Rng, interval: number, ascent: boolean): TemperingPrompt[] {
   const out: TemperingPrompt[] = [];
   let t = TEMPERING_LEAD_IN;
   for (let i = 0; i < p.beats; i++) {
-    const hold = i > 0 && rng.chance(p.holdShare);
+    // The Jade Steps' final ascent is holds only (docs/06 §7.3).
+    const hold = ascent || (i > 0 && rng.chance(p.holdShare));
     if (hold) {
       out.push({ tick: t, kind: 'hold', end: t + Math.round(interval * HOLD_BEATS) });
       t += interval * 2;
@@ -110,12 +113,14 @@ export const bodyTemperingSim: MinigameSim<'body_tempering', BodyTemperingState>
   init(params, seed, ctx: MinigameContext, mods) {
     const rng = Rng.fromState(seed).fork('body_tempering');
     const interval = Math.max(12, Math.round((60 * 60) / Math.max(1, params.bpm)));
-    const prompts = buildPrompts(params, rng, interval);
+    const ascent = ctx.kind === 'body_tempering' && ctx.ascent === true;
+    const prompts = buildPrompts(params, rng, interval, ascent);
     const last = prompts.at(-1);
     const tearMeridian = rng.pick(LEG_MERIDIANS);
     return {
       params,
       chore: ctx.kind === 'body_tempering' ? ctx.chore : null,
+      ascent,
       yieldMult: mods.yield,
       rng: rng.state(),
       interval,
@@ -203,6 +208,10 @@ export const bodyTemperingSim: MinigameSim<'body_tempering', BodyTemperingState>
     const summary = [
       routine ? 'The forms, practised by rote' : `${counts.perfect} perfect, ${counts.good} good, ${counts.miss} missed of ${s.prompts.length} forms`,
     ];
+    if (s.ascent) {
+      summary.push('The last steps, held or not; the Examiner counts either way.');
+      return { kind: 'body_tempering', grade, score, catastrophic: false, effects, summary };
+    }
     const tempering = Math.round(TEMPERING_YIELD[grade] * s.yieldMult);
     if (tempering > 0) effects.push({ kind: 'tempering', amount: tempering });
     if (tears > 0) {
@@ -216,6 +225,7 @@ export const bodyTemperingSim: MinigameSim<'body_tempering', BodyTemperingState>
       const merit = Math.round(roll * GRADE_YIELD[grade]);
       if (merit > 0) effects.push({ kind: 'merit', delta: merit, reason: chore.name });
       if (chore.skill && chore.skillXp > 0) effects.push({ kind: 'skill_xp', skill: chore.skill, amount: chore.skillXp });
+      if (chore.effects) effects.push(...chore.effects);
     }
     return { kind: 'body_tempering', grade, score, catastrophic: tears > 0, effects, summary };
   },

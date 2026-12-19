@@ -20,13 +20,12 @@ export { WEATHER_MARKOV, generateWeather, windowCandidateDays, windowSatisfied }
 export { advanceCalendar, nextSlot, type SlotStep } from './calendar/advance.ts';
 export { deriveCharacterStats, effectiveAttributes, type DerivedStats } from './character/derive.ts';
 export { evaluateCondition } from './rules/conditions.ts';
-export { applyModifiers, collectModifiers, modified } from './rules/modifiers.ts';
+export { applyModifiers, collectModifiers, factionRank, modified } from './rules/modifiers.ts';
 export { applyEffects, type EffectsResult } from './rules/effects.ts';
 export { createMeta } from './meta/profile.ts';
-export { NAME_MAX_LENGTH, validateCreation } from './run/creation.ts';
+export { NAME_MAX_LENGTH, attributePointsLeft, isUnlocked, traitPointsLeft, unlockHint, validateCreation } from './character/creation.ts';
 export { createRun, type CreateRunResult } from './run/createRun.ts';
 export { reduce, type ReduceResult } from './run/reduce.ts';
-export { M1_STUB_MERIT_CUTOFF } from './run/assessmentStub.ts';
 export { currentDay, currentTimeSlot, maxLayer, netMerit, todayWeather } from './run/selectors.ts';
 export { assertRunInvariants, runInvariantProblems } from './run/invariants.ts';
 export { collectIds, definedIds, validateContent, type ValidateContentOptions } from './content/validate.ts';
@@ -36,8 +35,16 @@ export {
   perceiveRivals,
   perceiveRun,
   perceiveBattle,
+  perceiveAssessment,
+  perceiveDialogue,
+  perceiveFactions,
+  perceiveJournal,
+  type PerceivedAssessment,
   type PerceivedBattle,
+  type PerceivedDialogue,
+  type PerceivedFaction,
   type PerceivedPending,
+  type PerceivedQuest,
   type PerceivedRival,
   type PerceivedRun,
 } from './scrutiny/perceive.ts';
@@ -122,6 +129,22 @@ export {
 export { isBribed } from './scrutiny/appraise.ts';
 export { ONCE_PER_DAY_TAG, dailyUseFlag } from './run/freeActions.ts';
 
+// M6: the cRPG layer: dialogue, quests, factions, the Day 30 Assessment.
+export type { PerceivedCandidate, PerceivedCheck, PerceivedChoice } from './scrutiny/perceiveNarrative.ts';
+export { TONE_DEAF } from './scrutiny/perceiveNarrative.ts';
+export { describeCondition, describeModifier, requirementText } from './narrative/describe.ts';
+export { questStatus } from './narrative/quests.ts';
+export { endorsedFlag, playerEndorsements } from './narrative/endorsements.ts';
+export {
+  BRACKET_ROUNDS,
+  ascentSteps,
+  assessmentScore,
+  auditChance,
+  foundationReading,
+  rankEntries,
+} from './narrative/assessmentScore.ts';
+export { ASCENT_TIER, LEDGER_BUYER, STEWARDRY_EXPOSED } from './narrative/assessment.ts';
+
 /**
  * Bumped when the public core API changes shape (not content).
  * 0.2.0: the M1 headless run. 0.3.0: M2 walkability, exits and examining.
@@ -129,5 +152,7 @@ export { ONCE_PER_DAY_TAG, dailyUseFlag } from './run/freeActions.ts';
  * (`resolve_minigame` input logs, perceiveMinigame) and the setback model.
  * 0.6.0: M5 the living sect (rivals and standings, markets, scrutiny and
  * appraisal, NPC presence, talk/eavesdrop/accuse, perceived evidence).
+ * 0.7.0: M6 the cRPG layer (creation helpers, dialogue `choose`/`end_dialogue`,
+ * the journal and factions, `advance_assessment` and the Day 30 verdict).
  */
-export const CORE_API_VERSION = '0.6.0';
+export const CORE_API_VERSION = '0.7.0';

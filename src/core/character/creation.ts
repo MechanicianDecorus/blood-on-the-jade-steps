@@ -1,8 +1,9 @@
 /**
- * @module core/run/creation
+ * @module core/character/creation
  * Validation of `CreationChoices` (docs/06 §2) against content and the meta
- * profile. Returns human-readable problems; an empty list means createRun may
- * proceed. Rules:
+ * profile, plus the bookkeeping the creation screens show (points left, why an
+ * option is locked). Returns human-readable problems; an empty list means
+ * createRun may proceed. Works with the default empty meta (createMeta). Rules:
  *  - name 1–24 characters; non-empty seed;
  *  - origin and root exist and are unlocked (base, an earned echo, the meta
  *    unlock list, or, for origin-gated roots/traits, the chosen origin);
@@ -19,7 +20,7 @@ import {
   ECHO_CARRY_SLOTS,
   TRAIT_POINTS,
 } from '../constants.ts';
-import type { ContentDB, CreationChoices, ReincarnationMetaState, UnlockRule } from '../schema/index.ts';
+import type { Attribute, ContentDB, CreationChoices, ReincarnationMetaState, TraitId, UnlockRule } from '../schema/index.ts';
 import { ATTRIBUTES, ELEMENTS, QUALITY_TIERS } from '../schema/index.ts';
 
 export const NAME_MAX_LENGTH = 24;
@@ -120,4 +121,39 @@ export function validateCreation(
     if (!meta.heirlooms.includes(choices.heirloom)) errors.push(`heirloom ${choices.heirloom} has not been earned`);
   }
   return errors;
+}
+
+/** Attribute points spent above base (ignores malformed entries). */
+export function attributePointsSpent(spend: CreationChoices['attributeSpend']): number {
+  let n = 0;
+  for (const a of ATTRIBUTES) {
+    const v = spend[a as Attribute];
+    if (Number.isInteger(v) && (v as number) > 0) n += v as number;
+  }
+  return n;
+}
+
+export function attributePointsLeft(spend: CreationChoices['attributeSpend']): number {
+  return ATTRIBUTE_POINTS - attributePointsSpent(spend);
+}
+
+/** Trait points left: positive traits cost, flaws refund (unknown ids count 0). */
+export function traitPointsLeft(traits: readonly TraitId[], content: ContentDB): number {
+  return TRAIT_POINTS - traits.reduce((sum, id) => sum + (content.traits.find(id)?.cost ?? 0), 0);
+}
+
+/** A human hint for a locked option (the creation screens show it under the silhouette). */
+export function unlockHint(rule: UnlockRule, content: ContentDB): string {
+  switch (rule.kind) {
+    case 'base':
+      return 'Always open.';
+    case 'echo': {
+      const echo = content.echoes.find(rule.echo);
+      return echo ? `A Dao Echo from a past life: ${echo.name}. ${echo.trigger}` : 'A Dao Echo not yet heard on the Wheel.';
+    }
+    case 'origin':
+      return `Only for the ${content.origins.find(rule.origin)?.name ?? 'right origin'}.`;
+    default:
+      return 'Locked.';
+  }
 }

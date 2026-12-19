@@ -54,6 +54,10 @@ export type MinigameParam = (typeof MINIGAME_PARAMS)[number];
 export type ModifierTarget =
   | { readonly kind: 'attribute'; readonly attribute: Attribute }
   | { readonly kind: 'skill'; readonly skill: Skill }
+  /** Active skill checks of one skill only (Silver Tongue: social checks +10), not looks. */
+  | { readonly kind: 'skill_check'; readonly skill: Skill }
+  /** Checks marked `intimidation` (Ruthless +10, docs/06 §2.6). */
+  | { readonly kind: 'intimidation' }
   | { readonly kind: 'derived'; readonly stat: DerivedStat }
   | { readonly kind: 'scrutiny'; readonly domain: ScrutinyDomain }
   | { readonly kind: 'element_power'; readonly element: AnyElement }
@@ -79,6 +83,9 @@ export interface Modifier {
 }
 
 // ── Conditions ───────────────────────────────────────────────────────────────
+export const QUEST_STATUSES = ['unstarted', 'active', 'success', 'failure', 'neutral'] as const;
+export type QuestStatus = (typeof QUEST_STATUSES)[number];
+
 export type Condition =
   | { readonly kind: 'all'; readonly of: readonly Condition[] }
   | { readonly kind: 'any'; readonly of: readonly Condition[] }
@@ -100,6 +107,8 @@ export type Condition =
   | { readonly kind: 'knows'; readonly knowledge: KnowledgeId }
   | { readonly kind: 'clue_known'; readonly clue: ClueId }
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
+  /** Unstarted, active (a non-terminal stage), or ended in a terminal of that kind. */
+  | { readonly kind: 'quest_status'; readonly quest: QuestId; readonly status: QuestStatus }
   | { readonly kind: 'standing_at_least'; readonly faction: Faction; readonly value: number }
   | { readonly kind: 'attitude_at_least'; readonly npc: NpcId; readonly value: number }
   | { readonly kind: 'favor_at_least'; readonly npc: NpcId; readonly value: number }
@@ -109,7 +118,9 @@ export type Condition =
   | { readonly kind: 'rival_exposed'; readonly rival: NpcId }
   /** The rival's last simulated action (rival whereabouts follow what they did, docs/03 §6). */
   | { readonly kind: 'rival_action'; readonly rival: NpcId; readonly actions: readonly RivalAction[] }
-  | { readonly kind: 'echo_carried'; readonly echo: EchoId };
+  | { readonly kind: 'echo_carried'; readonly echo: EchoId }
+  /** The disciple's pact with a rival (public: the rival knows, and so do you). */
+  | { readonly kind: 'pact'; readonly rival: NpcId; readonly pact: 'none' | 'allied' | 'betrayed' };
 
 // ── Effects ──────────────────────────────────────────────────────────────────
 export type Effect =
@@ -163,4 +174,23 @@ export type Effect =
   | { readonly kind: 'rival_merit'; readonly rival: NpcId; readonly delta: number }
   | { readonly kind: 'expose_rival'; readonly rival: NpcId }
   | { readonly kind: 'consume_slot'; readonly reason: string }
+  /** Apply `effects` if `cond` holds now, else `otherwise` (content branches without code). */
+  | {
+      readonly kind: 'when';
+      readonly cond: Condition;
+      readonly effects: readonly Effect[];
+      readonly otherwise?: readonly Effect[];
+    }
+  /**
+   * Swear, dissolve or break a pact with a rival. Breaking an alliance ('betrayed')
+   * earns `fate.oathbreaker` and, for the Ruthless, a Heart Demon stack; an
+   * Oathbreaker can swear no new pact (docs/06 §2.6).
+   */
+  | { readonly kind: 'pact'; readonly rival: NpcId; readonly pact: 'none' | 'allied' | 'betrayed' }
+  /**
+   * Bought testimony (the Gutter Lantern, docs/06 §5): evidence against a rival, laid
+   * at the seller's corner. If the rival has done dirty work it is a discovered
+   * trace; if not, only a rumour the disciple senses (it backfires before a judge).
+   */
+  | { readonly kind: 'testimony'; readonly rival: NpcId }
   | { readonly kind: 'end_run'; readonly reason: RunEndKind; readonly cause: string };

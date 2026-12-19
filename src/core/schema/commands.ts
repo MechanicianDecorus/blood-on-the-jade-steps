@@ -45,6 +45,7 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
+import type { AssessmentPhase } from './narrative.ts';
 import type { SabotageMethod } from './rivals.ts';
 import type { InteractableKind } from './world.ts';
 
@@ -79,7 +80,10 @@ export type GameCommand =
   | { readonly type: 'step'; readonly dir: Facing }
   | { readonly type: 'interact'; readonly target: InteractableId }
   | { readonly type: 'talk'; readonly npc: NpcId }
+  /** Pick a choice of the open dialogue node (docs/06 §4.4). */
   | { readonly type: 'choose'; readonly choice: string }
+  /** Walk away from the open dialogue. */
+  | { readonly type: 'end_dialogue' }
   /** Listen in on a scheduled NPC within EAVESDROP_REACH (docs/03 §6.1). Free, once per NPC per slot. */
   | { readonly type: 'eavesdrop'; readonly npc: NpcId }
   /** Lay evidence (a perceived trace id) against a rival before a judge (docs/03 §5.4). Free. */
@@ -107,6 +111,8 @@ export type GameCommand =
   | { readonly type: 'expedition_choice'; readonly option: number }
   | { readonly type: 'battle'; readonly command: BattleCommand }
   | { readonly type: 'choose_inheritance'; readonly reward: number }
+  /** Day 30: move the Assessment on to its next phase, or the bracket to its next round (docs/06 §7). */
+  | { readonly type: 'advance_assessment' }
   | { readonly type: 'abandon_run' };
 
 /** Battle presentation events (hit-stop, shakes, sparks are keyed off these). */
@@ -173,7 +179,8 @@ export type DomainEvent =
       readonly consumesSlot: boolean;
     }
   | { readonly type: 'dialogue'; readonly tree: DialogueId; readonly node: string }
-  | { readonly type: 'dialogue_closed' }
+  /** `choice`: the choice that closed it (null when the disciple walked away). */
+  | { readonly type: 'dialogue_closed'; readonly choice: string | null }
   /** A look (self) or a paid appraisal: the PERCEIVED verdict and line, never the outcome. */
   | {
       readonly type: 'scrutiny';
@@ -232,5 +239,7 @@ export type DomainEvent =
   | { readonly type: 'inheritance'; readonly qiyu: QiyuId; readonly reward: number }
   | { readonly type: 'quest'; readonly quest: QuestId; readonly stage: string }
   | { readonly type: 'fate_tag'; readonly tag: FateTagId }
+  /** Day 30 moved to a phase (or, in the Afternoon, a bracket round): the perceived Assessment has the rest. */
+  | { readonly type: 'assessment'; readonly phase: AssessmentPhase; readonly round: number }
   | { readonly type: 'denied'; readonly reason: string }
   | { readonly type: 'run_ended'; readonly kind: RunEndKind; readonly cause: string };

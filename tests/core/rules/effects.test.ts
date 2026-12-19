@@ -43,6 +43,14 @@ const ONE_OF_EACH: { readonly [K in Effect['kind']]: Extract<Effect, { kind: K }
   expose_rival: { kind: 'expose_rival', rival: 'npc.zhao_tiehan' },
   consume_slot: { kind: 'consume_slot', reason: 'test' },
   end_run: { kind: 'end_run', reason: 'abandoned', cause: 'test' },
+  when: {
+    kind: 'when',
+    cond: { kind: 'flag', flag: 'flag.test' },
+    effects: [{ kind: 'set_flag', flag: 'flag.when' }],
+    otherwise: [{ kind: 'set_flag', flag: 'flag.otherwise' }],
+  },
+  pact: { kind: 'pact', rival: 'npc.hua_yue', pact: 'allied' },
+  testimony: { kind: 'testimony', rival: 'npc.zhao_tiehan' },
 };
 
 describe('applyEffects: every variant, zero mutation', () => {
@@ -60,7 +68,8 @@ describe('applyEffects: every variant, zero mutation', () => {
     const skip = new Set(['end_run', 'start_battle', 'breakthrough']);
     const effects = Object.values(ONE_OF_EACH).filter((e) => !skip.has(e.kind));
     const { run, events, consumeSlot } = applyEffects(base, effects, content);
-    expect(run.world.flags).toEqual(['flag.test']);
+    expect(run.world.flags).toEqual(['flag.test', 'flag.when']);
+    expect(run.rivals['npc.hua_yue']?.pact).toBe('allied');
     expect(run.inventory.spiritStones).toBe(35);
     expect(netMerit(run.merit)).toBe(20);
     expect(run.social.standing.martial_hall).toBe(5);

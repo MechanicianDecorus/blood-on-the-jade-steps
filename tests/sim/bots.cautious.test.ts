@@ -17,7 +17,7 @@ describe('cautious bot fleet', () => {
     expect(ends.promoted ?? 0).toBeGreaterThan(FLEET_SEEDS * 0.9);
     for (const s of summaries.filter((x) => x.endKind === 'promoted')) {
       expect(s.layer).toBeGreaterThanOrEqual(4);
-      expect(s.netMerit).toBeGreaterThanOrEqual(s.promotedCutoff);
+      expect(s.rank).not.toBeNull();
     }
     // Pacing with real minigames (M4): a diligent month of mostly practiced routines lands in upper
     // Qi Condensation, as at M1 (docs/02 §4; the rival bands of M5 tune the competitive line).

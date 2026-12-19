@@ -23,7 +23,8 @@ import { TECHNIQUES } from '../../src/data/techniques';
 import { PENDING_REFERENCES } from './pending';
 
 const allSamples = Object.values(S);
-const defined = definedIds(buildContentDB());
+const db = buildContentDB();
+const defined = definedIds(db);
 
 describe('sample content: reference integrity', () => {
   it('every referenced id is defined or explicitly pending', () => {
@@ -138,7 +139,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('dialogue entries and choices point at real nodes', () => {
-    for (const d of S.SAMPLE_DIALOGUES) {
+    for (const d of db.dialogues.all) {
       for (const e of d.entries) expect(d.nodes[e.node], `${d.id} entry ${e.node}`).toBeDefined();
       for (const node of Object.values(d.nodes)) {
         for (const c of node.choices) {
@@ -150,7 +151,7 @@ describe('sample content: structural rules', () => {
   });
 
   it('quest stage ids are unique and transitions resolve', () => {
-    for (const q of S.SAMPLE_QUESTS) {
+    for (const q of db.quests.all) {
       const ids = q.stages.map((s) => s.id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const s of q.stages) for (const n of s.next) expect(ids).toContain(n.stage);
@@ -169,12 +170,12 @@ describe('sample content: structural rules', () => {
   });
 
   it('assessment config matches core constants', () => {
-    expect(S.SAMPLE_ASSESSMENT.seats).toBe(INNER_SECT_SEATS);
-    expect(S.SAMPLE_ASSESSMENT.minLayer).toBe(ASSESSMENT_MIN_LAYER);
+    expect(db.assessment.seats).toBe(INNER_SECT_SEATS);
+    expect(db.assessment.minLayer).toBe(ASSESSMENT_MIN_LAYER);
   });
 
   it('memory echoes carry burden; unlock echoes do not', () => {
-    for (const e of S.SAMPLE_ECHOES) {
+    for (const e of db.echoes.all) {
       if (e.kind === 'memory') expect(e.burden).toBeGreaterThan(0);
       else expect(e.burden).toBe(0);
     }

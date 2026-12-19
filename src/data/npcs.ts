@@ -5,9 +5,9 @@
  * three tiles may overhear (docs/03 §6.1). The six rivals' NpcDefs live in
  * data/rivalNpcs.ts; their simulation profiles in data/rivals.ts.
  *
- * Appraisers (docs/06 §4.3): Kuang (martial), Ouyang (alchemical), Wen
- * (scriptural, favors only), Lame Feng (social) and Auntie Rong (alchemical,
- * talismanic). Only Rong (honesty 40) can be bought by a rival.
+ * Appraisers (docs/06 §4.3): Kuang (martial), Ouyang (alchemical, favors
+ * only), Wen (scriptural, favors only), Lame Feng (social) and Auntie Rong
+ * (alchemical, talismanic). Only Rong (honesty 40) can be bought by a rival.
  * Judges (docs/03 §5.4): Steward Pang, Elder Wen and, from Day 28, Examiner Yan.
  */
 import type { EavesdropDef, NpcDef, ScheduleEntry } from '../core/schema/index.ts';
@@ -106,8 +106,8 @@ export const SECT_NPCS: readonly NpcDef[] = [
     },
     dialogue: 'dlg.pill_master_ouyang',
     personality: { greed: 30, honor: 80, ambition: 40, paranoia: 35 },
-    // docs/06 §4.3 asks 1 favor; until M6 dialogue makes favors earnable he also takes stones, dearer than Rong.
-    appraiser: { domains: ['alchemical'], skill: 80, feeSpiritStones: 20, feeFavor: 1, honesty: 85, table: 'obj.hg_ouyang_table' },
+    // docs/06 §4.3: one favor, no stones. Favors come from her own work (dialogue: grind cinnabar) and Bitter Harvest.
+    appraiser: { domains: ['alchemical'], skill: 80, feeSpiritStones: 0, feeFavor: 1, honesty: 85, table: 'obj.hg_ouyang_table' },
     merchant: PAVILION_COUNTER,
   },
   {

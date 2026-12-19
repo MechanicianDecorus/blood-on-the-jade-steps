@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMeta } from '../../../src/core/meta/profile';
 import { createRun } from '../../../src/core/run/createRun';
-import { validateCreation } from '../../../src/core/run/creation';
+import { validateCreation } from '../../../src/core/character/creation';
 import type { CreationChoices, ReincarnationMetaState, RunSaveState } from '../../../src/core/schema';
 import { jsonEqual } from '../../../src/core/util/json';
 import { choices, content, deepFreeze, meta } from '../../helpers/run';

@@ -8,11 +8,12 @@
 import type { BattleState } from './combat.ts';
 import type { CharacterState } from './character.ts';
 import type { MinigameContext } from './cultivation.ts';
-import type { AssessmentResult } from './narrative.ts';
+import type { AssessmentResult, AssessmentState } from './narrative.ts';
 import type { ItemInstance } from './items.ts';
 import type {
   Attribute,
   ClueId,
+  DialogueId,
   EchoId,
   Element,
   EncounterId,
@@ -143,6 +144,14 @@ export interface RunStats {
   activityStreak: number;
 }
 
+/** The conversation open with an NPC (core/narrative/dialogue.ts). */
+export interface OpenDialogue {
+  readonly tree: DialogueId;
+  node: string;
+  /** What the node's passive check told the disciple on entering it (the perceived verdict and line). */
+  whisper: { readonly perceived: 'genuine' | 'suspicious' | 'flawed'; readonly text: string } | null;
+}
+
 export interface RunEndRecord {
   readonly kind: RunEndKind;
   readonly slot: SlotIndex;
@@ -164,6 +173,10 @@ export interface RunSaveState {
   world: WorldState;
   pending: PendingActivity | null;
   battle: BattleState | null;
+  /** While a conversation is open only `choose`, `end_dialogue` and `abandon_run` are accepted. */
+  dialogue: OpenDialogue | null;
+  /** Day 30 (docs/06 §7): set at Day 30 Dawn, cleared only by the run's end. */
+  assessment: AssessmentState | null;
   /** Memory echoes copied in at creation; the run never reads meta afterwards. */
   carriedEchoes: EchoId[];
   stats: RunStats;

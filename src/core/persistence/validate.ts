@@ -12,6 +12,7 @@
 import { META_HISTORY_CAP, TOTAL_SLOTS } from '../constants.ts';
 import { isValidRngState } from '../rng/prng.ts';
 import {
+  ASSESSMENT_PHASES,
   ATTRIBUTES,
   ELEMENTS,
   FACINGS,
@@ -127,7 +128,7 @@ const character = shape({
 
 const minigameContext = tagged('kind', {
   qi_gathering: shape({ kind: str }),
-  body_tempering: shape({ kind: str, chore: nullable(prefixed('chore')) }),
+  body_tempering: shape({ kind: str, chore: nullable(prefixed('chore')), ascent: optional(bool) }),
   pill_refining: shape({ kind: str, recipe: prefixed('recipe'), herbs: arr(instanceId) }),
   meridian_circulation: shape({ kind: str, purpose: oneOf(['clear', 'breakthrough']), targets: arr(oneOf(MERIDIANS)) }),
   scripture_study: shape({ kind: str, manual: prefixed('manual'), copy: instanceId }),
@@ -186,6 +187,7 @@ const assessment = shape({
   entries: arr(
     shape({
       candidate: str,
+      eligible: bool,
       merit: int(),
       steps: nat,
       duelWins: nat,
@@ -198,6 +200,38 @@ const assessment = shape({
   ),
   promoted: arr(str),
   playerRank: int(1),
+});
+
+const dialogue = shape({
+  tree: prefixed('dlg'),
+  node: str,
+  whisper: nullable(shape({ perceived: oneOf(['genuine', 'suspicious', 'flawed']), text: str })),
+});
+
+const assessmentState = shape({
+  phase: oneOf(ASSESSMENT_PHASES),
+  candidates: arr(
+    shape({
+      candidate: str,
+      eligible: bool,
+      layer: nat,
+      merit: int(),
+      falsified: nat,
+      entries: nat,
+      caught: nat,
+      penalty: nat,
+      disqualified: bool,
+      steps: nullable(nat),
+      foundationAdjust: int(),
+      endorsements: nat,
+      duelWins: nat,
+    }),
+  ),
+  hold: nullable(oneOf(GRADES)),
+  bracket: arr(shape({ round: nat, a: nullable(str), b: nullable(str), winner: nullable(str) })),
+  round: int(-1),
+  duel: nullable(nat),
+  result: nullable(assessment),
 });
 
 const world = shape({
@@ -241,6 +275,8 @@ const runSave = shape({
   pending: nullable(pending),
   // Battle snapshots are M3; until then any JSON object is structurally acceptable.
   battle: nullable(obj),
+  dialogue: nullable(dialogue),
+  assessment: nullable(assessmentState),
   carriedEchoes: ids('echo'),
   stats: shape({
     slotsByActivity: record(nat, SLOT_ACTIVITIES),

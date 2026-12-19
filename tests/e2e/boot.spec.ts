@@ -54,7 +54,7 @@ test.describe('M0 boot', () => {
       seed: window.__BOJS__?.seed(),
       slot: window.__BOJS__?.previewSlot(),
     }));
-    expect(hook).toEqual({ version: '0.6.0', seed: 'jade-0001', slot: 0 });
+    expect(hook).toEqual({ version: '0.7.0', seed: 'jade-0001', slot: 0 });
 
     // The omen is chosen by the seeded core PRNG: same seed → same omen after reload.
     const omen = (await page.getByTestId('omen').textContent())?.trim() ?? '';

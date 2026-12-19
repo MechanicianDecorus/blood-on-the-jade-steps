@@ -159,10 +159,16 @@ describe('combat content (M3)', () => {
     }
   });
 
-  it('fourteen encounters (eight M3 fights, the M4 Tribulation, five M5 rival spars) across spar, ambush, beast and duel in the three arenas', () => {
-    expect(db.encounters.all).toHaveLength(14);
-    expect(new Set(db.encounters.all.map((e) => e.context))).toEqual(new Set(['spar', 'ambush', 'beast', 'duel']));
-    expect(new Set(db.encounters.all.map((e) => e.arena))).toEqual(new Set(['arena.stone_ring', 'arena.forest_clearing', 'arena.back_alley']));
+  it('twenty-three encounters (eight M3 fights, the M4 Tribulation, five M5 rival spars, nine M6 quest and summit duels) in four arenas', () => {
+    expect(db.encounters.all).toHaveLength(23);
+    expect(new Set(db.encounters.all.map((e) => e.context))).toEqual(new Set(['spar', 'ambush', 'beast', 'duel', 'assessment']));
+    expect(new Set(db.encounters.all.map((e) => e.arena))).toEqual(
+      new Set(['arena.stone_ring', 'arena.forest_clearing', 'arena.back_alley', 'arena.jade_summit']),
+    );
+    // One summit duel per rival: the Day 30 bracket is non-lethal and cannot be fled.
+    const summit = db.encounters.all.filter((e) => e.context === 'assessment');
+    expect(summit.map((e) => e.enemies[0]?.enemy).sort()).toEqual(db.rivals.all.map((r) => r.combatant).sort());
+    for (const enc of summit) expect(enc).toMatchObject({ arena: 'arena.jade_summit', lethal: false, fleeable: false });
     for (const enc of db.encounters.all) {
       expect(enc.enemies.length, enc.id).toBeGreaterThan(0);
       expect(enc.enemies.length).toBeLessThanOrEqual(6);

@@ -1,10 +1,9 @@
 /**
  * Slot-consuming activities and the end-of-slot pipeline (docs/03 §3.2–§3.3):
  * cultivation through played minigame sessions and the Practiced Routine (M4),
- * plus the stub Day 30 Assessment (docs/06 §7).
+ * and the dawn of the Day 30 Assessment (docs/06 §7).
  */
 import { describe, expect, it } from 'vitest';
-import { M1_STUB_MERIT_CUTOFF } from '../../../src/core/run/assessmentStub';
 import { reduce } from '../../../src/core/run/reduce';
 import type { DomainEvent, GameCommand, RunSaveState } from '../../../src/core/schema';
 import { resolveWith } from '../../helpers/minigames';
@@ -234,7 +233,7 @@ describe('expeditions', () => {
   });
 });
 
-describe('the M1 stub Assessment at slot 116', () => {
+describe('Day 30 opens the Assessment at slot 116', () => {
   const eve = (layer: number, merit: number): RunSaveState =>
     frozenRun((d) => {
       d.calendar.slot = 115;
@@ -242,22 +241,22 @@ describe('the M1 stub Assessment at slot 116', () => {
       d.merit.earned = merit;
     });
 
-  it.each([
-    [4, M1_STUB_MERIT_CUTOFF, 'promoted'],
-    [9, 1000, 'promoted'],
-    [4, M1_STUB_MERIT_CUTOFF - 1, 'missed_cutoff'],
-    [3, 1000, 'missed_cutoff'],
-  ])('layer %i with %i merit → %s', (layer, merit, kind) => {
-    const { run, events } = apply(eve(layer, merit), REST);
+  it('the last slot of Day 29 dawns on the Assessment instead of ending the run', () => {
+    const { run, events } = apply(eve(4, 200), REST);
     expect(run.calendar.slot).toBe(116);
-    expect(run.ended?.kind).toBe(kind);
-    expect(run.ended?.assessment?.entries[0]).toMatchObject({ candidate: 'player', merit, layer, disqualified: layer < 4 });
-    expect(events.slice(-2).map((e) => e.type)).toEqual(['slot_advanced', 'run_ended']);
+    expect(run.ended).toBeNull();
+    expect(run.assessment).toMatchObject({ phase: 'dawn', round: 0, duel: null, result: null });
+    expect(run.assessment?.candidates[0]).toMatchObject({ candidate: 'player', eligible: true, layer: 4, merit: 200 });
+    expect(events.at(-1)).toEqual({ type: 'assessment', phase: 'dawn', round: 0 });
   });
 
-  it('names why a candidate missed the cutoff', () => {
-    expect(apply(eve(3, 1000), REST).run.ended?.cause).toContain('Layer 3 is below Layer 4');
-    expect(apply(eve(4, 10), REST).run.ended?.cause).toContain(`below ${M1_STUB_MERIT_CUTOFF}`);
+  it('an ineligible disciple watches the whole day and misses the cutoff', () => {
+    let { run } = apply(eve(3, 1000), REST);
+    expect(run.assessment?.candidates[0]?.eligible).toBe(false);
+    for (let i = 0; i < 8 && !run.ended; i++) run = apply(run, { type: 'advance_assessment' }).run;
+    expect(run.ended?.kind).toBe('missed_cutoff');
+    expect(run.ended?.cause).toContain('Layer 3');
+    expect(run.ended?.assessment?.entries.find((e) => e.candidate === 'player')).toMatchObject({ eligible: false });
   });
 
   it('nothing can be committed on Day 30', () => {

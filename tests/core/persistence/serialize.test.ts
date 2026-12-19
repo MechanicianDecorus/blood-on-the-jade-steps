@@ -9,7 +9,7 @@ import { deserializeMeta, deserializeRun, parseJson, serializeMeta, serializeRun
 import { applyEffects } from '../../../src/core/rules/effects';
 import type { GameCommand, RunSaveState } from '../../../src/core/schema';
 import { FLAW_HEAVY_METAL } from '../../../src/data/flaws';
-import { content, newRun } from '../../helpers/run';
+import { content, newRun, restToVerdict } from '../../helpers/run';
 
 const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
 const TRAIN: GameCommand = { type: 'commit_activity', params: { activity: 'cultivate', minigame: 'qi_gathering', tier: 1, purpose: 'train' } };
@@ -76,7 +76,8 @@ describe('run saves', () => {
 
   it('a 116-slot save stays far below the 200 KB budget', () => {
     let run = newRun();
-    while (!run.ended) run = reduce(run, REST, content).run;
+    run = restToVerdict(run);
+    expect(run.ended?.assessment).not.toBeNull();
     expect(serializeRun(run).length).toBeLessThan(200_000);
   });
 });

@@ -14,8 +14,13 @@
  * eavesdrop, accuse, scrutinize, request_appraisal, buy, sell) never advance the
  * slot unless content explicitly fires `consume_slot`. While an activity is pending,
  * only its resolution commands and `abandon_run` are accepted; while a battle
- * runs, only `battle` commands and `abandon_run` (core/run/battle.ts).
+ * runs, only `battle` commands and `abandon_run` (core/run/battle.ts). Since M6
+ * a conversation is modal too (`choose`, `end_dialogue`, `abandon_run`), and
+ * Day 30 belongs to the Assessment: `advance_assessment`, the activities it
+ * opens, and preparing one's kit (equip, slot_technique, use_item).
  */
+import { advanceAssessment } from '../narrative/assessment.ts';
+import { choose, endDialogue } from '../narrative/dialogue.ts';
 import { endRun, newContext, type EffectContext } from '../rules/context.ts';
 import { applyEffectsTo } from '../rules/effects.ts';
 import { clampVitals } from '../rules/vitals.ts';
@@ -33,13 +38,24 @@ import { scrutinize } from '../scrutiny/scrutinize.ts';
 import { buy, sell } from '../world/merchants.ts';
 import { eavesdrop, talk } from '../world/social.ts';
 
+const IN_DIALOGUE: ReadonlySet<GameCommand['type']> = new Set(['choose', 'end_dialogue', 'abandon_run']);
+const ON_DAY_30: ReadonlySet<GameCommand['type']> = new Set([
+  'advance_assessment',
+  'resolve_minigame',
+  'auto_resolve_minigame',
+  'battle',
+  'equip',
+  'slot_technique',
+  'use_item',
+  'abandon_run',
+]);
+
 export interface ReduceResult {
   readonly run: RunSaveState;
   readonly events: readonly DomainEvent[];
 }
 
 const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
-  choose: 'dialogue choices arrive with the M6 cRPG layer',
   choose_inheritance: 'the Inheritance arrives with M7',
 };
 
@@ -60,6 +76,8 @@ export function denied(run: RunSaveState, reason: string): ReduceResult {
 function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): string | null {
   if (draft.battle && cmd.type !== 'battle' && cmd.type !== 'abandon_run') return 'finish the battle first';
   if (draft.pending && !RESOLVING.has(cmd.type)) return 'finish the current activity first';
+  if (draft.dialogue && !IN_DIALOGUE.has(cmd.type)) return 'finish the conversation first';
+  if (draft.assessment && !ON_DAY_30.has(cmd.type)) return 'Day 30 belongs to the Assessment';
   switch (cmd.type) {
     case 'step':
       return step(draft, ctx, cmd.dir);
@@ -86,6 +104,12 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return null;
     case 'talk':
       return talk(draft, ctx, cmd.npc);
+    case 'choose':
+      return choose(draft, ctx, cmd.choice);
+    case 'end_dialogue':
+      return endDialogue(draft, ctx);
+    case 'advance_assessment':
+      return advanceAssessment(draft, ctx);
     case 'eavesdrop':
       return eavesdrop(draft, ctx, cmd.npc);
     case 'accuse':
@@ -98,7 +122,6 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return buy(draft, ctx, cmd.merchant, cmd.index);
     case 'sell':
       return sell(draft, ctx, cmd.merchant, cmd.item);
-    case 'choose':
     case 'choose_inheritance':
       return NOT_YET[cmd.type] ?? 'not available yet';
     default: {

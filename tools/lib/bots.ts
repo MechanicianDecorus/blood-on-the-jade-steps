@@ -28,7 +28,7 @@
  * (tools/lib/battleBots.ts) and flee from a fleeable fight below 35% / 15% HP;
  * random plays the uniform-random policy plus the odd malformed command.
  */
-import { M1_STUB_MERIT_CUTOFF, Rng } from '../../src/core/index.ts';
+import { Rng } from '../../src/core/index.ts';
 import type { ContentDB, GameCommand, PerceivedRun } from '../../src/core/index.ts';
 import { FACINGS, STANCES } from '../../src/core/schema/index.ts';
 import { randomPolicy, reader, type BattlePolicy } from './battleBots.ts';
@@ -63,6 +63,11 @@ const MARTIAL_FORMS = 'chore.martial_forms';
 /** Moons whose cultivation bonus tempts the greedy bot into a Deep Draw (docs/03 §1.2). */
 const BRIGHT_MOONS: ReadonlySet<string> = new Set(['waxing_gibbous', 'full', 'waning_gibbous']);
 const GREED_CHANCE = 0.1;
+/**
+ * The net merit a bot banks before it stops working chores: the Assessment scores merit 1:1
+ * beside steps, duels, layer and endorsements, and the 3rd seat sits near 1,300 (docs/03 §5.5).
+ */
+export const MERIT_TARGET = 500;
 
 const chore = (content: ContentDB, first?: string): GameCommand[] =>
   [...content.chores.all]
@@ -131,7 +136,7 @@ export const cautious: Bot = (v, rng, content) => {
     const reading = study(v, content);
     if (reading.length > 0) return [...reading, ...chore(content), TRAIN, REST];
   }
-  if (daytime(v) && v.merit.net < M1_STUB_MERIT_CUTOFF + 50) {
+  if (daytime(v) && v.merit.net < MERIT_TARGET) {
     const first = v.calendar.timeSlot === 'morning' ? MARTIAL_FORMS : undefined;
     return [...chore(content, first), TRAIN, REST];
   }
@@ -154,7 +159,7 @@ export const greedy: Bot = (v, rng, content) => {
   if (pill && a.toxicity < 60) out.push({ type: 'use_item', item: pill.id });
   if (canBreakThrough(v)) out.push(BREAKTHROUGH);
   if (v.calendar.timeSlot === 'morning' && hpShare(v) >= 0.7 && a.injury < 2) out.push(...expedition(content));
-  if (v.calendar.timeSlot === 'afternoon' && v.merit.net < M1_STUB_MERIT_CUTOFF + 100) out.push(...chore(content));
+  if (v.calendar.timeSlot === 'afternoon' && v.merit.net < MERIT_TARGET + 50) out.push(...chore(content));
   if (v.calendar.timeSlot === 'night' && !pill) out.push(...refine(v, content));
   out.push(TRAIN, REST);
   return out;

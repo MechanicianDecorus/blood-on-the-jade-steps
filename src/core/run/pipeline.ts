@@ -10,16 +10,21 @@
  *   2. covert acts land (core/rivals/sabotage.ts): the sect may catch the
  *      actor, else the effect applies; a stakeout kept this slot then watches
  *   3. if the next slot is Dawn: daily ticks (SetbackDef `natural_decay`
- *      cures, e.g. toxicity −5; quest timers arrive M6)
+ *      cures, e.g. toxicity −5)
  *   4. slot += 1; lapsed sabotage and bribes drop; on a new day the markets
  *      that are due restock (core/world/merchants.ts); schedules resolve
  *      into `world.present` (core/world/schedules.ts; Qiyu windows M7)
  *   5. world.slotKeys = []; emit day_began (on Dawn), then slot_advanced
- *   6. slot === ASSESSMENT_FIRST_SLOT → the Day 30 Assessment (M1 stub)
+ *   6. quests: on a new day, open quests past their deadline fail; then every
+ *      open quest follows its `next[]` (core/narrative/quests.ts)
+ *   7. slot === ASSESSMENT_FIRST_SLOT → the Day 30 Assessment opens
+ *      (core/narrative/assessment.ts)
  */
 import { advanceCalendar, nextSlot } from '../calendar/advance.ts';
 import { moonPhaseOf } from '../calendar/time.ts';
 import { ASSESSMENT_FIRST_SLOT } from '../constants.ts';
+import { beginAssessment } from '../narrative/assessment.ts';
+import { advanceQuests, resolveDeadlines } from '../narrative/quests.ts';
 import { emit, type EffectContext } from '../rules/context.ts';
 import { applyCure } from '../rules/setbacks.ts';
 import type { RunSaveState, SlotActivity } from '../schema/index.ts';
@@ -29,7 +34,6 @@ import { rivalsAct } from '../rivals/simulate.ts';
 import { resolveStakeout } from '../rivals/stakeout.ts';
 import { restockMerchants } from '../world/merchants.ts';
 import { resolveSchedules } from '../world/schedules.ts';
-import { runStubAssessment } from './assessmentStub.ts';
 import { weatherOn } from './selectors.ts';
 
 export function recordActivity(draft: RunSaveState, activity: SlotActivity | null): void {
@@ -72,5 +76,7 @@ export function endSlot(draft: RunSaveState, ctx: EffectContext, activity: SlotA
     emit(ctx, { type: 'day_began', day: step.day, moon: moonPhaseOf(step.day), weather: weatherOn(draft, step.day) });
   }
   emit(ctx, { type: 'slot_advanced', from: step.from, to: step.to, day: step.day, timeSlot: step.timeSlot });
-  if (step.to === ASSESSMENT_FIRST_SLOT) runStubAssessment(draft, ctx);
+  if (step.newDay) resolveDeadlines(draft, ctx);
+  advanceQuests(draft, ctx);
+  if (step.to === ASSESSMENT_FIRST_SLOT) beginAssessment(draft, ctx);
 }

@@ -2,7 +2,9 @@
  * A test-only "sect explorer" (docs/08 M5 gate: the Perception Firewall
  * property). It plays the free actions of the Living Sect at random: buying,
  * selling, looks at wares, things, sites, traces and rivals' weapons,
- * appraisals, eavesdrops and accusations. It ends each slot with a rest, a
+ * appraisals, eavesdrops and accusations, and (M6) conversations: it talks to
+ * whoever is near and answers at random until the talk closes (a choice that
+ * opens a fight or a session ends the exploration). It ends each slot with a rest, a
  * stakeout or a chore. It walks by `devTeleport`, so every reachable person and
  * place gets visited within a few slots.
  *
@@ -11,13 +13,16 @@
  */
 import { Rng } from '../../src/core/rng/prng';
 import { devTeleport } from '../../src/core/run/devTools';
+import { choiceEnabled, choiceVisible } from '../../src/core/narrative/dialogue';
 import { reduce } from '../../src/core/run/reduce';
 import type { DomainEvent, GameCommand, NpcId, RunSaveState, TilePos, ZoneId } from '../../src/core/schema';
 import { cloneJson } from '../../src/core/util/json';
 import { findInteractable } from '../../src/core/world/zones';
 import { content } from './run';
 
-export const FREE_ACTIONS = ['buy', 'sell', 'look_stock', 'look_item', 'appraise', 'look_site', 'look_trace', 'eavesdrop', 'look_weapon', 'accuse'] as const;
+export const FREE_ACTIONS = ['buy', 'sell', 'look_stock', 'look_item', 'appraise', 'look_site', 'look_trace', 'eavesdrop', 'look_weapon', 'accuse', 'talk'] as const;
+/** Most answers a conversation gets before the explorer walks away. */
+const MAX_ANSWERS = 6;
 export type FreeAction = (typeof FREE_ACTIONS)[number];
 
 const SITES = [...new Set(Object.values(content.sabotage).map((s) => s.site))];
@@ -25,7 +30,7 @@ const QUIET_CHORES = content.chores.all.filter((c) => !c.minigame);
 const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
 
 export interface Step {
-  readonly action: FreeAction | 'rest' | 'stakeout' | 'chore';
+  readonly action: FreeAction | 'answer' | 'rest' | 'stakeout' | 'chore';
   readonly cmd: GameCommand;
   readonly before: RunSaveState;
   readonly run: RunSaveState;
@@ -103,7 +108,12 @@ function plan(run: RunSaveState, action: FreeAction, rng: Rng): [RunSaveState, G
       if (!npc || !item || !at) return null;
       const funded = cloneJson(at);
       funded.inventory.spiritStones = Math.max(funded.inventory.spiritStones, 80);
-      return [funded, { type: 'request_appraisal', appraiser: npc, item: item.id, payWith: rng.chance(0.85) ? 'spirit_stones' : 'favor' }];
+      // Pill Master Ouyang takes only a favor (docs/06 §4.3): keep one owed, as the purse is kept full.
+      const fee = content.npcs.find(npc)?.appraiser;
+      const favorOnly = fee !== undefined && fee.feeSpiritStones <= 0;
+      if (favorOnly) funded.social.favors[npc] = Math.max(funded.social.favors[npc] ?? 0, fee.feeFavor);
+      const payWith = favorOnly || rng.chance(0.15) ? 'favor' : 'spirit_stones';
+      return [funded, { type: 'request_appraisal', appraiser: npc, item: item.id, payWith }];
     }
     case 'look_site':
     case 'look_trace': {
@@ -126,6 +136,15 @@ function plan(run: RunSaveState, action: FreeAction, rng: Rng): [RunSaveState, G
       const npc = pick(rng, present(run, (id) => id in run.rivals));
       const at = npc && nearNpc(run, npc, 1, rng);
       return npc && at ? [at, { type: 'scrutinize', target: { kind: 'opponent_weapon', opponent: npc } }] : null;
+    }
+    case 'talk': {
+      const p = pick(rng, run.world.present.filter((x) => content.dialogues.find(content.npcs.get(x.npc).dialogue)));
+      const at = p && near(run, p.zone, p.at, 1, rng);
+      if (!p || !at) return null;
+      // Purse and debts eased, so paid lines and favor talk get exercised too.
+      const funded = cloneJson(at);
+      funded.inventory.spiritStones = Math.max(funded.inventory.spiritStones, 60);
+      return [funded, { type: 'talk', npc: p.npc }];
     }
     case 'accuse': {
       const t = pick(rng, run.world.traces.filter((x) => (x.discovered || x.suspected) && !x.spent));
@@ -159,6 +178,27 @@ function endSlot(run: RunSaveState, rng: Rng): Step {
   return apply(run, 'rest', REST);
 }
 
+/** Answer an open conversation at random (visible, enabled choices; else walk away). */
+function converse(start: RunSaveState, rng: Rng, observe: (step: Step) => void): RunSaveState {
+  let run = start;
+  for (let i = 0; i < MAX_ANSWERS && run.dialogue && !run.battle && !run.pending && !run.ended; i++) {
+    const tree = content.dialogues.get(run.dialogue.tree);
+    const choices = (tree.nodes[run.dialogue.node]?.choices ?? []).filter(
+      (c) => choiceVisible(run, { content }, c) && choiceEnabled(run, { content }, c),
+    );
+    const c = pick(rng, choices);
+    const step = apply(run, 'answer', c ? { type: 'choose', choice: c.id } : { type: 'end_dialogue' });
+    observe(step);
+    run = step.run;
+  }
+  if (run.dialogue) {
+    const step = apply(run, 'answer', { type: 'end_dialogue' });
+    observe(step);
+    run = step.run;
+  }
+  return run;
+}
+
 /**
  * Explore `slots` slots of a fresh run of `seed`, calling `observe` after
  * every command (applied or denied). Stops early if a battle or session opens.
@@ -174,6 +214,8 @@ export function explore(start: RunSaveState, slots: number, observe: (step: Step
       const step = apply(planned[0], action, planned[1]);
       observe(step);
       run = step.run;
+      if (run.dialogue) run = converse(run, rng, observe);
+      if (run.ended || run.pending || run.battle) return run;
     }
     const step = endSlot(run, rng);
     observe(step);

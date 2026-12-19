@@ -23,6 +23,8 @@ import { applyModifiers, collectModifiers } from './modifiers.ts';
 
 /** Toxic Collapse (docs/04 §6.3). */
 export const TOXIC_COLLAPSE = { resetTo: 80, injury: 2, qiDeviation: 1 } as const;
+/** The Pill-Poisoned Orphan's body has survived one collapse already: the first is shrugged off (docs/06 §2.4). */
+export const TOXIC_WARD = 'flag.toxic_ward' as const;
 
 export function applySetback(
   draft: RunSaveState,
@@ -82,7 +84,10 @@ export function applySetback(
   draft.stats.setbacksSuffered += 1;
   emit(ctx, { type: 'setback', setback: kind, amount: applied, cause });
 
-  if (kind === 'pill_toxicity' && a.toxicity >= TOXICITY_MAX) {
+  if (kind === 'pill_toxicity' && a.toxicity >= TOXICITY_MAX && draft.world.flags.includes(TOXIC_WARD)) {
+    a.toxicity = TOXIC_COLLAPSE.resetTo;
+    draft.world.flags = draft.world.flags.filter((f) => f !== TOXIC_WARD);
+  } else if (kind === 'pill_toxicity' && a.toxicity >= TOXICITY_MAX) {
     a.toxicity = TOXIC_COLLAPSE.resetTo;
     applySetback(draft, ctx, 'injury', TOXIC_COLLAPSE.injury, 'toxic collapse');
     applySetback(draft, ctx, 'qi_deviation', TOXIC_COLLAPSE.qiDeviation, 'toxic collapse');

@@ -79,6 +79,7 @@ export function doChore(draft: RunSaveState, ctx: EffectContext, choreId: ChoreI
   const effects: Effect[] = [{ kind: 'merit', delta: outcome.merit, reason: def.name }];
   if (def.skill) effects.push({ kind: 'skill_xp', skill: def.skill, amount: def.skillXp });
   if (outcome.mishap && def.risk) effects.push(...def.risk);
+  if (def.effects) effects.push(...def.effects);
   applyEffectsTo(draft, effects, ctx);
   rumor(draft, ctx, def.rumorChance);
   uncover(draft, ctx, def);

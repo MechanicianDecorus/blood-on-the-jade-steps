@@ -19,11 +19,25 @@
  *                                   deceived look from an honest one)
  *   battle                        → perceiveBattle.ts: shown telegraphs only,
  *                                   never DeclaredIntent.intent (M3)
+ *   dialogue, quests, factions,   → perceiveNarrative.ts (M6): visible choices with
+ *   assessment                      reasons and odds, the told whisper; the journal;
+ *                                   ranks and endorsements; Day 30 as announced
+ *                                   (never the forged total or entry count)
  */
 import { moonPhaseOf } from '../calendar/time.ts';
 import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts';
 import { cloneJson as copy } from '../util/json.ts';
 import { perceiveBattle, type PerceivedBattle } from './perceiveBattle.ts';
+import {
+  perceiveAssessment,
+  perceiveDialogue,
+  perceiveFactions,
+  perceiveJournal,
+  type PerceivedAssessment,
+  type PerceivedDialogue,
+  type PerceivedFaction,
+  type PerceivedQuest,
+} from './perceiveNarrative.ts';
 import {
   perceiveLooks,
   perceiveMarkets,
@@ -135,6 +149,13 @@ export interface PerceivedRun {
   readonly inBattle: boolean;
   /** The battle through the firewall: shown telegraphs only (perceiveBattle.ts). */
   readonly battle: PerceivedBattle | null;
+  /** The conversation in progress (M6): it holds every other command until it closes. */
+  readonly dialogue: PerceivedDialogue | null;
+  /** Started quests, in content order (M6). */
+  readonly journal: readonly PerceivedQuest[];
+  readonly factions: readonly PerceivedFaction[];
+  /** Day 30 (M6): null until the Assessment dawns. */
+  readonly assessment: PerceivedAssessment | null;
   readonly stats: Omit<RunSaveState['stats'], 'timesDeceived'> & { readonly timesDeceived: number | null };
   readonly ended: RunSaveState['ended'];
 }
@@ -256,10 +277,14 @@ export function perceiveRun(run: RunSaveState, content: ContentDB): PerceivedRun
     pending: perceivePending(run),
     inBattle: run.battle !== null,
     battle: perceiveBattle(run, content),
+    dialogue: perceiveDialogue(run, content),
+    journal: perceiveJournal(run, content),
+    factions: perceiveFactions(run, content),
+    assessment: perceiveAssessment(run, content),
     stats: { ...copy(run.stats), timesDeceived: run.ended ? run.stats.timesDeceived : null },
     ended: copy(run.ended),
   };
 }
 
-export { perceiveBattle };
-export type { PerceivedBattle };
+export { perceiveAssessment, perceiveBattle, perceiveDialogue, perceiveFactions, perceiveJournal };
+export type { PerceivedAssessment, PerceivedBattle, PerceivedDialogue, PerceivedFaction, PerceivedQuest };
