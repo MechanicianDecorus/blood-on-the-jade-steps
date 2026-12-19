@@ -132,8 +132,11 @@ export type MinigameInput =
 
 export type MinigameContext =
   | { readonly kind: 'qi_gathering' }
-  /** As the Martial Forms chore, merit is paid too. */
-  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null }
+  /**
+   * As the Martial Forms chore, merit is paid too. `ascent`: the final hold of the
+   * Jade Steps on Day 30 (docs/06 §7.3): every prompt a hold, no tempering paid.
+   */
+  | { readonly kind: 'body_tempering'; readonly chore: ChoreId | null; readonly ascent?: boolean }
   /** `herbs[i]` is the instance used for `RecipeDef.herbs[i]`. */
   | { readonly kind: 'pill_refining'; readonly recipe: RecipeId; readonly herbs: readonly ItemInstanceId[] }
   | {

@@ -43,7 +43,8 @@ describe('collectModifiers', () => {
     );
     const mods = collectModifiers(run, content);
     expect(applyModifiers(0, mods, { kind: 'skill', skill: 'alchemy' })).toBe(10);
-    expect(applyModifiers(0, mods, { kind: 'scrutiny', domain: 'alchemical' })).toBe(15);
+    // Keen Nose +15, and the Fallen Apothecary's Pill Pavilion standing (−20) reads Suspected Poisoner (−5).
+    expect(applyModifiers(0, mods, { kind: 'scrutiny', domain: 'alchemical' })).toBe(10);
     expect(applyModifiers(10, mods, { kind: 'standing_gain', faction: 'stewardry' })).toBe(5);
   });
 
@@ -98,7 +99,7 @@ describe('collectModifiers', () => {
         { kind: 'merit_gain' },
         100,
       );
-    expect(at(-60)).toBe(100); // below every rank
+    expect(at(-60)).toBeCloseTo(90, 10); // below every rank, the lowest still holds
     expect(at(-50)).toBeCloseTo(90, 10);
     expect(at(0)).toBe(100);
     expect(at(30)).toBe(100); // Reliable Hand: price perk only

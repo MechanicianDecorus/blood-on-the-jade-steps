@@ -9,6 +9,10 @@
  * and drops the player into their zone. Before a run exists the calendar shows
  * the M0 preview slot. Since M5 the diorama carries the sect's folk and the
  * suspicion shimmer (ui/bridge/world.ts), and the HUD the sect's panels.
+ * Since M6 "Enter the Sect" opens the creation screens when no run is live
+ * (ui/creation); the run panel keeps the dev quick-start. On Day 30 the
+ * Assessment screen (ui/assessment) replaces the free-roam HUD over the
+ * mountain gate, where the Jade Steps climb, with no one walking it.
  */
 import { useCallback, useMemo } from 'react';
 import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
@@ -18,10 +22,12 @@ import { SceneDirector, type BattleStage } from '../engine/SceneDirector.tsx';
 import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
 import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
+import { AssessmentOverlay } from './assessment/AssessmentOverlay.tsx';
 import { BattleHud } from './combat/BattleHud.tsx';
+import { CreationFlow } from './creation/CreationFlow.tsx';
+import { useCreationStore } from './creation/creationStore.ts';
 import { useBattleStage } from './combat/useBattleStage.ts';
 import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
-import { devCreation } from './devRun.ts';
 import { MinigameOverlay } from './minigames/MinigameOverlay.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { usePanelStore } from './sect/panelStore.ts';
@@ -39,14 +45,21 @@ const OMENS = [
 
 /** The title backdrop: the courtyard, empty. */
 export const TITLE_ZONE: ZoneId = 'zone.outer_courtyard';
+/** Day 30's backdrop between duels: the gate where the Jade Steps climb. */
+export const CEREMONY_ZONE: ZoneId = 'zone.mountain_gate';
 
-/** Starts the dev quick-start run if there is none, then walks into the diorama. */
+/** Resumes a live run into the diorama; with none, opens the creation screens (M6). */
 export function enterSect(): void {
   const game = gameStore.getState();
-  if (!game.run || game.run.ended) game.newRun(devCreation(useAppStore.getState().seed));
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  if (!game.run || game.run.ended) {
+    useCreationStore.getState().begin(useAppStore.getState().seed);
+    useAppStore.getState().setScene('creation');
+    return;
+  }
   useAppStore.getState().setScene('diorama');
 }
+
 
 export function App() {
   const seed = useAppStore((s) => s.seed);
@@ -61,8 +74,10 @@ export function App() {
   const exploring = scene === 'diorama' && view !== null;
   const fight = useBattleStage(frozen);
   const fighting = exploring && fight !== null;
+  const ceremony = exploring && !fighting && view.assessment !== null;
+  const roaming = exploring && !fighting && !ceremony;
   const battleShot = useAppStore((s) => s.battleShot);
-  useDioramaControls(exploring && !fighting);
+  useDioramaControls(roaming && view.dialogue === null);
   const arena = fight ? MANIFEST.arenas[fight.battle.arena] : undefined;
   const stage = useMemo<BattleStage | null>(
     () => (fighting && fight && arena ? { battle: fight.battle, arena, batch: fight.batch, shot: battleShot } : null),
@@ -70,16 +85,17 @@ export function App() {
   );
 
   const slot = view?.calendar.slot ?? previewSlot;
-  const zone = (exploring ? gameContent.zones.find(view.world.location.zone) : undefined) ?? gameContent.zones.get(TITLE_ZONE);
-  const location = exploring ? { tile: view.world.location.tile, facing: view.world.location.facing } : null;
+  const zone =
+    (ceremony ? gameContent.zones.find(CEREMONY_ZONE) : exploring ? gameContent.zones.find(view.world.location.zone) : undefined) ?? gameContent.zones.get(TITLE_ZONE);
+  const location = roaming ? { tile: view.world.location.tile, facing: view.world.location.facing } : null;
   const weather = weatherOverride ?? view?.calendar.weather ?? 'clear';
   const pose = view?.pending?.kind === 'minigame' && view.pending.activity === 'cultivate' ? 'meditate' : 'auto';
   const examine = useCallback((id: string) => {
     if (id.startsWith('npc.')) usePanelStore.getState().open({ kind: 'npc', npc: id as `npc.${string}` });
     else gameStore.getState().dispatch({ type: 'interact', target: id as `obj.${string}` });
   }, []);
-  const folk = exploring ? folkSpecs(view) : undefined;
-  const shimmer = exploring ? shimmerSubjects(view) : undefined;
+  const folk = roaming ? folkSpecs(view) : undefined;
+  const shimmer = roaming ? shimmerSubjects(view) : undefined;
 
   return (
     <div className={styles.root}>
@@ -101,8 +117,12 @@ export function App() {
       </div>
       {fighting && fight ? (
         <BattleHud stage={fight} />
+      ) : ceremony ? (
+        view.pending?.kind !== 'minigame' && <AssessmentOverlay />
       ) : exploring ? (
         <DioramaHud frozen={frozen} />
+      ) : scene === 'creation' ? (
+        <CreationFlow />
       ) : (
         <>
           <header className={styles.title}>
@@ -110,7 +130,7 @@ export function App() {
             <h1 data-testid="title">Blood on the Jade Steps</h1>
             <p className={styles.tagline}>Thirty days. Three seats. Every pill a possible poison.</p>
             <button type="button" className={styles.enter} onClick={enterSect} data-testid="enter-sect">
-              Enter the Sect
+              {view && !view.ended ? 'Return to the Sect' : 'Enter the Sect'}
             </button>
           </header>
           <aside className={styles.hud} data-testid="hud">
@@ -127,7 +147,7 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 5
+              seed <code>{seed}</code> · Milestone 6
             </div>
           </aside>
         </>

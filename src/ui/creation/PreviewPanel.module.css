@@ -1,0 +1,97 @@
+/* The creation screens' live preview (docs/06 §2): the disciple the draft would make. */
+.preview {
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: rgba(27, 26, 34, 0.94);
+  border: 1px solid rgba(201, 162, 74, 0.45);
+  border-radius: 3px;
+}
+
+.preview > .sub:first-child {
+  margin-top: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.stats div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.stats dt {
+  color: #b9ad8c;
+}
+
+.stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.standings li {
+  display: grid;
+  grid-template-columns: 50px 1fr 36px;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.standings small {
+  display: block;
+  color: #8d8576;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.fhanzi {
+  color: #c9a24a;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.pos,
+.neg,
+.zero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos {
+  color: #9fd6bf;
+}
+
+.neg {
+  color: #e08a7a;
+}
+
+.small {
+  margin: 8px 0 0;
+  color: #b9ad8c;
+  font-size: 12px;
+}
+
+.sub {
+  margin: 12px 0 6px;
+  color: #c9a24a;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: #8d8576;
+  font-style: italic;
+}

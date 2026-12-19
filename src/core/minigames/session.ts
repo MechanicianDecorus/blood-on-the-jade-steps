@@ -18,6 +18,7 @@ import { deriveState } from '../rng/prng.ts';
 import { applyModifiers, collectModifiers } from '../rules/modifiers.ts';
 import type {
   ContentDB,
+  Grade,
   MinigameInput,
   MinigameKind,
   MinigameParam,
@@ -198,9 +199,9 @@ export function replaySession(
  * The Practiced Routine (docs/04 §3.4): the pending session's result at
  * `autoResolve.yields` without playing it. No catastrophe, no S-perk.
  */
-export function routineResult(run: RunSaveState, content: ContentDB): MinigameResult | string {
+export function routineResult(run: RunSaveState, content: ContentDB, grade?: Grade): MinigameResult | string {
   const opened = openSession(run, content);
   if (typeof opened === 'string') return opened;
   const def = content.minigames.get(opened.kind);
-  return SIMS[opened.kind].result(opened.state, run, content, def.autoResolve.yields);
+  return SIMS[opened.kind].result(opened.state, run, content, grade ?? def.autoResolve.yields);
 }

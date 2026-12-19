@@ -17,6 +17,9 @@
  *               the world gains present/sabotage/bribes/stakeout/looked; every
  *               appraisal gains `suspected: []`; a pending expedition gains
  *               `ambush: null`.
+ *   3 → 4 (M6)  the cRPG layer: the run gains `dialogue: null` (no conversation
+ *               open) and `assessment: null` (Day 30 not begun); a recorded
+ *               Assessment result marks every entry `eligible: true`.
  */
 import { META_SCHEMA_VERSION, RUN_SCHEMA_VERSION } from '../constants.ts';
 import { MINIGAME_KINDS } from '../schema/index.ts';
@@ -69,6 +72,18 @@ export const RUN_MIGRATIONS: MigrationTable = {
     let pending = old.pending;
     if (isRecord(pending) && pending.kind === 'expedition') pending = { ambush: null, ...pending };
     return { ...old, inventory, rivals, world, pending, schemaVersion: 3 };
+  },
+  3: (old) => {
+    let ended = old.ended;
+    if (isRecord(ended) && isRecord(ended.assessment) && Array.isArray(ended.assessment.entries))
+      ended = {
+        ...ended,
+        assessment: {
+          ...ended.assessment,
+          entries: ended.assessment.entries.map((e) => (isRecord(e) ? { eligible: true, ...e } : e)),
+        },
+      };
+    return { ...old, dialogue: null, assessment: null, ended, schemaVersion: 4 };
   },
 };
 export const META_MIGRATIONS: MigrationTable = {};

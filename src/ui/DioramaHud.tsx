@@ -3,7 +3,8 @@
  * The free-roam HUD (docs/08 M2, docs/02 §7): a zone plaque with the day, slot,
  * moon and weather; the examine toast; the rest control that advances the
  * slot (⧗); sound; a fold-out of the M1 activity panel; and the black fade
- * that covers a zone change. The ink labels themselves live in the engine
+ * that covers a zone change. Since M6 a conversation (ui/narrative) hides the
+ * dock and swaps the key hint, and journal entries and Fate Tags toast. The ink labels themselves live in the engine
  * overlay. Reads the perceived run only; writes only through `dispatch`.
  */
 import { useEffect } from 'react';
@@ -12,6 +13,7 @@ import type { DomainEvent, GameCommand, Weather } from '../core/schema/index.ts'
 import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
 import { RunPanel } from './RunPanel.tsx';
+import { DialogueBox } from './narrative/DialogueBox.tsx';
 import { SectOverlay } from './sect/SectOverlay.tsx';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 import { examineAhead } from './useDioramaControls.ts';
@@ -36,12 +38,19 @@ const WEATHER_LABEL: Readonly<Record<Weather, string>> = {
 };
 
 const TOAST_MS = 3600;
+const WALK_HINT = 'WASD / arrows walk · E or Space examine or speak · J journal · M sound · click a label or a name · Esc closes';
+const TALK_HINT = '1–9 or click to answer · Esc walks away';
 const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
 
-/** Examines and refusals become the toast. */
+/** Examines, refusals, a turned journal page and a Fate Tag become the toast. */
 export function toastFor(e: DomainEvent): { title: string; text: string; seal: boolean } | null {
   if (e.type === 'examined') return { title: e.name, text: e.available ? e.text : `${e.text} (not now)`, seal: e.consumesSlot };
   if (e.type === 'denied') return { title: '', text: e.reason, seal: false };
+  if (e.type === 'quest') return { title: 'Journal', text: `${gameContent.quests.find(e.quest)?.name ?? e.quest}: a new entry (J).`, seal: false };
+  if (e.type === 'fate_tag') {
+    const def = gameContent.fateTags.find(e.tag);
+    return { title: `Fate: ${def?.name ?? e.tag}`, text: def?.description ?? '', seal: false };
+  }
   return null;
 }
 
@@ -77,6 +86,7 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
 
   if (!view) return null;
   const { calendar, pending, ended } = view;
+  const talking = view.dialogue !== null;
   const zone = gameContent.zones.find(view.world.location.zone);
   const weather = weatherOverride ?? calendar.weather;
   const dispatch = (cmd: GameCommand) => () => void gameStore.getState().dispatch(cmd);
@@ -110,43 +120,46 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
         </div>
       )}
 
-      <aside className={styles.dock} data-testid="dock">
-        <div className={styles.actions}>
-          {ended ? (
-            <span className={styles.muted}>The month is over.</span>
-          ) : pending?.kind === 'minigame' ? (
-            <span className={styles.muted}>A session is open.</span>
-          ) : pending ? (
-            <span className={styles.muted}>An activity is under way.</span>
-          ) : (
-            <button
-              type="button"
-              className={styles.button}
-              onClick={dispatch(REST)}
-              title="Rest until the next slot (advances time)"
-              data-testid="advance-slot"
-            >
-              Rest ⧗
+      {!talking && (
+        <aside className={styles.dock} data-testid="dock">
+          <div className={styles.actions}>
+            {ended ? (
+              <span className={styles.muted}>The month is over.</span>
+            ) : pending?.kind === 'minigame' ? (
+              <span className={styles.muted}>A session is open.</span>
+            ) : pending ? (
+              <span className={styles.muted}>An activity is under way.</span>
+            ) : (
+              <button
+                type="button"
+                className={styles.button}
+                onClick={dispatch(REST)}
+                title="Rest until the next slot (advances time)"
+                data-testid="advance-slot"
+              >
+                Rest ⧗
+              </button>
+            )}
+            <button type="button" className={styles.ghost} onClick={examineAhead} title="Examine (E / Space)">
+              Examine
             </button>
-          )}
-          <button type="button" className={styles.ghost} onClick={examineAhead} title="Examine (E / Space)">
-            Examine
-          </button>
-          <button type="button" className={styles.ghost} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="sound">
-            {muted ? 'Sound off' : 'Sound on'}
-          </button>
-          <button type="button" className={styles.ghost} onClick={() => setScene('title')}>
-            Title
-          </button>
-        </div>
-        <details className={styles.drawer}>
-          <summary>Activities &amp; status</summary>
-          <RunPanel />
-        </details>
-      </aside>
+            <button type="button" className={styles.ghost} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="sound">
+              {muted ? 'Sound off' : 'Sound on'}
+            </button>
+            <button type="button" className={styles.ghost} onClick={() => setScene('title')}>
+              Title
+            </button>
+          </div>
+          <details className={styles.drawer}>
+            <summary>Activities &amp; status</summary>
+            <RunPanel />
+          </details>
+        </aside>
+      )}
 
       <SectOverlay />
-      <footer className={styles.hint}>WASD / arrows walk · E or Space examine or speak · M sound · click a label or a name · Esc closes</footer>
+      <DialogueBox />
+      <footer className={styles.hint}>{talking ? TALK_HINT : WALK_HINT}</footer>
     </>
   );
 }

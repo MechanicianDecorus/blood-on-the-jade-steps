@@ -14,6 +14,7 @@ import type { CombatEnv } from '../combat/env.ts';
 import { activePlayer, castTechnique, endPlayerTurn, playerCommand, useBeltEffects } from '../combat/player.ts';
 import { combatant, protagonist } from '../combat/stats.ts';
 import { runUntilInput } from '../combat/turn.ts';
+import { recordDuel } from '../narrative/assessmentHooks.ts';
 import { emit, endRun, roll, type EffectContext } from '../rules/context.ts';
 import { consumeInstance } from '../rules/inventory.ts';
 import type { BattleCommand, BattleState, Effect, EncounterId, RunSaveState, SlotActivity } from '../schema/index.ts';
@@ -119,6 +120,8 @@ function finishBattle(draft: RunSaveState, ctx: EffectContext, apply: ApplyEffec
 
 /** What the battle interrupted: a formal spar closes its slot; an expedition resumes or ends. */
 function continueAfter(draft: RunSaveState, ctx: EffectContext, closes: SlotActivity | null, outcome: 'victory' | 'defeat' | 'fled'): void {
+  // An Assessment duel hands its match back to the bracket (core/narrative/assessment.ts).
+  if (recordDuel(draft, outcome)) return;
   if (closes) {
     endSlot(draft, ctx, closes);
     return;

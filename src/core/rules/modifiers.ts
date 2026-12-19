@@ -6,7 +6,7 @@
  *   root → traits → fate tags → [active stance + its slotted passive]
  *   → equipped weapon and relics → active setback stages → faction rank perks.
  * Only the highest stage of each setback and the highest rank of each faction
- * (standing ≥ rank.atLeast) apply. Relic modifiers scale with their quality tier
+ * (standing ≥ rank.atLeast; below every rank, the lowest still holds) apply. Relic modifiers scale with their quality tier
  * (docs/07 §4: `powerMult` also scales relic magnitude). Collection order does
  * not affect the result: sums and products commute.
  */
@@ -14,6 +14,8 @@ import { assertNever } from '../assert.ts';
 import { activeStage, afflictionValue } from '../character/afflictions.ts';
 import type {
   ContentDB,
+  FactionDef,
+  FactionRankDef,
   ItemInstanceId,
   Modifier,
   ModifierTarget,
@@ -28,6 +30,10 @@ export function sameTarget(a: ModifierTarget, b: ModifierTarget): boolean {
       return b.kind === 'attribute' && a.attribute === b.attribute;
     case 'skill':
       return b.kind === 'skill' && a.skill === b.skill;
+    case 'skill_check':
+      return b.kind === 'skill_check' && a.skill === b.skill;
+    case 'intimidation':
+      return b.kind === a.kind;
     case 'derived':
       return b.kind === 'derived' && a.stat === b.stat;
     case 'scrutiny':
@@ -110,14 +116,23 @@ export function collectModifiers(run: RunSaveState, content: ContentDB, activeSt
 
   for (const def of content.setbacks.all) push(activeStage(def, afflictionValue(ch, def.id))?.modifiers);
 
-  for (const faction of content.factions.all) {
-    const standing = run.social.standing[faction.id];
-    let rank: (typeof faction.ranks)[number] | undefined;
-    for (const r of faction.ranks) if (standing >= r.atLeast && (!rank || r.atLeast > rank.atLeast)) rank = r;
-    push(rank?.perks);
-  }
+  for (const faction of content.factions.all) push(factionRank(faction, run.social.standing[faction.id])?.perks);
 
   return raw.filter((m) => m.when === undefined || evaluateCondition(run, m.when, content));
+}
+
+/**
+ * The rank a standing holds (docs/06 §5): the highest whose `atLeast` it reaches. Below every
+ * rank the lowest still holds, so sinking deeper never washes a disgrace's penalties out.
+ */
+export function factionRank(faction: FactionDef, standing: number): FactionRankDef | null {
+  let rank: FactionRankDef | null = null;
+  let floor: FactionRankDef | null = null;
+  for (const r of faction.ranks) {
+    if (standing >= r.atLeast && (!rank || r.atLeast > rank.atLeast)) rank = r;
+    if (!floor || r.atLeast < floor.atLeast) floor = r;
+  }
+  return rank ?? floor;
 }
 
 /** Convenience: collect, then apply to one target. */

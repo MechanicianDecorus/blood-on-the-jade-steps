@@ -114,6 +114,16 @@ export interface ArenaLighting {
   readonly sunElevationDeg?: number;
   /** Lanterns burn at least this bright (an alley lit at every hour). */
   readonly lanternFloor?: number;
+  /** Pushes the fog back (> 1) for clear mountain air. */
+  readonly fogMult?: number;
+  /** Added to the slot's grade saturation (a crisp, high-key day). */
+  readonly saturation?: number;
+  /**
+   * Lantern bounce without another light: the hemisphere fill leans toward
+   * this colour by `amount` × the lantern level (the ground fully, the sky a
+   * third as much), so a lantern-hung alley glows warm at night.
+   */
+  readonly glow?: { readonly color: Hex; readonly amount: number };
 }
 
 export interface ArenaDef {
@@ -128,6 +138,10 @@ export interface ArenaDef {
   readonly enemySlots: readonly Vec3[];
   readonly shots: { readonly establishing: CameraShot; readonly command: CameraShot; readonly counter: CameraShot };
   readonly lighting?: ArenaLighting;
+  /** Multiplies a terrain kind's texture (jade paving); absent kinds keep their own colour. */
+  readonly tints?: Readonly<Partial<Record<TerrainKind, Hex>>>;
+  /** Something drifting over the stage in one Points draw (falling petals). */
+  readonly drift?: 'petals';
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 

@@ -12,7 +12,7 @@
  *       events()    the stamped event ring buffer; eventSeq() its cursor
  *       dev only:   newRun(overrides?) quick-start · rawRun() the raw save
  *   M2  renderInfo()  { calls, triangles, frames } of the last rendered frame
- *       scene()       'title' | 'diorama'
+ *       scene()       'title' | 'diorama' (since M6 also 'creation')
  *       audio()       { state, muted, voices, sampleRate } of the Web Audio engine
  *       projectTile(x, y)  page pixel of a tile's walking surface in the current
  *                     zone (for pixel probes such as the shadow check)
@@ -33,7 +33,10 @@
  *                   a puzzle move
  *   M5  sect()        the living sect as the UI shows it: the folk in this zone
  *                     (name, tile, doing, eavesdrop), the shimmering subjects and
- *                     the open panel (npc card, trade, activity picker, ledger)
+ *                     the open panel (npc card, trade, activity picker, ledger;
+ *                     since M6 the journal)
+ *   M6  creation()    the creation screens: the step shown, the draft and the
+ *                     validation problems; null outside them
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioStatus } from '../audio/engine.ts';
@@ -62,6 +65,8 @@ import { fighterBoxes, hideFighters, type FighterBox } from '../engine/battle/pr
 import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
 import { audioStatus } from './audio.ts';
 import { selectPerceived, selectPerceivedSession } from './bridge/selectors.ts';
+import { useCreationStore, type CreationStep } from './creation/creationStore.ts';
+import { previewOf } from './creation/preview.ts';
 import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
 import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
@@ -145,6 +150,20 @@ export interface BojsDebugHook {
   minigameInput?(input: MinigameInput | { kind: 'press' | 'release'; key: string }): void;
   /** The living sect as shown: folk, shimmer subjects and the open panel (perceived only). */
   sect(): SectProbe;
+  /** The creation screens: step, draft and validation problems (null outside them). */
+  creation(): CreationProbe | null;
+}
+
+export interface CreationProbe {
+  readonly step: CreationStep;
+  readonly draft: CreationChoices;
+  readonly problems: readonly string[];
+}
+
+function creationProbe(): CreationProbe | null {
+  if (useAppStore.getState().scene !== 'creation') return null;
+  const { step, draft, meta } = useCreationStore.getState();
+  return { step, draft, problems: previewOf(draft, meta, gameContent).problems };
 }
 
 export interface SectProbe {
@@ -193,6 +212,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     fighters: fighterBoxes,
     minigame: minigameProbe,
     sect: sectProbe,
+    creation: creationProbe,
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });

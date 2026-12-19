@@ -199,3 +199,8 @@
   font-size: 11.5px;
   color: #b9ad8c;
 }
+
+/* M6: the journal button sits left of the merit board's. */
+.journalBtn {
+  right: 122px;
+}

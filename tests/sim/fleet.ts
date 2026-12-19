@@ -10,10 +10,10 @@ import { simulateRun, type SimSummary } from '../../tools/lib/sim';
 
 export const FLEET_SEEDS = 1000;
 /**
- * Generous: since M5 a run carries the whole sect (rivals, traces, markets), and three fleets of
- * 1,000 months share the machine with the rest of the suite: about 80–110 s each under `verify`.
+ * Generous: since M5 a run carries the whole sect, and since M6 each month walks, talks and
+ * plays out Day 30; three fleets of 1,000 share the machine with the rest of the suite.
  */
-export const FLEET_TIMEOUT_MS = 300_000;
+export const FLEET_TIMEOUT_MS = 600_000;
 
 export interface FleetReport {
   readonly errors: readonly string[];

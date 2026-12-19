@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { consumesSlot } from '../core/world/zones.ts';
 import type { Facing, MoonPhase, TilePos, TimeSlot, Weather } from '../core/schema/primitives.ts';
 import type { ZoneDef } from '../core/schema/world.ts';
-import { resolveLighting } from './assets/lighting.ts';
+import { resolveLighting, ZONE_LIGHTING } from './assets/lighting.ts';
 import { pixelArt, propDef } from './assets/manifest.ts';
 import { Billboards, createSpriteUniforms, PX } from './diorama/Billboards.tsx';
 import { Folk, type FolkSpec } from './diorama/Folk.tsx';
@@ -106,7 +106,8 @@ export function DioramaScene({
   const water = useMemo(createWaterUniforms, []);
   const sprites = useMemo(createSpriteUniforms, []);
   const flash = useMemo(() => ({ value: 0 }), []);
-  const lighting = useMemo(() => resolveLighting(slot, weather, moon), [slot, weather, moon]);
+  const bend = ZONE_LIGHTING[zone.id];
+  const lighting = useMemo(() => resolveLighting(slot, weather, moon, bend), [slot, weather, moon, bend]);
   const specs = useMemo(() => [...labelSpecs(zone), ...folkLabels(zone, folk)], [zone, folk]);
   const fadeRoot = useRef<THREE.Group>(null);
   const inside = location ? roofOver(zone, location.tile) : null;
@@ -132,7 +133,7 @@ export function DioramaScene({
       {hidden ? null : (
         <>
           <CameraRig focus={focus} bounds={bounds} frozen={frozen} distance={CAMERA_DISTANCE} />
-          <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} />
+          <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} {...(bend ? { arena: bend } : {})} />
           {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} frozen={frozen} /> : null}
           <PostFX lighting={lighting} frozen={frozen} flash={flash} />
         </>

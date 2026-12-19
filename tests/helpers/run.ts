@@ -5,7 +5,8 @@
  */
 import { createMeta } from '../../src/core/meta/profile';
 import { createRun } from '../../src/core/run/createRun';
-import type { CreationChoices, RunSaveState } from '../../src/core/schema';
+import { reduce } from '../../src/core/run/reduce';
+import type { CreationChoices, GameCommand, RunSaveState } from '../../src/core/schema';
 import { cloneJson } from '../../src/core/util/json';
 import { buildContentDB } from '../../src/data';
 
@@ -51,4 +52,34 @@ export function frozenRun(arrange?: (draft: RunSaveState) => void, overrides: Pa
   const draft = draftOf(newRun(overrides));
   arrange?.(draft);
   return deepFreeze(draft);
+}
+
+const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
+
+/** Rest through the month until Day 30 dawns on the Assessment (or the run ends first). */
+export function restToDay30(start: RunSaveState): RunSaveState {
+  let run = start;
+  while (!run.ended && !run.assessment) run = reduce(run, REST, content).run;
+  return run;
+}
+
+/** Play Day 30 out: advance each phase, take the routine hold, wait out each duel. */
+export function playAssessment(start: RunSaveState, cap = 2000): RunSaveState {
+  let run = start;
+  for (let i = 0; i < cap && !run.ended; i++) {
+    const cmd: GameCommand = run.pending
+      ? { type: 'auto_resolve_minigame' }
+      : run.battle
+        ? { type: 'battle', command: { kind: 'wait' } }
+        : { type: 'advance_assessment' };
+    const r = reduce(run, cmd, content);
+    if (r.events.length === 1 && r.events[0]?.type === 'denied') throw new Error(`playAssessment: ${JSON.stringify(r.events[0])}`);
+    run = r.run;
+  }
+  return run;
+}
+
+/** Rest to Day 30, then play the Assessment to the verdict. */
+export function restToVerdict(start: RunSaveState): RunSaveState {
+  return playAssessment(restToDay30(start));
 }

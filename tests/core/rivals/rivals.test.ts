@@ -16,10 +16,9 @@ import { applyModifiers, collectModifiers } from '../../../src/core/rules/modifi
 import { isBribed } from '../../../src/core/scrutiny/appraise';
 import { knowledgeBonus, scrutinyBase } from '../../../src/core/scrutiny/check';
 import type { Candidate, ContentDB, GameCommand, NpcId, RunSaveState } from '../../../src/core/schema';
-import { content, draftOf, newRun } from '../../helpers/run';
+import { content, draftOf, newRun, restToDay30 } from '../../helpers/run';
 import { atSlot, peekCheckRoll, standNear } from '../../helpers/sect';
 
-const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
 const RIVALS = content.rivals.all.map((r) => r.id);
 
 /** Standings in the given order (scores only need to be ordered). */
@@ -87,7 +86,7 @@ describe('chooseTarget (docs/03 §5.1)', () => {
         const draft = draftOf(run);
         for (const id of RIVALS) draft.rivals[id]!.pact = pact;
         run = draft;
-        while (!run.ended) run = reduce(run, REST, content).run;
+        run = restToDay30(run);
         onPlayer += run.world.traces.filter((t) => t.target === 'player').length;
       }
       return onPlayer;

@@ -58,5 +58,6 @@ export function endRun(
   draft.ended = { kind, slot: draft.calendar.slot, cause, assessment };
   draft.pending = null;
   draft.battle = null;
+  draft.dialogue = null;
   emit(ctx, { type: 'run_ended', kind, cause });
 }

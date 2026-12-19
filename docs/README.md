@@ -214,4 +214,11 @@ graph LR
   (five, one of them bribable), a stakeout or an accusation is how the truth comes out, and the Perception
   Firewall holds over 1,000 seeds of exploring. Try `npm run dev` with `?scene=diorama&zone=zone.black_market&slot=3`.
   See docs/08 §3 M5 for what was delivered and its screenshots.
-- Next: **M6: the cRPG layer.**
+- **Milestone 6: the cRPG layer.** Complete. "Enter the Sect" opens creation: four origins (two more sealed
+  behind echoes), a spirit root, attributes, twelve traits, echoes and a seed, with live derived stats. Fifteen
+  dialogue trees carry odds badges, whispers and reasons on closed choices; ten quests, five factions and six
+  Fate Tags fill the Journal (J). Day 30 runs the whole Assessment: the Dawn audit, the Jade Steps with a final
+  hold, a bracket of real duels on the Jade Summit, and the Night verdict. Try `npm run dev` with `?seed=jade-0001`,
+  or `?scene=battle-test&enc=enc.summit_lan` for the summit. See docs/08 §3 M6 for what was delivered and
+  its screenshots.
+- Next: **M7: Qiyu & Samsara.**

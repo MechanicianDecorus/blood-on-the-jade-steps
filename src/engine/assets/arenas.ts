@@ -10,6 +10,7 @@
  * centre is the world origin.
  */
 import type { ArenaId } from '../../core/schema/primitives.ts';
+import { JADE_SUMMIT_PROPS, JADE_SUMMIT_SHOTS, JADE_SUMMIT_STAGE, JADE_SUMMIT_TINTS } from './arenaSummit.ts';
 import type { ArenaDef, ArenaStage, CameraShot, Vec3 } from './schema.ts';
 
 /** Front row then back row; `side` −1 = enemies (left), +1 = allies (right). */
@@ -249,6 +250,21 @@ const LIST: readonly ArenaDef[] = [
     shots: SHOTS,
     lighting: { sunAzimuthDeg: 200, sunElevationDeg: 30, lanternFloor: 0.85 },
     music: 'danger',
+  },
+  {
+    id: 'arena.jade_summit',
+    name: 'The Jade Summit',
+    biome: 'jade_summit',
+    stage: JADE_SUMMIT_STAGE,
+    props: JADE_SUMMIT_PROPS,
+    allySlots: ALLIES,
+    enemySlots: ENEMIES,
+    shots: JADE_SUMMIT_SHOTS,
+    // High, clean sun over the right shoulder; thin mountain air.
+    lighting: { sunAzimuthDeg: 150, sunElevationDeg: 58, fogMult: 1.6, saturation: 0.06 },
+    tints: JADE_SUMMIT_TINTS,
+    drift: 'petals',
+    music: 'boss',
   },
 ];
 

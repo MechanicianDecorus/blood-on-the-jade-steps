@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assertRunInvariants, jsonEqual } from '../../src/core';
 import { deserializeRun, serializeRun } from '../../src/core/persistence/serialize';
+import { reduce } from '../../src/core/run/reduce';
 import { replay, type GoldenReplay } from '../../src/core/run/replay';
 import { buildContentDB } from '../../src/data';
 import { resumeRun, simulateRun } from '../../tools/lib/sim';
@@ -62,5 +63,23 @@ describe('golden replays', () => {
     const { run, summary } = resumeRun(loaded.value, 'cautious', content);
     expect(run.ended).not.toBeNull();
     expect(summary.slot).toBeGreaterThan(half.run.calendar.slot);
+  });
+
+  // M6: sabotage outlives the month (its `until` may be past slot 119), so a
+  // Day 29 autosave was once refused on resume. Every slot of every replay saves.
+  it.each(fixtures)('%s: the run saves and loads at every slot it passes through', (_file, golden) => {
+    const start = replay({ ...golden, commands: [] }, content);
+    if (!start.ok) throw new Error(start.errors.join('; '));
+    let run = start.run;
+    let slot = -1;
+    const refused: string[] = [];
+    for (const cmd of golden.commands) {
+      run = reduce(run, cmd, content).run;
+      if (run.calendar.slot === slot) continue;
+      slot = run.calendar.slot;
+      const loaded = deserializeRun(serializeRun(run));
+      if (!loaded.ok) refused.push(`slot ${slot}: ${loaded.errors.join('; ')}`);
+    }
+    expect(refused).toEqual([]);
   });
 });

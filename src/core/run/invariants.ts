@@ -8,7 +8,8 @@
  * Days 1/30; cultivation (layer range, progress window, bottleneck iff clamped);
  * attribute, skill, affliction, vitals and social ranges; inventory ids, stack
  * quantities and loadout references; the merit ledger balancing to the totals;
- * pending activity and run-end consistency.
+ * pending activity and run-end consistency; (M6) an open dialogue names a real
+ * node, Day 30 is the Assessment (phase by slot, bracket winners, the duel).
  */
 import { InvariantError } from '../assert.ts';
 import { deriveCharacterStats } from '../character/derive.ts';
@@ -23,7 +24,7 @@ import {
 } from '../constants.ts';
 import { isValidRngState } from '../rng/prng.ts';
 import type { ContentDB, RunSaveState } from '../schema/index.ts';
-import { RNG_STREAMS } from '../schema/index.ts';
+import { ASSESSMENT_PHASES, RNG_STREAMS } from '../schema/index.ts';
 import { equippedIds, instanceSeq, maxLayer, netMerit } from './selectors.ts';
 
 const SOCIAL_RANGE = 100;
@@ -41,8 +42,19 @@ export function runInvariantProblems(run: RunSaveState, content: ContentDB): str
   // Calendar.
   const { slot, weather } = run.calendar;
   if (!within(slot, 0, TOTAL_SLOTS - 1)) p(`calendar.slot ${slot} out of range`);
-  if (slot > ASSESSMENT_FIRST_SLOT) p(`calendar.slot ${slot} is past the Assessment`);
-  if (slot === ASSESSMENT_FIRST_SLOT && !run.ended) p('the Assessment slot was reached but the run did not end');
+  if (slot < ASSESSMENT_FIRST_SLOT && run.assessment) p(`the Assessment began early, at slot ${slot}`);
+  if (slot >= ASSESSMENT_FIRST_SLOT && !run.ended && !run.assessment) p('Day 30 dawned without the Assessment');
+  const day30 = run.assessment;
+  if (day30) {
+    const phaseSlot = ASSESSMENT_FIRST_SLOT + ASSESSMENT_PHASES.indexOf(day30.phase);
+    if (slot !== phaseSlot) p(`Assessment phase ${day30.phase} at slot ${slot}`);
+    for (const m of day30.bracket) if (m.winner !== null && m.winner !== m.a && m.winner !== m.b) p(`bracket winner ${m.winner} not in its match`);
+    if (day30.duel !== null && !run.battle && !run.ended) p('an Assessment duel without a battle');
+    if (day30.result && !run.ended) p('the verdict was read but the run did not end');
+  }
+  const d = run.dialogue;
+  if (d && !content.dialogues.find(d.tree)?.nodes[d.node]) p(`dialogue at unknown node ${d.tree}.${d.node}`);
+  if (d && run.ended) p('an ended run still has a dialogue open');
   if (weather.length !== CAMPAIGN_DAYS) p(`weather has ${weather.length} days`);
   if (weather[0] !== 'clear' || weather[CAMPAIGN_DAYS - 1] !== 'clear') p('Days 1 and 30 must be clear');
 

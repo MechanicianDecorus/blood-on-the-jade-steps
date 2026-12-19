@@ -261,6 +261,8 @@ export interface ChoreDef {
   readonly minigame?: 'body_tempering';
   /** Sabotage traces this chore lets the disciple see (`copy_ledgers` → `ledger_forgery`), with a look bonus. */
   readonly uncovers?: { readonly methods: readonly SabotageMethod[]; readonly bonus: number };
+  /** Applied when the chore is done (since M6: the faction that sets it notices, flags for quests). */
+  readonly effects?: readonly Effect[];
 }
 
 // ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────

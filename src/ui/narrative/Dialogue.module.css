@@ -1,0 +1,190 @@
+/* The conversation box (docs/06 §4.4, docs/08 M6): a scroll of ink across the foot of the diorama. */
+.box {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  width: min(820px, calc(100% - 48px));
+  max-height: calc(100% - 140px);
+  padding: 14px 18px 12px 14px;
+  background: linear-gradient(180deg, rgba(31, 29, 38, 0.97), rgba(22, 21, 28, 0.97));
+  color: #efe6cf;
+  border: 1px solid rgba(201, 162, 74, 0.7);
+  border-radius: 3px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+  font: 400 14px/1.5 'Noto Serif', Georgia, serif;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.portrait {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: end center;
+  width: 108px;
+  height: 96px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 70%, rgba(201, 162, 74, 0.22), rgba(14, 13, 19, 0.9));
+  border: 1px solid rgba(201, 162, 74, 0.5);
+  border-radius: 2px;
+}
+
+.portrait canvas {
+  image-rendering: pixelated;
+  max-width: 100%;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.head strong {
+  font-size: 16px;
+}
+
+.title {
+  color: #b9ad8c;
+  font-style: italic;
+  font-size: 12px;
+}
+
+.leave {
+  margin-left: auto;
+  padding: 2px 10px;
+  background: transparent;
+  color: #b9ad8c;
+  border: 1px solid rgba(239, 230, 207, 0.25);
+  border-radius: 2px;
+  font: 12px 'Noto Serif', Georgia, serif;
+  cursor: pointer;
+}
+
+.leave:hover {
+  color: #efe6cf;
+}
+
+.whisper {
+  margin: 8px 0 2px;
+  padding: 5px 10px;
+  border-left: 3px solid;
+  font-size: 13px;
+}
+
+.eye {
+  margin-right: 6px;
+}
+
+.flawed {
+  border-color: #c8463c;
+  background: rgba(200, 70, 60, 0.16);
+  color: #f3c2b6;
+}
+
+.suspicious {
+  border-color: #e6a23a;
+  background: rgba(230, 162, 58, 0.14);
+  color: #f2d7a6;
+}
+
+.genuine {
+  border-color: #6fae92;
+  background: rgba(111, 174, 146, 0.12);
+  color: #c7e6d6;
+}
+
+.passed,
+.failed {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.passed {
+  background: rgba(111, 174, 146, 0.2);
+  color: #9fd6bf;
+}
+
+.failed {
+  background: rgba(200, 70, 60, 0.2);
+  color: #f0a898;
+}
+
+.line {
+  margin: 8px 0 10px;
+  font-size: 15px;
+}
+
+.narration {
+  margin: 8px 0 10px;
+  font-style: italic;
+  color: #d8cba8;
+}
+
+.choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.choice {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  text-align: left;
+  background: rgba(239, 230, 207, 0.04);
+  color: #efe6cf;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  border-color: rgba(201, 162, 74, 0.6);
+  background: rgba(201, 162, 74, 0.12);
+}
+
+.choice:disabled {
+  cursor: not-allowed;
+  color: #8d8576;
+}
+
+.num {
+  margin-right: 8px;
+  color: #c9a24a;
+}
+
+.badge {
+  margin-right: 8px;
+  color: #9fd6bf;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.closes {
+  color: #8d8576;
+  font-size: 12px;
+}
+
+.reason {
+  display: block;
+  margin-left: 22px;
+  color: #c89a7a;
+  font-size: 12px;
+  font-style: italic;
+}

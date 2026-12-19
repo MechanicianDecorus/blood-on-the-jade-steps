@@ -111,12 +111,23 @@ export function bestOutcome(a: ScrutinyOutcome, b: ScrutinyOutcome): ScrutinyOut
 
 // ── Active skill checks (docs/06 §4.4) ───────────────────────────────────────
 
-/** The roll-free part of an active check. */
-export function skillCheckBase(run: RunSaveState, content: ContentDB, check: Pick<SkillCheckDef, 'skill' | 'attribute'>): number {
+/**
+ * The roll-free part of an active check: the docs/06 §4.4 base, then `skill_check`
+ * modifiers of its skill (Silver Tongue) and, for an intimidation, `intimidation`
+ * modifiers (Ruthless).
+ */
+export function skillCheckBase(
+  run: RunSaveState,
+  content: ContentDB,
+  check: Pick<SkillCheckDef, 'skill' | 'attribute' | 'intimidation'>,
+): number {
   const mods = collectModifiers(run, content);
   const attrs = effectiveAttributes(run, mods);
   const attr = check.attribute ? attrs[check.attribute] : 10;
-  return check.skill ? effectiveSkill(run, mods, check.skill) + 2 * (attr - 10) : 3 * attr;
+  let base = check.skill ? effectiveSkill(run, mods, check.skill) + 2 * (attr - 10) : 3 * attr;
+  if (check.skill) base = applyModifiers(base, mods, { kind: 'skill_check', skill: check.skill });
+  if (check.intimidation) base = applyModifiers(base, mods, { kind: 'intimidation' });
+  return Math.round(base);
 }
 
 /** Exact success odds of an active check (the roll is uniform over 21 faces). */

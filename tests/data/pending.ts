@@ -12,24 +12,15 @@
  * M4 authored: item.herb_jade_lotus, item.pill_heart_protecting (src/data/items.ts).
  * M5 authored: the six remaining zones and obj.moon_drinking_pool
  * (src/data/zones/), the sect NPCs and rivals (src/data/npcs.ts, rivalNpcs.ts).
+ * M6 authored: item.key_second_ledger (questItems.ts), the ten quests
+ * (questsRival.ts, questsOrigin.ts), the six origins, twelve traits, six fate
+ * tags and the unlock/memory echoes they name (origins.ts, traits.ts,
+ * fateTags.ts, echoes.ts). What remains is the Drowned Moon's M7 reward line.
  */
 export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
-  // items
-  'item.key_second_ledger',
-  // techniques & manuals
+  // the Drowned Moon's rewards and its Samsara echoes (M7)
   'tech.reflected_moon_counter',
   'manual.drowned_moon_canon',
-  // quests
-  'quest.masters_last_recipe',
-  'quest.whose_scroll',
-  'quest.spiked_blade',
-  // creation & samsara
-  'origin.thunderstruck_woodcutter',
-  'origin.pill_poisoned_orphan',
-  'trait.ledger_eye',
-  'fate.ledger_buyer',
-  'fate.ruthless',
   'echo.drowned_moon_glimpse',
   'echo.moon_inheritor',
-  'echo.ledger_sight',
 ]);

@@ -1,0 +1,83 @@
+/* The Afternoon bracket (docs/06 §7.4): three rounds of match cards. */
+.bracket {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+
+.roundCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.roundName {
+  margin: 0 0 8px;
+  color: #8f866f;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.roundNow {
+  color: #f3dc9a;
+}
+
+.matches {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+.match {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(201, 162, 74, 0.3);
+  border-left: 3px solid rgba(160, 220, 200, 0.45);
+}
+
+.myMatch {
+  border-color: rgba(232, 194, 90, 0.75);
+  border-left-color: #e8c25a;
+}
+
+.seat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vs {
+  margin: 1px 0;
+  color: #6f6857;
+  font-size: 10.5px;
+  font-style: italic;
+}
+
+.tbd {
+  color: #6f6857;
+  font-style: italic;
+}
+
+.won {
+  color: #fff3cf;
+  font-weight: 600;
+}
+
+.lost {
+  color: #7f776a;
+  text-decoration: line-through;
+  text-decoration-color: rgba(192, 57, 43, 0.6);
+}
+
+.meSeat {
+  color: #f3dc9a;
+}
+
+.tick {
+  color: #9fd9b4;
+}

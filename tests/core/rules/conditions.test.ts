@@ -23,6 +23,7 @@ const run = frozenRun((d) => {
   d.rivals['npc.zhao_tiehan']!.exposed = true;
   d.rivals['npc.zhao_tiehan']!.lastAction = 'spar';
   d.carriedEchoes.push('echo.cinnabar_memory');
+  d.rivals['npc.hua_yue']!.pact = 'allied';
 });
 
 /** One TRUE case per variant: adding a Condition kind without a case fails to compile. */
@@ -56,6 +57,8 @@ const TRUE_CASES: { readonly [K in Condition['kind']]: Extract<Condition, { kind
   rival_exposed: { kind: 'rival_exposed', rival: 'npc.zhao_tiehan' },
   rival_action: { kind: 'rival_action', rival: 'npc.zhao_tiehan', actions: ['spar', 'chore'] },
   echo_carried: { kind: 'echo_carried', echo: 'echo.cinnabar_memory' },
+  pact: { kind: 'pact', rival: 'npc.hua_yue', pact: 'allied' },
+  quest_status: { kind: 'quest_status', quest: 'quest.ledger_of_lies', status: 'active' },
 };
 
 describe('evaluateCondition', () => {
@@ -77,6 +80,19 @@ describe('evaluateCondition', () => {
     expect(evaluateCondition(run, { kind: 'attitude_at_least', npc: 'npc.nobody', value: 0 }, content)).toBe(true);
     expect(evaluateCondition(run, { kind: 'favor_at_least', npc: 'npc.nobody', value: 1 }, content)).toBe(false);
     expect(evaluateCondition(run, { kind: 'rival_exposed', rival: 'npc.nobody' }, content)).toBe(false);
+  });
+
+  it('quest_status reads unstarted, active and the terminal kind', () => {
+    const q = (quest: `quest.${string}`, status: 'unstarted' | 'active' | 'success' | 'failure' | 'neutral') =>
+      evaluateCondition(run, { kind: 'quest_status', quest, status }, content);
+    expect(q('quest.false_canon', 'unstarted')).toBe(true);
+    expect(q('quest.ledger_of_lies', 'unstarted')).toBe(false);
+    const ended = frozenRun((d) => {
+      d.world.quests['quest.ledger_of_lies'] = 'buried';
+    });
+    expect(evaluateCondition(ended, { kind: 'quest_status', quest: 'quest.ledger_of_lies', status: 'failure' }, content)).toBe(true);
+    expect(evaluateCondition(ended, { kind: 'quest_status', quest: 'quest.ledger_of_lies', status: 'active' }, content)).toBe(false);
+    expect(evaluateCondition(run, { kind: 'pact', rival: 'npc.lan_qiuye', pact: 'none' }, content)).toBe(true);
   });
 
   it('reads base attributes, not modified ones (no recursion through modifiers)', () => {

@@ -13,16 +13,19 @@
 import { HEIGHT_STEP_UNITS, heightAt } from '../../core/world/zones.ts';
 import type { PerceivedBattle, PerceivedCombatant } from '../../core/scrutiny/perceiveBattle.ts';
 import type { CombatantId, IntentClass, Side, SpriteId, Stance } from '../../core/schema/index.ts';
-import type { TileDef, ZoneDef } from '../../core/schema/world.ts';
+import type { TerrainKind, TileDef, ZoneDef } from '../../core/schema/world.ts';
 import { PLAYER_SPRITE, pixelArt } from '../assets/manifest.ts';
 import type { ArenaDef, Hex, Vec3 } from '../assets/schema.ts';
 import { planDiorama, type DioramaPlan } from '../diorama/plan.ts';
+
+const BLOCKING: ReadonlySet<TerrainKind> = new Set<TerrainKind>(['wall', 'rock', 'bamboo', 'water', 'void']);
 
 /** A zone-shaped view of an arena stage, for the diorama builder. */
 export function arenaZone(arena: ArenaDef): ZoneDef {
   const { stage } = arena;
   const legend: Record<string, TileDef> = {};
-  for (const [key, t] of Object.entries(stage.legend)) legend[key] = { terrain: t.terrain, walkable: false, ...(t.roof ? { roof: t.roof } : {}) };
+  // Nothing walks a stage; stairs and their landings count as walkable only so the stairs ramp.
+  for (const [key, t] of Object.entries(stage.legend)) legend[key] = { terrain: t.terrain, walkable: !BLOCKING.has(t.terrain), ...(t.roof ? { roof: t.roof } : {}) };
   return {
     id: `zone.${arena.id}`,
     name: arena.name,

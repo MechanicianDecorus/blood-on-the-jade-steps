@@ -22,6 +22,7 @@
  *   Scripture Study       manual tier: cracked/mortal 1, low 2, mid 3, peak 4
  * All clamped to 1–5.
  */
+import { ASCENT_ROUTINE_GRADE, isAscent, recordHold } from '../narrative/assessmentHooks.ts';
 import { emit, roll, type EffectContext } from '../rules/context.ts';
 import { applyEffectsTo } from '../rules/effects.ts';
 import { GRADE_ORDER, gradeAtLeast } from '../minigames/framework.ts';
@@ -106,6 +107,8 @@ export function startMinigame(
 export function canAutoResolve(run: RunSaveState): boolean {
   const p = run.pending;
   if (!p || p.kind !== 'minigame' || p.minigame === 'inheritance_trial') return false;
+  // The Jade Steps' final hold can always be climbed on legs alone (a plain grade).
+  if (isAscent(run)) return true;
   return run.stats.practiced[p.minigame] >= p.tier;
 }
 
@@ -134,6 +137,10 @@ function applyResult(
     auto,
     summary: result.summary,
   });
+  if (p.context.kind === 'body_tempering' && p.context.ascent === true) {
+    recordHold(draft, ctx, result.grade);
+    return;
+  }
   applyEffectsTo(draft, result.effects, ctx);
   endSlot(draft, ctx, p.activity);
 }
@@ -157,7 +164,7 @@ export function autoResolveMinigame(draft: RunSaveState, ctx: EffectContext): st
     const def = ctx.content.minigames.get(p.minigame);
     return `${def.name} is not yet a practiced routine: earn grade ${def.autoResolve.requiresBest} at tier ${p.tier} or higher first`;
   }
-  const result = routineResult(draft, ctx.content);
+  const result = routineResult(draft, ctx.content, isAscent(draft) ? ASCENT_ROUTINE_GRADE : undefined);
   if (typeof result === 'string') return result;
   applyResult(draft, ctx, p, result, true);
   return null;

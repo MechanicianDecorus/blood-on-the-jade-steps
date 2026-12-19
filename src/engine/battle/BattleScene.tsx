@@ -3,8 +3,9 @@
  * The battle stage (docs/02 §4, docs/05 §9, docs/08 M3). The arena is built
  * by the diorama's own builders (textured columns, roofs, water, sprite props
  * and bamboo framing) and lit by the same time-of-day rig, bent by the arena
- * (its sun, its lanterns). Combatants stand on their formation slots, allies
- * right and enemies left; telegraphs show as banners and charging rings. Each
+ * (its sun, its lanterns), tinted and dressed by it (jade paving, falling
+ * petals). Combatants stand on their formation slots, allies right and
+ * enemies left; telegraphs show as banners and charging rings. Each
  * batch of battle events is choreographed into beats on the hit-stop clock:
  * sparks, number pops, shake, the counter shot, the stagger shudder.
  *
@@ -31,6 +32,7 @@ import { createSparkField, Sparks } from '../feel/Sparks.tsx';
 import { PostFX } from '../PostFX.tsx';
 import { BattleCamera, createLens } from './BattleCamera.tsx';
 import { Fighters } from './Fighters.tsx';
+import { Petals } from './Petals.tsx';
 import { hideFighters, registerRedraw } from './probe.ts';
 import { BattleOverlay, type PopRequest } from './Overlay.tsx';
 import { planArena, stageActors } from './stage.ts';
@@ -123,7 +125,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
 
   return (
     <group name="battle">
-      <Terrain plan={plan} />
+      <Terrain plan={plan} {...(arena.tints ? { tints: arena.tints } : {})} />
       <Roofs roofs={plan.roofs} />
       <Water plan={plan} uniforms={water} frozen={frozen} />
       <Billboards plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} faceCamera />
@@ -132,6 +134,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
       <Sparks field={sparks} />
       <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={centre} frozen={frozen} water={water} flash={flash} arena={arena.lighting} />
       <WeatherParticles weather={weather} width={bounds.width} depth={bounds.depth} frozen={frozen} flash={flash} />
+      {arena.drift === 'petals' && <Petals width={bounds.width} depth={bounds.depth} frozen={frozen} />}
       <BattleCamera
         arena={arena}
         plan={arenaPlan}

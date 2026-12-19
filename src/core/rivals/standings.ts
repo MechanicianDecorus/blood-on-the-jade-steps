@@ -12,7 +12,7 @@
  * then the higher merit, then the candidate id.
  */
 import { afflictionValue } from '../character/afflictions.ts';
-import { foundationAdjust } from '../run/assessmentStub.ts';
+import { foundationReading } from '../narrative/assessmentScore.ts';
 import { netMerit } from '../run/selectors.ts';
 import type { Candidate, ContentDB, RivalState, RunSaveState } from '../schema/index.ts';
 
@@ -49,7 +49,7 @@ export function playerScore(run: RunSaveState, content: ContentDB): number {
     cfg.weights.merit * netMerit(run.merit) +
     cfg.weights.step * steps +
     cfg.weights.layer * ch.cultivation.layer +
-    foundationAdjust(ch.afflictions.foundationPurity, cfg.foundation)
+    foundationReading(ch.afflictions.foundationPurity, cfg.foundation)
   );
 }
 

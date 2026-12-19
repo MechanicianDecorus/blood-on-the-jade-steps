@@ -19,13 +19,16 @@
  *                 `falsified` on a debit is ignored; ledger −amount
  *   Forged credits are not scaled by `merit_gain` (the ink says what it says).
  */
+import { changePact } from '../narrative/pacts.ts';
 import { exposeRival } from '../rivals/expose.ts';
+import { buyTestimony } from '../rivals/testimony.ts';
 import { assertNever, invariant } from '../assert.ts';
 import { SKILL_MAX } from '../constants.ts';
 import { netMerit } from '../run/selectors.ts';
 import { startBattle } from '../run/battle.ts';
 import type { ContentDB, DomainEvent, Effect, ManualId, RunSaveState, TechniqueId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
+import { evaluateCondition } from './conditions.ts';
 import { emit, endRun, MAX_EFFECT_DEPTH, newContext, roll, type EffectContext } from './context.ts';
 import { breakThrough, gainCultivation, gainTempering } from './cultivation.ts';
 import { giveItem, takeFromInstance, takeItem } from './inventory.ts';
@@ -204,9 +207,18 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       return;
     case 'quest_stage': {
       if (world.quests[e.quest] === e.stage) return;
+      const quest = ctx.content.quests.find(e.quest);
+      // A finished quest is locked; an origin's quest belongs to that origin alone; and a
+      // quest only moves forward through its stage list, so a repeated rumour never rewinds it.
+      const stages = quest?.stages ?? [];
+      const from = stages.findIndex((s) => s.id === world.quests[e.quest]);
+      const to = stages.findIndex((s) => s.id === e.stage);
+      if (stages[from]?.terminal !== undefined) return;
+      if (quest?.origin && quest.origin !== ch.origin) return;
+      if (quest && (to < 0 || to <= from)) return;
       world.quests[e.quest] = e.stage;
       emit(ctx, { type: 'quest', quest: e.quest, stage: e.stage });
-      const stage = ctx.content.quests.find(e.quest)?.stages.find((s) => s.id === e.stage);
+      const stage = quest?.stages.find((s) => s.id === e.stage);
       if (stage && stage.onEnter.length > 0) nested(draft, stage.onEnter, ctx);
       return;
     }
@@ -250,6 +262,19 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
     }
     case 'expose_rival':
       exposeRival(draft, ctx, e.rival, 'player');
+      return;
+    case 'when': {
+      const branch = evaluateCondition(draft, e.cond, ctx.content) ? e.effects : (e.otherwise ?? []);
+      if (branch.length > 0) nested(draft, branch, ctx);
+      return;
+    }
+    case 'pact': {
+      const follow = changePact(draft, e.rival, e.pact);
+      if (follow.length > 0) nested(draft, follow, ctx);
+      return;
+    }
+    case 'testimony':
+      buyTestimony(draft, ctx, e.rival);
       return;
     case 'consume_slot':
       ctx.consumeSlot ??= e.reason;

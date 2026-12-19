@@ -49,7 +49,7 @@ export const ECHO_CARRY_SLOTS = 3;
 export const META_HISTORY_CAP = 50;
 
 // ── Persistence (docs/01 §5) ─────────────────────────────────────────────────
-export const RUN_SCHEMA_VERSION = 3;
+export const RUN_SCHEMA_VERSION = 4;
 export const META_SCHEMA_VERSION = 1;
 export const STORAGE_KEYS = {
   run: 'bojs.run.v1',
