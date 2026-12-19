@@ -64,6 +64,8 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
   const pending = run?.pending?.kind === 'minigame' ? run.pending : null;
   const practiced = pending?.practiced === true;
   const tier = session?.tier ?? pending?.tier ?? 1;
+  // Day 30's Body Tempering session is the Jade Steps' final hold (M6).
+  const ascent = run?.assessment !== null && run?.assessment !== undefined && (kind ?? outcome?.minigame) === 'body_tempering';
   const dismiss = () => minigameDriver.getState().dismiss();
 
   return (
@@ -76,9 +78,9 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
             ))}
           </span>
           <div className={styles.title}>
-            <h2>{def?.name}</h2>
+            <h2>{ascent ? 'The Jade Steps: the Final Hold' : def?.name}</h2>
             <span>
-              Tier {tier} · {def?.description}
+              {ascent ? 'Holds only. The grade adds steps to your climb' : `Tier ${tier}`} · {def?.description}
             </span>
           </div>
           {view && !outcome && timing && started && (

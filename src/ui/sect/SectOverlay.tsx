@@ -3,13 +3,16 @@
  * Mounts the Living Sect's panels (docs/08 M5) and routes the run's events to
  * them: examining a stall opens its trade modal, an appraiser's table its
  * appraisal tab, a chore post, the sparring ring or the trail the activity
- * picker; a dialogue, an eavesdrop, an appraisal or a ruling becomes what that
- * NPC "said" on its card. Also the expedition tracker and the merit-board
- * button. Reads perceived state and events only.
+ * picker; an eavesdrop, an appraisal or a ruling becomes what that NPC "said"
+ * on its card, while a conversation (M6) closes the card for the dialogue
+ * box. Also the expedition tracker, the merit-board button and (M6) the
+ * journal button and its J key (ui/narrative/JournalDrawer). Reads perceived
+ * state and events only.
  */
 import { useEffect } from 'react';
 import type { DomainEvent, InteractableId, NpcId } from '../../core/schema/index.ts';
 import { gameContent, gameStore, useAppStore } from '../store.ts';
+import { JournalDrawer } from '../narrative/JournalDrawer.tsx';
 import { ActivityPicker } from './ActivityPicker.tsx';
 import { ExpeditionTracker } from './ExpeditionTracker.tsx';
 import { NpcCard } from './NpcCard.tsx';
@@ -45,20 +48,18 @@ export function routeEvent(e: DomainEvent): void {
       if ((obj.activity && PICKER_ACTIVITIES.has(obj.activity)) || SITES.has(obj.id)) return panels.open({ kind: 'activity', target: obj.id });
       return;
     }
-    case 'dialogue': {
-      const tree = gameContent.dialogues.find(e.tree);
-      const node = tree?.nodes[e.node];
-      if (!tree || !node) return;
-      panels.say(tree.npc, [node.text]);
-      if (panels.panel?.kind !== 'npc' || panels.panel.npc !== tree.npc) panels.open({ kind: 'npc', npc: tree.npc });
+    case 'dialogue':
+      // The conversation box (ui/narrative/DialogueBox) takes the stage from the card.
+      if (panels.panel?.kind === 'npc') panels.close();
       return;
-    }
     case 'eavesdropped':
       return panels.say(e.npc, [...e.lines, ...(e.noticed ? ['They glance your way. You were noticed.'] : [])]);
     case 'accused':
       return panels.say(e.judge, [e.upheld ? 'The judge weighs your evidence, and rules for you.' : 'The judge hears you out, and finds the evidence wanting.']);
     case 'scrutiny': {
       if (e.by !== 'self') return panels.say(e.by, [e.text]);
+      // A look inside a conversation shows as the dialogue box's whisper banner.
+      if (e.subject.startsWith('dlg:')) return;
       const open = panels.panel;
       if (open && (open.kind === 'trade' || open.kind === 'npc')) return panels.say(open.npc, [e.text]);
       useAppStore.getState().showToast('A closer look', e.text);
@@ -91,20 +92,35 @@ export function SectOverlay() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
+      if ((e.key === 'j' || e.key === 'J') && !e.repeat && !(e.target instanceof HTMLInputElement) && gameStore.getState().run?.dialogue == null) {
+        const now = usePanelStore.getState().panel;
+        if (now?.kind === 'journal') close();
+        else open({ kind: 'journal', tab: 'quests' });
+      }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [close]);
+  }, [open, close]);
   return (
     <>
       <button type="button" className={styles.ledgerBtn} onClick={() => (panel?.kind === 'ledger' ? close() : open({ kind: 'ledger' }))} data-testid="open-ledger">
         Merit board
+      </button>
+      <button
+        type="button"
+        className={`${styles.ledgerBtn} ${styles.journalBtn}`}
+        onClick={() => (panel?.kind === 'journal' ? close() : open({ kind: 'journal', tab: 'quests' }))}
+        data-testid="open-journal"
+        title="Quests, factions and fate (J)"
+      >
+        Journal
       </button>
       <ExpeditionTracker />
       {panel?.kind === 'npc' && <NpcCard npc={panel.npc} />}
       {panel?.kind === 'trade' && <TradeModal npc={panel.npc} tab={panel.tab} />}
       {panel?.kind === 'activity' && <ActivityPicker target={panel.target} />}
       {panel?.kind === 'ledger' && <RivalLedger />}
+      {panel?.kind === 'journal' && <JournalDrawer tab={panel.tab} />}
     </>
   );
 }

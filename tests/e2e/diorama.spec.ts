@@ -152,9 +152,11 @@ test.describe('M2 diorama', () => {
   test('audio unlocks on the first gesture without throwing', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await open(page, '');
+    // Since M6 "Enter the Sect" opens creation when no run is live; with the
+    // quick-start run it resumes, and that first click is the gesture.
+    await open(page, 'run=new');
     expect(await page.evaluate(() => window.__BOJS__!.audio().state)).toBe('locked');
-    await page.getByRole('button', { name: 'Enter the Sect' }).click();
+    await page.getByRole('button', { name: 'Return to the Sect' }).click();
     await expect.poll(() => page.evaluate(() => window.__BOJS__!.scene())).toBe('diorama');
     await expect.poll(() => page.evaluate(() => window.__BOJS__!.audio().state)).toBe('running');
     // Browser checks run muted; the slot gong and its phrase still schedule voices.

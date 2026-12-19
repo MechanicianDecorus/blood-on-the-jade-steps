@@ -21,7 +21,7 @@ import { DEV_MINIGAMES, type DevMinigame } from '../core/run/devTools.ts';
 import { WEATHERS, type Weather } from '../core/schema/primitives.ts';
 
 /** What the app shows over the one canvas (a battle is the diorama's run, on stage). */
-export type SceneKind = 'title' | 'diorama';
+export type SceneKind = 'title' | 'creation' | 'diorama';
 export const BATTLE_SHOTS = ['establishing', 'command', 'counter'] as const;
 export type BattleShot = (typeof BATTLE_SHOTS)[number];
 

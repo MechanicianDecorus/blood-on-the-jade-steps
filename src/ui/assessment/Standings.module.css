@@ -1,0 +1,50 @@
+/* The Morning climb (docs/06 §7.3) and the Dawn seals column. */
+.climb {
+  display: grid;
+  gap: 5px;
+}
+
+.climbRow {
+  display: grid;
+  grid-template-columns: 190px 1fr 80px;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 6px;
+}
+
+.climbName {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, rgba(160, 220, 200, 0.12) 0 9px, rgba(0, 0, 0, 0) 9px 10.1px), rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(160, 220, 200, 0.25);
+}
+
+.stepsFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #3f8f78, #9fe0c6);
+}
+
+.reading {
+  display: flex;
+  gap: 28px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px dashed rgba(201, 162, 74, 0.45);
+}
+
+.grade {
+  color: #f3dc9a;
+  font-size: 16px;
+}
+
+.seals {
+  color: #e2675a;
+  font-family: 'Noto Serif SC', 'Noto Serif CJK SC', serif;
+  letter-spacing: 2px;
+}

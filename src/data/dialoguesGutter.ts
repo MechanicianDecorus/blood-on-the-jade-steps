@@ -45,9 +45,9 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
     nodes: {
       greet: node('greet', RONG, 'Sit, sit, dearie. Fifteen stones and Auntie tells you what you’ve really got. Honest as the moon, Auntie is.', [
         say('appraise', '[15 Spirit Stones] Have Auntie look at something.'),
-        say('mirror', '[Alchemy] Ask about mirror-gloss pills, six months back.', [goTo(RECIPE, 'trail')], 'trail', {
+        say('mirror', 'Ask about mirror-gloss pills, six months back.', [goTo(RECIPE, 'trail')], 'trail', {
           showIf: at(RECIPE, 'heard'),
-          check: check('Jog her memory', 'alchemy', 'spirit', 50),
+          check: check('Jog her memory', 'alchemy', 'spirit', 30),
           fail: { effects: [attitude(RONG, -5)], next: 'forgot' },
         }),
         say('buy_page', '[30 Spirit Stones] Buy the page from her receipt book.', [pay(30), goTo(RECIPE, 'proof')], 'page', {
@@ -56,7 +56,7 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
         }),
         say('lift_page', '[Subterfuge] Lift the page while she pours.', [goTo(RECIPE, 'proof')], 'page_lifted', {
           showIf: at(RECIPE, 'trail'),
-          check: check('Tear it out quietly', 'subterfuge', 'agility', 45),
+          check: check('Tear it out quietly', 'subterfuge', 'agility', 23),
           fail: { effects: [goTo(RECIPE, 'ash')], next: 'ash' },
         }),
         say('sell_scroll', 'Sell her the nameless fragment.', [goTo(SCROLL, 'sold')], 'bought_scroll', { showIf: at(SCROLL, 'stolen', 'read', 'hunted') }),
@@ -102,7 +102,7 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
         say('wager', '[10 Spirit Stones] Ask who bought the river-town duel.', [pay(10), goTo(THROWN, 'name')], 'wager', { showIf: at(THROWN, 'doubt'), enableIf: stones(10) }),
         say('slip', '[Social] Press him for the wager slip.', [goTo(THROWN, 'proof')], 'slip', {
           showIf: at(THROWN, 'name'),
-          check: check('Lean on him', 'social_perception', 'willpower', 50, { intimidation: true }),
+          check: check('Lean on him', 'social_perception', 'willpower', 26, { intimidation: true }),
           fail: { effects: [attitude(FENG, -5)], next: 'slip_no' },
         }),
         say('buy_slip', '[25 Spirit Stones] Buy the wager slip.', [pay(25), goTo(THROWN, 'proof')], 'slip', { showIf: at(THROWN, 'name'), enableIf: stones(25) }),
@@ -154,7 +154,7 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
         say('rules', 'Ask how the Assessment is judged.', [], 'rules'),
         say('ledger', 'Lay Steward Pang’s second ledger before her.', [goTo(LEDGER, 'exposed')], 'ledger', {
           showIf: all(at(LEDGER, 'evidence'), { kind: 'has_item', item: 'item.key_second_ledger' }),
-          check: check('Make the charge stick', 'social_perception', 'willpower', 50),
+          check: check('Make the charge stick', 'social_perception', 'willpower', 30),
           fail: { effects: [goTo(LEDGER, 'buried'), { kind: 'standing', faction: 'stewardry', delta: -30 }], next: 'dismissed' },
         }),
         LEAVE,

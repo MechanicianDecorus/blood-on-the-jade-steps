@@ -40,7 +40,7 @@ export const RIVAL_DIALOGUES: readonly DialogueTree[] = [
       greet: node('greet', LAN, 'You are in my light. The Inner Sect has three seats, and one of them is already mine.', [
         say('understanding', '[Social] Offer her an understanding: you stay out of her way, she stays out of yours.', [pact(LAN, 'allied')], 'understood', {
           showIf: all(pact(LAN, 'none'), NOT_OATHBREAKER),
-          check: check('Sound like an equal', 'social_perception', 'willpower', 55),
+          check: check('Sound like an equal', 'social_perception', 'willpower', 34),
           fail: { effects: [attitude(LAN, -5)], next: 'laughed' },
         }),
         say('break', 'Tell her the understanding is over.', [pact(LAN, 'betrayed')], 'over', { showIf: pact(LAN, 'allied') }),
@@ -109,7 +109,7 @@ export const RIVAL_DIALOGUES: readonly DialogueTree[] = [
         say('trade', 'See what she has picked.'),
         say('confront', '[Intimidation] Tell her you know about the chalk.', [goTo(HARVEST, 'bought_off')], 'paid_off', {
           showIf: at(HARVEST, 'grey_chalk', 'confirmed'),
-          check: check('Make her blink first', 'social_perception', 'willpower', 50, { intimidation: true }),
+          check: check('Make her blink first', 'social_perception', 'willpower', 30, { intimidation: true }),
           fail: { effects: [goTo(HARVEST, 'turned_tables')], next: 'turned' },
         }),
         LEAVE,
@@ -135,7 +135,7 @@ export const RIVAL_DIALOGUES: readonly DialogueTree[] = [
       greet: node('greet', GU, 'Which manual are you studying? Ah. A difficult text. Be careful with the seventh verse.', [
         say('ink', '[Social] Show him that the seventh verse is fresh ink.', [goTo(CANON, 'confession')], 'confessed', {
           showIf: at(CANON, 'fresh_ink'),
-          check: check('Hold his eye', 'social_perception', 'willpower', 55),
+          check: check('Hold his eye', 'social_perception', 'willpower', 34),
           fail: { effects: [goTo(CANON, 'smeared')], next: 'smeared' },
         }),
         LEAVE,
@@ -158,7 +158,7 @@ export const RIVAL_DIALOGUES: readonly DialogueTree[] = [
         }),
         say('flatter', '[Social] Tell her something true and flattering.', [attitude(HUA, 15)], 'pleased', {
           showIf: all(at(MOON, 'sworn', 'accomplice'), not({ kind: 'attitude_at_least', npc: HUA, value: 30 })),
-          check: check('Find the true thing', 'social_perception', 'willpower', 40),
+          check: check('Find the true thing', 'social_perception', 'willpower', 22),
           fail: { effects: [attitude(HUA, -5)], next: 'bored' },
         }),
         say('wine', '[10 Spirit Stones] Bring her plum wine.', [pay(10), attitude(HUA, 10)], 'pleased', {
@@ -187,7 +187,7 @@ export const RIVAL_DIALOGUES: readonly DialogueTree[] = [
         }),
         say('marker', '[Subterfuge] Steal back his marker from Lame Feng’s box.', [goTo(RAT, 'debt_paid')], 'marker', {
           showIf: at(RAT, 'shared_bowl'),
-          check: check('Lift the marker', 'subterfuge', 'agility', 45),
+          check: check('Lift the marker', 'subterfuge', 'agility', 28),
           fail: { effects: [attitude(REN, -5)], next: 'marker_caught' },
         }),
         say('brothers', 'Swear brotherhood, the gutter way.', [goTo(RAT, 'brothers')], 'brothers', { showIf: all(at(RAT, 'debt_paid'), NOT_OATHBREAKER) }),

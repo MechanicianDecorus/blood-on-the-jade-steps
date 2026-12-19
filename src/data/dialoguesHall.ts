@@ -60,12 +60,12 @@ export const HALL_DIALOGUES: readonly DialogueTree[] = [
         ),
         say('lift', '[Subterfuge] Lift the second ledger while he counts.', [goTo(LEDGER, 'evidence')], 'lifted', {
           showIf: at(LEDGER, 'suspected'),
-          check: check('Lift the ledger', 'subterfuge', 'agility', 50),
+          check: check('Lift the ledger', 'subterfuge', 'agility', 32),
           fail: { effects: [attitude(PANG, -10), { kind: 'merit', delta: -10, reason: 'caught in the Steward’s drawer' }], next: 'caught' },
         }),
         say('compare', '[Social] Read your copy of the books back to him, figure by figure.', [goTo(LEDGER, 'evidence')], 'compared', {
           showIf: all(at(LEDGER, 'suspected'), flag('flag.copied_ledgers')),
-          check: check('Catch the second set of figures', 'social_perception', 'comprehension', 55),
+          check: check('Catch the second set of figures', 'social_perception', 'comprehension', 34),
           fail: { effects: [], next: 'stonewalled' },
         }),
         say('favor', 'Call in a favor: one clean line in the ledger.', [{ kind: 'favor', npc: PANG, delta: -1 }, { kind: 'merit', delta: 30, reason: 'a Steward’s correction' }], 'corrected', {
@@ -93,7 +93,7 @@ export const HALL_DIALOGUES: readonly DialogueTree[] = [
       endorsed: node('endorsed', PANG, 'The Stewardry remembers its friends. On the thirtieth, so will the Examiner.', []),
       confront: node('confront', 'player', 'I have your second ledger, Steward.', [
         say('expose', 'Take it to the Examiner.', [goTo(LEDGER, 'exposed')], 'exposed', {
-          check: check('Make the charge stick', 'social_perception', 'willpower', 55),
+          check: check('Make the charge stick', 'social_perception', 'willpower', 34),
           fail: { effects: [goTo(LEDGER, 'buried'), { kind: 'standing', faction: 'stewardry', delta: -30 }], next: 'buried' },
         }),
         say('extort', 'Perhaps we can both keep a secret. For a price.', [goTo(LEDGER, 'extorted')], 'extorted'),
@@ -119,12 +119,12 @@ export const HALL_DIALOGUES: readonly DialogueTree[] = [
         ]),
         say('peg', 'Ask who uses the third peg.', [goTo(SPIKED, 'marked')], 'peg_named', {
           showIf: at(SPIKED, 'overheard'),
-          check: check('Get a straight answer', 'martial_insight', 'agility', 40),
+          check: check('Get a straight answer', 'martial_insight', 'agility', 28),
           fail: { effects: [], next: 'peg_shrug' },
         }),
         say('report', '[Martial] Show him the oil on the third peg.', [goTo(SPIKED, 'reported')], 'reported', {
           showIf: at(SPIKED, 'marked'),
-          check: check('Show him the oiled peg', 'martial_insight', 'agility', 50),
+          check: check('Show him the oiled peg', 'martial_insight', 'agility', 36),
           fail: { effects: [attitude(KUANG, -5)], next: 'not_enough' },
         }),
         endorseChoice('martial_hall', 'Ask him to stand for you before the Examiner.'),
@@ -145,10 +145,10 @@ export const HALL_DIALOGUES: readonly DialogueTree[] = [
       greet: node('greet', OUYANG, 'Touch nothing that is smoking. If you want a pill judged, set it on the table and a favor beside it. If you want incense, there is incense.', [
         say('trade', 'Browse the Pavilion counter.'),
         say('appraise', '[1 favor] Set a pill on her table.', [], null, { enableIf: { kind: 'favor_at_least', npc: OUYANG, value: 1 } }),
-        favorWork('grind', 'Grind cinnabar for her until the light goes (spends the slot).', OUYANG, check('Grind it fine', 'alchemy', 'spirit', 30), [{ kind: 'skill_xp', skill: 'alchemy', amount: 3 }], 'ground', 'spilled'),
-        say('chalk', '[Alchemy] Show her the chalk from Mo Xianling’s stall.', [goTo(HARVEST, 'confirmed')], 'chalk_yes', {
+        favorWork('grind', 'Grind cinnabar for her until the light goes (spends the slot).', OUYANG, check('Grind it fine', 'alchemy', 'spirit', 28), [{ kind: 'skill_xp', skill: 'alchemy', amount: 3 }], 'ground', 'spilled'),
+        say('chalk', 'Show her the chalk from Mo Xianling’s stall.', [goTo(HARVEST, 'confirmed')], 'chalk_yes', {
           showIf: at(HARVEST, 'grey_chalk'),
-          check: check('Make her see it', 'alchemy', 'spirit', 45),
+          check: check('Make her see it', 'alchemy', 'spirit', 36),
           fail: { effects: [], next: 'chalk_no' },
         }),
         say('name_mo', 'Name Mo Xianling before the Pavilion.', [goTo(HARVEST, 'exposed')], 'mo_named', { showIf: at(HARVEST, 'confirmed') }),
@@ -195,21 +195,21 @@ export const HALL_DIALOGUES: readonly DialogueTree[] = [
     nodes: {
       greet: node('greet', WEN, 'A manual is a conversation with the dead. Make sure the dead are the ones speaking.', [
         say('appraise', '[1 favor] Ask him to read a manual for you.', [], null, { enableIf: { kind: 'favor_at_least', npc: WEN, value: 1 } }),
-        favorWork('copy', 'Copy a page for the Pavilion (spends the slot).', WEN, check('Copy it clean', 'scripture_insight', 'comprehension', 30), [{ kind: 'standing', faction: 'scripture_pavilion', delta: 2 }], 'copied', 'blotted'),
+        favorWork('copy', 'Copy a page for the Pavilion (spends the slot).', WEN, check('Copy it clean', 'scripture_insight', 'comprehension', 25), [{ kind: 'standing', faction: 'scripture_pavilion', delta: 2 }], 'copied', 'blotted'),
         say('verse', '[Scripture] Ask him to compare the Pavilion copy with the original.', [goTo(CANON, 'fresh_ink')], 'fresh_ink', {
           showIf: at(CANON, 'seventh_verse'),
-          check: check('Find the newer ink', 'scripture_insight', 'comprehension', 45),
+          check: check('Find the newer ink', 'scripture_insight', 'comprehension', 32),
           fail: { effects: [], next: 'same_ink' },
         }),
         say('gu', 'Name the copyist.', [goTo(CANON, 'pupil')], 'pupil', { showIf: at(CANON, 'fresh_ink') }),
         say('fragment', '[Scripture] Show him the nameless fragment.', [goTo(SCROLL, 'read')], 'fragment', {
           showIf: at(SCROLL, 'stolen'),
-          check: check('Make sense of it', 'scripture_insight', 'comprehension', 40),
+          check: check('Make sense of it', 'scripture_insight', 'comprehension', 28),
           fail: { effects: [], next: 'fragment_no' },
         }),
         say('seal', '[Scripture] Ask him to compare your father’s seal with the one Qiuye holds.', [goTo(BRANCH, 'reckoning')], 'seal_true', {
           showIf: at(BRANCH, 'offer'),
-          check: check('Prove the forgery', 'scripture_insight', 'comprehension', 55),
+          check: check('Prove the forgery', 'scripture_insight', 'comprehension', 38),
           fail: { effects: [goTo(BRANCH, 'disowned')], next: 'seal_lost' },
         }),
         endorseChoice('scripture_pavilion', 'Ask him to put your name in his letter to the Examiner.'),

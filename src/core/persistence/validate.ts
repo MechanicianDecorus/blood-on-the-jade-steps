@@ -248,7 +248,7 @@ const world = shape({
     shape({ npc: prefixed('npc'), zone: prefixed('zone'), at: tile, doing: str, entry: int(-1), eavesdrop: bool }),
   ),
   sabotage: arr(
-    shape({ method: oneOf(SABOTAGE_METHODS), actor: prefixed('npc'), trace: str, uses: nat, until: nullable(slotIndex) }),
+    shape({ method: oneOf(SABOTAGE_METHODS), actor: prefixed('npc'), trace: str, uses: nat, until: nullable(int(0)) }),
   ),
   bribes: arr(shape({ appraiser: prefixed('npc'), by: prefixed('npc'), until: int(0) })),
   stakeout: nullable(shape({ zone: prefixed('zone'), site: prefixed('obj'), slot: slotIndex })),

@@ -2,18 +2,20 @@
  * @module ui/sect/panelStore
  * Which Living-Sect panel is open (docs/08 M5): an NPC's card, a merchant's
  * trade and appraisal modal, the activity picker for a slot-costing spot, or
- * the rival ledger. Presentation state only; the run changes through `dispatch`.
+ * the rival ledger, and since M6 the journal (ui/narrative). Presentation state only; the run changes through `dispatch`.
  */
 import { create } from 'zustand';
 import type { InteractableId, NpcId } from '../../core/schema/index.ts';
 
 export type TradeTab = 'buy' | 'sell' | 'appraise';
+export type JournalTab = 'quests' | 'factions' | 'fate';
 
 export type SectPanel =
   | { readonly kind: 'npc'; readonly npc: NpcId }
   | { readonly kind: 'trade'; readonly npc: NpcId; readonly tab: TradeTab }
   | { readonly kind: 'activity'; readonly target: InteractableId }
-  | { readonly kind: 'ledger' };
+  | { readonly kind: 'ledger' }
+  | { readonly kind: 'journal'; readonly tab: JournalTab };
 
 export interface PanelState {
   readonly panel: SectPanel | null;
