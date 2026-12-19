@@ -17,6 +17,7 @@ import {
   createRun,
   currentTimeSlot,
   netMerit,
+  questStatus,
   perceiveRun,
   reduce,
   stateHash,
@@ -25,10 +26,11 @@ import type { ContentDB, CreationChoices, GameCommand, RunSaveState } from '../.
 import { REPLAY_PROFILE, type GoldenReplay } from '../../src/core/run/replay.ts';
 import type { Rng } from '../../src/core/rng/prng.ts';
 import { BOTS, botRng, type BotChoice, type BotName } from './bots.ts';
+import { newMemory } from './socialBot.ts';
 import { makePlayer, playSession } from './players.ts';
 
-/** 116 slots, each with a handful of resolutions and free actions, with room to spare. */
-export const MAX_COMMANDS = 3000;
+/** 116 slots and Day 30, each with resolutions, walks, talks and free actions, with room to spare. */
+export const MAX_COMMANDS = 10_000;
 
 const FALLBACKS: readonly GameCommand[] = [
   { type: 'battle', command: { kind: 'wait' } },
@@ -39,7 +41,24 @@ const FALLBACKS: readonly GameCommand[] = [
   { type: 'advance_assessment' },
 ];
 
-/** The default disciple, varied per seed so sims cover both origins and every base root. */
+/** Trait picks the bots draw from: each within the 3-point budget, no exclusive pair (docs/06 §2.4). */
+const TRAIT_SETS = [
+  [],
+  ['trait.iron_stomach'],
+  ['trait.keen_nose', 'trait.light_sleeper'],
+  ['trait.silver_tongue', 'trait.frail'],
+  ['trait.tone_deaf', 'trait.steady_hands', 'trait.deep_lungs'],
+  ['trait.indebted', 'trait.keen_nose', 'trait.iron_stomach'],
+  ['trait.greedy_breath', 'trait.gullible', 'trait.iron_stomach', 'trait.keen_nose'],
+] as const;
+const SPREADS = [
+  { constitution: 2, agility: 2, spirit: 2, comprehension: 2, willpower: 2 },
+  { spirit: 5, willpower: 5 },
+  { constitution: 4, agility: 4, willpower: 2 },
+  { comprehension: 6, spirit: 4 },
+] as const;
+
+/** The default disciple, varied per seed so sims cover the four open origins, every base root, traits and spreads. */
 export function simCreation(seed: string): CreationChoices {
   const rng = botRng('random', `creation:${seed}`);
   const roots = [
@@ -51,11 +70,11 @@ export function simCreation(seed: string): CreationChoices {
   const r = rng.pick(roots);
   return {
     name: 'Bot Disciple',
-    origin: rng.pick(['origin.fallen_apothecary', 'origin.desperate_beggar'] as const),
+    origin: rng.pick(['origin.fallen_apothecary', 'origin.disgraced_duelist', 'origin.desperate_beggar', 'origin.exiled_heir'] as const),
     root: r.root,
     rootElements: [...r.rootElements],
-    attributeSpend: { constitution: 2, agility: 2, spirit: 2, comprehension: 2, willpower: 2 },
-    traits: rng.chance(0.5) ? ['trait.iron_stomach'] : [],
+    attributeSpend: { ...rng.pick(SPREADS) },
+    traits: [...rng.pick(TRAIT_SETS)],
     carriedEchoes: [],
     heirloom: null,
     seed,
@@ -81,6 +100,14 @@ export interface SimSummary {
   readonly afflictions: RunSaveState['character']['afflictions'];
   readonly commands: number;
   readonly deniedAttempts: number;
+  /** Conversations opened and answers given (M6). */
+  readonly talks: number;
+  readonly answers: number;
+  /** Every quest the run started, at its final status. */
+  readonly quests: Readonly<Record<string, string>>;
+  /** Real duels the disciple fought on the summit, and those won. */
+  readonly summitDuels: number;
+  readonly summitWins: number;
   readonly hash: string;
 }
 
@@ -97,10 +124,12 @@ interface PlayOut {
   readonly commands: GameCommand[];
   readonly applied: number;
   readonly deniedAttempts: number;
+  readonly talks: number;
+  readonly answers: number;
 }
 
 /** A bot choice as a command: `{ play }` plays the pending session and resolves it with the log. */
-function toCommand(run: RunSaveState, choice: BotChoice, rng: Rng, content: ContentDB): GameCommand | null {
+function toCommand(run: RunSaveState, choice: Exclude<BotChoice, { walk: unknown }>, rng: Rng, content: ContentDB): GameCommand | null {
   if (!('play' in choice)) return choice;
   const played = playSession(run, content, makePlayer(choice.play, rng));
   return played ? { type: 'resolve_minigame', inputs: played.inputs, endTick: played.endTick } : null;
@@ -112,14 +141,31 @@ function playOut(start: RunSaveState, bot: BotName, content: ContentDB): PlayOut
   assertRunInvariants(run, content);
   const choose = BOTS[bot];
   const rng = botRng(bot, run.seed);
+  const memory = newMemory();
   const commands: GameCommand[] = [];
   let applied = 0;
   let deniedAttempts = 0;
+  let talks = 0;
+  let answers = 0;
   while (!run.ended) {
     if (applied >= MAX_COMMANDS) throw new Error(`sim ${run.seed}/${bot}: no end after ${MAX_COMMANDS} commands`);
-    const candidates = [...choose(perceiveRun(run, content), rng, content), ...FALLBACKS];
+    const candidates = [...choose(perceiveRun(run, content), rng, content, memory), ...FALLBACKS];
     let accepted = false;
     for (const choice of candidates) {
+      if ('walk' in choice) {
+        // A planned walk: one `step` per tile, each applied and checked like any command.
+        for (const dir of choice.walk) {
+          const step: GameCommand = { type: 'step', dir };
+          const r = reduce(run, step, content);
+          commands.push(step);
+          if (isDenied(r.events)) break;
+          run = r.run;
+          applied++;
+          assertRunInvariants(run, content);
+        }
+        accepted = true;
+        break;
+      }
       const cmd = toCommand(run, choice, rng, content);
       if (!cmd) continue;
       const r = reduce(run, cmd, content);
@@ -130,17 +176,20 @@ function playOut(start: RunSaveState, bot: BotName, content: ContentDB): PlayOut
       }
       run = r.run;
       applied++;
+      if (r.events.some((e) => e.type === 'dialogue') && cmd.type === 'talk') talks++;
+      if (cmd.type === 'choose') answers++;
       accepted = true;
       break;
     }
     if (!accepted) throw new Error(`sim ${run.seed}/${bot}: stuck at slot ${run.calendar.slot}`);
     assertRunInvariants(run, content);
   }
-  return { run, commands, applied, deniedAttempts };
+  return { run, commands, applied, deniedAttempts, talks, answers };
 }
 
-function summarize(out: PlayOut, bot: BotName): SimSummary {
+function summarize(out: PlayOut, bot: BotName, content: ContentDB): SimSummary {
   const { run } = out;
+  const duels = (run.assessment?.bracket ?? []).filter((m) => m.a !== null && m.b !== null && (m.a === 'player' || m.b === 'player'));
   const ch = run.character;
   return {
     seed: run.seed,
@@ -159,6 +208,11 @@ function summarize(out: PlayOut, bot: BotName): SimSummary {
     afflictions: { ...ch.afflictions },
     commands: out.applied,
     deniedAttempts: out.deniedAttempts,
+    talks: out.talks,
+    answers: out.answers,
+    quests: Object.fromEntries(Object.keys(run.world.quests).map((q) => [q, questStatus(run, content, q as never)])),
+    summitDuels: duels.length,
+    summitWins: duels.filter((m) => m.winner === 'player').length,
     hash: stateHash(run),
   };
 }
@@ -167,14 +221,14 @@ export function simulateRun(seed: string, bot: BotName, content: ContentDB, crea
   const created = createRun(creation, createMeta(REPLAY_PROFILE), content);
   if (!created.ok) throw new Error(`sim ${seed}: invalid creation: ${created.errors.join('; ')}`);
   const out = playOut(created.run, bot, content);
-  const summary = summarize(out, bot);
+  const summary = summarize(out, bot, content);
   return { run: out.run, summary, capsule: { seed, creation, commands: out.commands, expectHash: summary.hash } };
 }
 
 /** `run-sim --load`: let a bot finish a saved run (docs/01 §5 export/import). */
 export function resumeRun(save: RunSaveState, bot: BotName, content: ContentDB): { run: RunSaveState; summary: SimSummary } {
   const out = playOut(save, bot, content);
-  return { run: out.run, summary: summarize(out, bot) };
+  return { run: out.run, summary: summarize(out, bot, content) };
 }
 
 export function formatSummary(s: SimSummary): string {
@@ -189,6 +243,8 @@ export function formatSummary(s: SimSummary): string {
     `stones    ${s.spiritStones}`,
     `setbacks  ${s.setbacksSuffered} suffered · injury ${a.injury} · qi deviation ${a.qiDeviation} · toxicity ${a.toxicity} · purity ${a.foundationPurity} · heart demon ${a.heartDemon}`,
     `commands  ${s.commands} applied, ${s.deniedAttempts} denied attempts`,
+    `social    ${s.talks} conversations, ${s.answers} answers; quests ${Object.entries(s.quests).map(([q, st]) => `${q.slice(6)} ${st}`).join(', ') || 'none'}`,
+    `summit    ${s.summitDuels} duels, ${s.summitWins} won`,
     `hash      ${s.hash}`,
   ].join('\n');
 }
