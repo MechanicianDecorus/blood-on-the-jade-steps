@@ -72,6 +72,10 @@ export function evaluateCondition(run: RunSaveState, cond: Condition, content: C
       return afflictionValue(ch, cond.setback) >= cond.value;
     case 'rival_exposed':
       return run.rivals[cond.rival]?.exposed === true;
+    case 'rival_action': {
+      const lastAction = run.rivals[cond.rival]?.lastAction;
+      return lastAction !== undefined && lastAction !== null && cond.actions.includes(lastAction);
+    }
     case 'echo_carried':
       return run.carriedEchoes.includes(cond.echo);
     default:

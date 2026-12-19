@@ -11,6 +11,8 @@
  * (mastery 0 techniques learned); starting items and heirloom (provenance
  * 'origin'), the first weapon equipped; full HP and Qi; the first zone's spawn.
  */
+import { restockMerchants } from '../world/merchants.ts';
+import { resolveSchedules } from '../world/schedules.ts';
 import { invariant } from '../assert.ts';
 import { generateWeather } from '../calendar/weather.ts';
 import {
@@ -144,6 +146,12 @@ export function createRun(
           expelled: false,
           pact: 'none' as const,
           lastAction: null,
+          exposures: 0,
+          sabotages: 0,
+          paranoia: 0,
+          stones: 0,
+          idle: 0,
+          pill: false,
         },
       ]),
     ),
@@ -156,6 +164,11 @@ export function createRun(
       slotKeys: [],
       traces: [],
       merchants: {},
+      present: [],
+      sabotage: [],
+      bribes: [],
+      stakeout: null,
+      looked: {},
       qiyu: Object.fromEntries(content.qiyu.all.map((q) => [q.id, 'dormant' as const])),
     },
     pending: null,
@@ -195,5 +208,8 @@ export function createRun(
   const weapon = run.inventory.items.find((i) => content.items.find(i.def)?.kind === 'weapon');
   if (weapon) run.character.loadout.weapon = weapon.id;
   restoreVitals(run, content);
+  // The world wakes: markets stock their counters, everyone takes their Dawn place.
+  restockMerchants(run, content);
+  resolveSchedules(run, content);
   return { ok: true, run };
 }

@@ -78,7 +78,7 @@ function pivotPlane(): THREE.PlaneGeometry {
   return g;
 }
 
-interface Placement {
+export interface Placement {
   readonly entry: AtlasEntry;
   readonly x: number;
   readonly y: number;
@@ -95,7 +95,7 @@ const tmp = {
 };
 
 /** World matrix of one sprite: stand on the anchor pixel (billboard) or centre on it (decal). */
-function spriteMatrix(p: Placement, decal: boolean, yaw: number = CAMERA_YAW): THREE.Matrix4 {
+export function spriteMatrix(p: Placement, decal: boolean, yaw: number = CAMERA_YAW): THREE.Matrix4 {
   const { entry: e, scale } = p;
   const w = (e.width / PX) * scale;
   const h = (e.height / PX) * scale;
@@ -109,7 +109,7 @@ function spriteMatrix(p: Placement, decal: boolean, yaw: number = CAMERA_YAW): T
   return tmp.m.makeTranslation(p.x, p.y + (decal ? 0.012 : 0), p.z).multiply(tmp.r).multiply(tmp.o).multiply(tmp.s);
 }
 
-function buildMesh(list: readonly Placement[], decal: boolean, casts: boolean, uniforms: SpriteUniforms, name: string) {
+export function buildMesh(list: readonly Placement[], decal: boolean, casts: boolean, uniforms: SpriteUniforms, name: string) {
   const { map, normal, emissive } = spriteAtlas();
   const geo = pivotPlane();
   const rect = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4);

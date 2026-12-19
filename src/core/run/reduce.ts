@@ -10,8 +10,9 @@
  * reason names the milestone that delivers a missing feature). Content bugs and
  * broken invariants still throw `InvariantError`: they must fail loudly.
  *
- * Free actions (step, interact, equip, slot_technique, use_item) never advance the slot
- * unless content explicitly fires `consume_slot`. While an activity is pending,
+ * Free actions (step, interact, equip, slot_technique, use_item, and since M5 talk,
+ * eavesdrop, accuse, scrutinize, request_appraisal, buy, sell) never advance the
+ * slot unless content explicitly fires `consume_slot`. While an activity is pending,
  * only its resolution commands and `abandon_run` are accepted; while a battle
  * runs, only `battle` commands and `abandon_run` (core/run/battle.ts).
  */
@@ -20,11 +21,17 @@ import { applyEffectsTo } from '../rules/effects.ts';
 import { clampVitals } from '../rules/vitals.ts';
 import type { ContentDB, DomainEvent, GameCommand, RunSaveState } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
-import { commitActivity, expeditionChoice } from './activities.ts';
+import { commitActivity } from './activities.ts';
+import { expeditionChoice } from '../world/expeditions.ts';
 import { battleCommand } from './battle.ts';
 import { equip, interact, slotTechnique, step, useItem } from './freeActions.ts';
 import { autoResolveMinigame, resolveMinigame } from './minigames.ts';
 import { endSlot } from './pipeline.ts';
+import { accuse } from '../rivals/accuse.ts';
+import { requestAppraisal } from '../scrutiny/appraise.ts';
+import { scrutinize } from '../scrutiny/scrutinize.ts';
+import { buy, sell } from '../world/merchants.ts';
+import { eavesdrop, talk } from '../world/social.ts';
 
 export interface ReduceResult {
   readonly run: RunSaveState;
@@ -32,12 +39,7 @@ export interface ReduceResult {
 }
 
 const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
-  talk: 'dialogue arrives with the M6 cRPG layer',
-  choose: 'dialogue arrives with the M6 cRPG layer',
-  scrutinize: 'scrutiny arrives with M5',
-  request_appraisal: 'appraisers arrive with M5',
-  buy: 'merchants arrive with M5',
-  sell: 'merchants arrive with M5',
+  choose: 'dialogue choices arrive with the M6 cRPG layer',
   choose_inheritance: 'the Inheritance arrives with M7',
 };
 
@@ -83,11 +85,20 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       endRun(draft, ctx, 'abandoned', 'abandoned by the disciple');
       return null;
     case 'talk':
-    case 'choose':
+      return talk(draft, ctx, cmd.npc);
+    case 'eavesdrop':
+      return eavesdrop(draft, ctx, cmd.npc);
+    case 'accuse':
+      return accuse(draft, ctx, cmd.judge, cmd.rival, cmd.evidence);
     case 'scrutinize':
+      return scrutinize(draft, ctx, cmd.target);
     case 'request_appraisal':
+      return requestAppraisal(draft, ctx, cmd.appraiser, cmd.item, cmd.payWith);
     case 'buy':
+      return buy(draft, ctx, cmd.merchant, cmd.index);
     case 'sell':
+      return sell(draft, ctx, cmd.merchant, cmd.item);
+    case 'choose':
     case 'choose_inheritance':
       return NOT_YET[cmd.type] ?? 'not available yet';
     default: {

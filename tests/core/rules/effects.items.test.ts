@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEffects } from '../../../src/core/rules/effects';
 import type { Effect, HiddenFlaw } from '../../../src/core/schema';
-import { FLAW_HEAVY_METAL } from '../../../src/data/samples';
+import { FLAW_HEAVY_METAL } from '../../../src/data/flaws';
 import { content, frozenRun, newRun } from '../../helpers/run';
 
 const give = (qty: number, extra: Partial<Extract<Effect, { kind: 'give_item' }>> = {}): Effect => ({
@@ -44,7 +44,7 @@ describe('give_item', () => {
     const first = applyEffects(newRun(), [give(1)], content).run;
     const appraised = frozenRun((d) => {
       d.inventory = first.inventory;
-      pills(d)[0]!.appraisals.push({ by: 'self', slot: 0, outcome: 'revealed', verdict: 'genuine', revealed: [] });
+      pills(d)[0]!.appraisals.push({ by: 'self', slot: 0, outcome: 'revealed', verdict: 'genuine', revealed: [], suspected: [] });
     });
     const { run } = applyEffects(appraised, [give(1), give(1, { source: 'black_market' })], content);
     expect(pills(run).map((s) => [s.qty, s.provenance.source])).toEqual([

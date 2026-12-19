@@ -7,60 +7,20 @@
  */
 import type {
   AssessmentConfig,
-  ChoreDef,
   ClueDef,
   DaoEchoDef,
   DialogueTree,
-  ExpeditionDef,
   FactionDef,
   FateTagDef,
-  HiddenFlaw,
   ItemDef,
-  KnowledgeDef,
-  NpcDef,
   OriginDef,
   QiyuDef,
   QuestDef,
-  RivalDef,
   TraitDef,
 } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
-export const FLAW_HEAVY_METAL: HiddenFlaw = {
-  kind: 'heavy_metal',
-  domain: 'alchemical',
-  concealment: 45,
-  severity: 2,
-  consequences: [{ kind: 'setback', setback: 'pill_toxicity', amount: 25, cause: 'cinnabar-laced pill' }],
-  tell: 'A faint mirror-sheen of cinnabar under the coating — mercury salts.',
-  suspicion: 'The coating is a shade too glossy.',
-};
-
-export const FLAW_INVERTED_MERIDIAN: HiddenFlaw = {
-  kind: 'inverted_meridian',
-  domain: 'scriptural',
-  concealment: 55,
-  severity: 3,
-  consequences: [
-    { kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'studied an inverted meridian line' },
-    { kind: 'setback', setback: 'meridian_damage', amount: 1, meridian: 'liver', cause: 'reversed circulation' },
-  ],
-  tell: 'Verse seven routes Qi up the Liver channel — the authentic canon sends it down.',
-  suspicion: 'The ink of the seventh verse is fresher than the rest.',
-};
-
-export const FLAW_POISON_NEEDLE: HiddenFlaw = {
-  kind: 'poison_needle',
-  domain: 'martial',
-  concealment: 50,
-  severity: 2,
-  consequences: [
-    { kind: 'setback', setback: 'injury', amount: 1, cause: 'needle hidden in the sparring hilt' },
-    { kind: 'setback', setback: 'pill_toxicity', amount: 15, cause: 'needle venom' },
-  ],
-  tell: 'A hair-thin needle glints in the hilt wrapping, tip blackened.',
-  suspicion: 'The hilt wrapping has been re-tied by someone else’s hand.',
-};
+// Moved to src/data/flaws.ts at M5 with the market and sabotage flaw pools.
 
 // ── Combat ───────────────────────────────────────────────────────────────────
 // Moved to their own registries at M3: src/data/intents.ts, enemies.ts,
@@ -205,111 +165,9 @@ export const SAMPLE_FATE_TAGS: readonly FateTagDef[] = [
 ];
 
 // ── World ────────────────────────────────────────────────────────────────────
-// Zones moved to src/data/zones.ts at M2 (the Bamboo Dormitories and the Outer
-// Courtyard); the remaining six zones arrive with M5.
-
-export const SAMPLE_NPCS: readonly NpcDef[] = [
-  {
-    id: 'npc.steward_pang',
-    name: 'Steward Pang Fu',
-    hanzi: '庞福',
-    title: 'Outer Steward of the Contribution Hall',
-    faction: 'stewardry',
-    sprite: 'sprite.steward_pang',
-    schedule: {
-      base: {
-        dawn: 'absent',
-        morning: { zone: 'zone.contribution_hall', at: { x: 9, y: 4 }, doing: 'tallying merit' },
-        afternoon: { zone: 'zone.contribution_hall', at: { x: 9, y: 4 }, doing: 'assigning chores' },
-        night: {
-          zone: 'zone.black_market',
-          at: { x: 18, y: 6 },
-          doing: 'drinking alone',
-          eavesdrop: {
-            check: { label: 'Listen in', skill: 'subterfuge', attribute: 'agility', difficulty: 45, revealOdds: true },
-            lines: ['"…the Lan girl pays in silver. Silver doesn’t show up in a ledger, does it?"'],
-            effects: [{ kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'rumor' }],
-          },
-        },
-      },
-      overrides: [
-        { when: { kind: 'day_between', min: 29, max: 30 }, slot: 'night', entry: 'absent' },
-      ],
-    },
-    dialogue: 'dlg.steward_pang',
-    personality: { greed: 80, honor: 25, ambition: 55, paranoia: 60 },
-  },
-];
-
-export const SAMPLE_RIVALS: readonly RivalDef[] = [
-  {
-    id: 'npc.zhao_tiehan',
-    archetype: 'Brute',
-    root: { grade: 'dual', state: { def: 'root.dual', elements: ['earth', 'metal'] } },
-    startLayer: 2,
-    startMerit: 40,
-    growth: { cultivationPerSlot: [22, 34], meritPerChore: [15, 25], meritPerSpar: [30, 50] },
-    combatant: 'enemy.rival_zhao_tiehan',
-    weights: {
-      cultivate: 30,
-      chore: 15,
-      alchemy: 0,
-      spar: 25,
-      expedition: 10,
-      bribe: 0,
-      sabotage: 10,
-      scheme: 0,
-      rest: 10,
-    },
-    sabotage: { aggression: 60, methods: ['spike_blade', 'hire_ambush'], targeting: 'nearest_above' },
-    arc: 'quest.spiked_blade',
-  },
-];
-
-export const SAMPLE_CHORES: readonly ChoreDef[] = [
-  {
-    id: 'chore.copy_ledgers',
-    name: 'Copy the Merit Ledgers',
-    zone: 'zone.contribution_hall',
-    merit: [20, 30],
-    skill: 'social_perception',
-    skillXp: 6,
-    rumorChance: 0.25,
-    available: { kind: 'time_slot', slots: ['morning', 'afternoon'] },
-  },
-  {
-    id: 'chore.martial_forms',
-    name: 'Drill the Martial Forms',
-    zone: 'zone.outer_courtyard',
-    merit: [15, 25],
-    skill: 'martial_insight',
-    skillXp: 5,
-    rumorChance: 0.1,
-    minigame: 'body_tempering',
-  },
-];
-
-export const SAMPLE_EXPEDITIONS: readonly ExpeditionDef[] = [
-  {
-    id: 'exp.misty_foothills',
-    name: 'Misty Foothills',
-    minLayer: 1,
-    danger: 1,
-    nodes: [3, 4],
-    table: [
-      { kind: 'herbs', weight: 4, effects: [{ kind: 'give_item', item: 'item.herb_dewdrop_grass', qty: 2, source: 'loot' }] },
-      { kind: 'beast', weight: 2, encounter: 'enc.boar_thicket', effects: [] },
-      { kind: 'ambush', weight: 1, encounter: 'enc.foothill_ambush', effects: [] },
-      {
-        kind: 'shrine',
-        weight: 1,
-        check: { label: 'Read the weathered stele', skill: 'scripture_insight', difficulty: 40, revealOdds: true },
-        effects: [{ kind: 'clue', clue: 'clue.stele_rubbing' }],
-        failEffects: [],
-      },
-    ],
-  },
-];
+// Zones moved to src/data/zones/ at M2 and M5. The M0 sample NPC (Steward
+// Pang), rival (Zhao Tiehan), chores and expedition grew into the full M5
+// registries: data/npcs.ts, rivalNpcs.ts, rivals.ts, chores.ts, expeditions.ts.
 
 // ── Fortuitous Encounter: The Drowned Moon ───────────────────────────────────
 export const SAMPLE_CLUES: readonly ClueDef[] = [
@@ -510,24 +368,7 @@ export const SAMPLE_FACTIONS: readonly FactionDef[] = [
   },
 ];
 
-export const SAMPLE_KNOWLEDGE: readonly KnowledgeDef[] = [
-  {
-    id: 'know.cinnabar_sheen',
-    name: 'Cinnabar Sheen',
-    kind: 'poison_tell',
-    text: 'Mercury salts leave a mirror-gloss under pill coatings.',
-    scrutinyBonus: { domain: 'alchemical', flaws: ['heavy_metal'], bonus: 20 },
-  },
-  {
-    id: 'know.azure_cloud_inversion',
-    name: 'Azure Cloud Errata',
-    kind: 'scripture_pattern',
-    text: 'Authentic Azure Cloud verses always send Qi down the Liver channel.',
-    scrutinyBonus: { domain: 'scriptural', flaws: ['inverted_meridian'], bonus: 25 },
-    manual: 'manual.azure_cloud_breathing',
-    prefilledCells: 6,
-  },
-];
+// SAMPLE_KNOWLEDGE moved to src/data/knowledge.ts at M5 (scrutiny bonuses, docs/06 §4.2).
 
 export const SAMPLE_ECHOES: readonly DaoEchoDef[] = [
   {

@@ -10,6 +10,7 @@ export * from './combat.ts';
 export * from './character.ts';
 export * from './cultivation.ts';
 export * from './world.ts';
+export * from './rivals.ts';
 export * from './narrative.ts';
 export * from './state.ts';
 export * from './commands.ts';

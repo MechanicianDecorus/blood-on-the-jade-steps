@@ -7,7 +7,7 @@
  * Rival profiles scale with the rival's current layer (core/combat/setup.ts).
  */
 import type { EnemyDef } from '../core/schema/index.ts';
-import { FLAW_HEAVY_METAL } from './samples.ts';
+import { FLAW_HEAVY_METAL } from './flaws.ts';
 
 export const ENEMIES: readonly EnemyDef[] = [
   {

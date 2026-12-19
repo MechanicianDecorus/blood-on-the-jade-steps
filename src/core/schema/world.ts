@@ -1,10 +1,11 @@
 /**
  * @module core/schema/world
  * Calendar, Outer Sect zones (text-authored height maps), NPC schedules,
- * merchants/appraisers, the rival simulation, expeditions, chores and the
- * Fortuitous Encounter (Qiyu). Spec: docs/03 + docs/04 §8 + docs/07 §8.
+ * merchants/appraisers, expeditions, chores and the Fortuitous Encounter
+ * (Qiyu). The rival simulation's types live in rivals.ts. Spec: docs/03 +
+ * docs/04 §8 + docs/07 §8.
  */
-import type { HiddenFlaw } from './items.ts';
+import type { HiddenFlaw, ItemKind } from './items.ts';
 import type { ScrutinyCheckDef, SkillCheckDef } from './narrative.ts';
 import type {
   ArenaId,
@@ -14,7 +15,6 @@ import type {
   DialogueId,
   EchoId,
   EncounterId,
-  EnemyId,
   ExpeditionId,
   Facing,
   Faction,
@@ -26,9 +26,7 @@ import type {
   MoonPhase,
   NpcId,
   QiyuId,
-  QuestId,
   Ratio,
-  RootGrade,
   ScrutinyDomain,
   Skill,
   SlotActivity,
@@ -41,8 +39,8 @@ import type {
   Weather,
   ZoneId,
 } from './primitives.ts';
-import type { RootState } from './character.ts';
 import type { Condition, Effect } from './rules.ts';
+import type { SabotageMethod } from './rivals.ts';
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 export interface CalendarState {
@@ -169,12 +167,17 @@ export interface ScheduleDef {
 }
 
 export interface AppraiserProfile {
-  readonly domain: ScrutinyDomain;
+  /** Domains the appraiser judges; flaws of other domains go unseen (docs/06 §4.3). */
+  readonly domains: readonly ScrutinyDomain[];
   readonly skill: number;
+  /** Fee in Spirit Stones; 0 = will not take stones. */
   readonly feeSpiritStones: number;
+  /** Fee in favors the appraiser owes you; 0 = will not take favors. */
   readonly feeFavor: number;
   /** 0..100. Below 50 the appraiser can be bribed by rivals to lie. */
   readonly honesty: number;
+  /** The appraisal table: where a rival's bribe leaves its coin purse (docs/03 §5.3). */
+  readonly table: InteractableId;
 }
 
 export interface StockEntry {
@@ -193,6 +196,10 @@ export interface MerchantProfile {
   readonly stockSize: number;
   readonly restockEveryDays: number;
   readonly priceMult: number;
+  /** Slots the market trades in (docs/03 §4.3: the Hall by day, the Black Market by night). */
+  readonly open: readonly TimeSlot[];
+  /** Item kinds the merchant buys from disciples ([] = buys nothing). */
+  readonly buys: readonly ItemKind[];
 }
 
 export interface Personality {
@@ -214,80 +221,8 @@ export interface NpcDef {
   readonly personality: Personality;
   readonly appraiser?: AppraiserProfile;
   readonly merchant?: MerchantProfile;
-}
-
-// ── Rival simulation ─────────────────────────────────────────────────────────
-export const RIVAL_ACTIONS = [
-  'cultivate',
-  'chore',
-  'alchemy',
-  'spar',
-  'expedition',
-  'bribe',
-  'sabotage',
-  'scheme',
-  'rest',
-] as const;
-export type RivalAction = (typeof RIVAL_ACTIONS)[number];
-
-export const SABOTAGE_METHODS = [
-  'spike_blade',
-  'adulterate_herbs',
-  'doctor_manual',
-  'false_rumor',
-  'ledger_forgery',
-  'bribe_appraiser',
-  'hire_ambush',
-] as const;
-export type SabotageMethod = (typeof SABOTAGE_METHODS)[number];
-
-export interface RivalDef {
-  /** Same id as the rival's NpcDef. */
-  readonly id: NpcId;
-  readonly archetype: string;
-  readonly root: { readonly grade: RootGrade; readonly state: RootState };
-  readonly startLayer: number;
-  readonly startMerit: number;
-  readonly growth: {
-    readonly cultivationPerSlot: IntRange;
-    readonly meritPerChore: IntRange;
-    readonly meritPerSpar: IntRange;
-  };
-  /** Battle profile for spars/duels; stats scale with current layer. */
-  readonly combatant: EnemyId;
-  readonly weights: Readonly<Record<RivalAction, number>>;
-  readonly sabotage: {
-    readonly aggression: number;
-    readonly methods: readonly SabotageMethod[];
-    readonly targeting: 'leader' | 'player' | 'nearest_above';
-  };
-  readonly arc: QuestId | null;
-}
-
-export interface RivalState {
-  id: NpcId;
-  layer: number;
-  progress: number;
-  merit: number;
-  /** Merit gained via forgery/bribery. Counted at Assessment unless audited. */
-  falsifiedMerit: number;
-  injury: number;
-  exposed: boolean;
-  expelled: boolean;
-  pact: 'none' | 'allied' | 'betrayed';
-  lastAction: RivalAction | null;
-}
-
-/** Evidence left by a rival's covert action; discoverable via scrutiny. */
-export interface TraceRecord {
-  id: string;
-  slot: SlotIndex;
-  actor: NpcId;
-  method: SabotageMethod;
-  target: NpcId | 'player';
-  zone: ZoneId;
-  check: ScrutinyCheckDef;
-  discovered: boolean;
+  /** Hears accusations against rivals (Steward Pang, the elders; docs/03 §5.4). */
+  readonly judge?: boolean;
 }
 
 // ── Expeditions & chores ─────────────────────────────────────────────────────
@@ -324,6 +259,8 @@ export interface ChoreDef {
   readonly risk?: readonly Effect[];
   /** The chore is played as this minigame (Martial Forms → Body Tempering, docs/04 §4.2). */
   readonly minigame?: 'body_tempering';
+  /** Sabotage traces this chore lets the disciple see (`copy_ledgers` → `ledger_forgery`), with a look bonus. */
+  readonly uncovers?: { readonly methods: readonly SabotageMethod[]; readonly bonus: number };
 }
 
 // ── Fortuitous Encounter (奇遇) ───────────────────────────────────────────────

@@ -46,6 +46,18 @@ const LIST: readonly PropDef[] = [
   sprite('crate'),
   sprite('red_lantern', { light: { color: '#ff7a52', intensity: 2, distance: 5, flicker: 0.6 }, castsShadow: false }),
   sprite('mossy_root'),
+  // The sect's working places (M5, docs/03 §7).
+  sprite('drum'),
+  sprite('appraisal_table'),
+  sprite('cauldron', { light: EMBER_GLOW }),
+  sprite('herb_bed', { billboard: false, castsShadow: false }),
+  sprite('garden_stall'),
+  sprite('compost_heap'),
+  sprite('copy_desk'),
+  sprite('ledger_desk'),
+  sprite('stone_marker'),
+  sprite('lantern_stall', { light: PAPER_GLOW }),
+  sprite('gate_archway'),
 ];
 
 export const PROPS: Readonly<Record<string, PropDef>> = Object.fromEntries(LIST.map((p) => [p.id, p]));

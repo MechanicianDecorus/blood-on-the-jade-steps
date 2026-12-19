@@ -7,19 +7,32 @@
  *   ItemInstance.flaws            → only the tells of flaws an appraisal revealed
  *   AppraisalRecord.outcome       → only the verdict the player was told
  *   MeritState.falsified, ledger  → net merit; forged ledger lines lose the flag
- *   RivalState.falsifiedMerit     → apparent merit only; lastAction is unseen
+ *   RivalState.falsifiedMerit     → the board's apparent merit only; lastAction,
+ *                                   sabotages, paranoia, stones are unseen
  *   ManualProgress / techniques   → no `corrupted` flag (corruption is a flaw)
- *   world.traces                  → discovered traces only; qiyu: no dormant ones
- *   pending minigame seed, expedition path → never; rng streams → never
+ *   world.traces (as `evidence`), present, merchants → perceiveWorld.ts (found/sensed traces,
+ *                                   NPCs in this zone, wares as perceived items)
+ *   world.sabotage, bribes        → never; qiyu: no dormant ones
+ *   pending minigame seed         → never; an expedition shows its node KINDS
+ *                                   (docs/03 §8.1), never outcomes; rng → never
+ *   stats.timesDeceived           → null until the run ends (it would tell a
+ *                                   deceived look from an honest one)
  *   battle                        → perceiveBattle.ts: shown telegraphs only,
  *                                   never DeclaredIntent.intent (M3)
- *
- * M5 widens scrutiny (tells, suspicions); the shapes stay.
  */
 import { moonPhaseOf } from '../calendar/time.ts';
 import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts';
 import { cloneJson as copy } from '../util/json.ts';
 import { perceiveBattle, type PerceivedBattle } from './perceiveBattle.ts';
+import {
+  perceiveLooks,
+  perceiveMarkets,
+  perceivePresence,
+  perceiveTraces,
+  type PerceivedMarket,
+  type PerceivedPresence,
+  type PerceivedTrace,
+} from './perceiveWorld.ts';
 import { currentDay, currentTimeSlot, layerDef, maxLayer, netMerit, todayWeather } from '../run/selectors.ts';
 import { canAutoResolve } from '../run/minigames.ts';
 import type {
@@ -36,6 +49,7 @@ import type {
 
 export interface PerceivedRival {
   readonly id: NpcId;
+  readonly name: string;
   readonly layer: number;
   /** What the Contribution Hall board shows (falsified credits included). */
   readonly merit: number;
@@ -53,7 +67,14 @@ export type PerceivedPending =
       /** The Practiced Routine is open: `auto_resolve_minigame` is accepted (docs/04 §3.4). */
       readonly practiced: boolean;
     }
-  | { readonly kind: 'expedition'; readonly expedition: string; readonly step: number; readonly steps: number }
+  | {
+      readonly kind: 'expedition';
+      readonly expedition: string;
+      readonly step: number;
+      readonly steps: number;
+      /** The node kinds of the path, drawn at commit (docs/03 §8.1). */
+      readonly path: readonly string[];
+    }
   | { readonly kind: 'inheritance_choice'; readonly qiyu: string };
 
 export interface PerceivedRun {
@@ -102,13 +123,19 @@ export interface PerceivedRun {
     readonly clues: readonly string[];
     readonly quests: Readonly<Record<string, string>>;
     readonly discoveredTraces: number;
+    readonly evidence: readonly PerceivedTrace[];
+    /** Scheduled NPCs standing in this zone this slot. */
+    readonly present: readonly PerceivedPresence[];
+    readonly markets: readonly PerceivedMarket[];
+    /** Told verdicts of the disciple's looks at sites, traces and rivals' weapons. */
+    readonly looks: Readonly<Record<string, { readonly slot: number; readonly verdict: 'genuine' | 'suspicious' | 'flawed' }>>;
     readonly qiyu: Readonly<Record<string, string>>;
   };
   readonly pending: PerceivedPending | null;
   readonly inBattle: boolean;
   /** The battle through the firewall: shown telegraphs only (perceiveBattle.ts). */
   readonly battle: PerceivedBattle | null;
-  readonly stats: RunSaveState['stats'];
+  readonly stats: Omit<RunSaveState['stats'], 'timesDeceived'> & { readonly timesDeceived: number | null };
   readonly ended: RunSaveState['ended'];
 }
 
@@ -119,9 +146,9 @@ export function perceiveItem(inst: ItemInstance, content: ContentDB): PerceivedI
   const def = content.items.get(inst.def);
   const last = inst.appraisals.at(-1);
   const revealed = new Set(inst.appraisals.flatMap((a) => a.revealed));
-  const suspicions = inst.appraisals.some((a) => a.verdict === 'suspicious')
-    ? inst.flaws.filter((f) => !revealed.has(f.kind)).map((f) => f.suspicion)
-    : [];
+  const suspected = new Set(inst.appraisals.flatMap((a) => a.suspected));
+  // Only the lines the disciple was actually given: suspected kinds, not yet revealed.
+  const suspicions = inst.flaws.filter((f) => suspected.has(f.kind) && !revealed.has(f.kind)).map((f) => f.suspicion);
   return {
     id: inst.id,
     def: inst.def,
@@ -144,11 +171,12 @@ export function perceiveItemById(run: RunSaveState, content: ContentDB, id: Item
   return inst ? perceiveItem(inst, content) : null;
 }
 
-export function perceiveRivals(run: RunSaveState): PerceivedRival[] {
+export function perceiveRivals(run: RunSaveState, content: ContentDB): PerceivedRival[] {
   return Object.values(run.rivals).map((r) => ({
     id: r.id,
+    name: content.npcs.find(r.id)?.name ?? r.id,
     layer: r.layer,
-    merit: r.merit,
+    merit: r.merit + r.falsifiedMerit,
     exposed: r.exposed,
     expelled: r.expelled,
     pact: r.pact,
@@ -160,7 +188,8 @@ function perceivePending(run: RunSaveState): PerceivedPending | null {
   if (!p) return null;
   if (p.kind === 'minigame')
     return { kind: 'minigame', minigame: p.minigame, tier: p.tier, activity: p.activity, practiced: canAutoResolve(run) };
-  if (p.kind === 'expedition') return { kind: 'expedition', expedition: p.expedition, step: p.cursor, steps: p.nodes.length };
+  if (p.kind === 'expedition')
+    return { kind: 'expedition', expedition: p.expedition, step: p.cursor, steps: p.nodes.length, path: [...p.nodes] };
   return { kind: 'inheritance_choice', qiyu: p.qiyu };
 }
 
@@ -211,19 +240,23 @@ export function perceiveRun(run: RunSaveState, content: ContentDB): PerceivedRun
       attitude: { ...run.social.attitude },
       favors: { ...run.social.favors },
     },
-    rivals: perceiveRivals(run),
+    rivals: perceiveRivals(run, content),
     world: {
       location: { zone: run.world.location.zone, tile: { ...run.world.location.tile }, facing: run.world.location.facing },
       knowledge: [...run.world.knowledge],
       clues: [...run.world.clues],
       quests: { ...run.world.quests },
       discoveredTraces: run.world.traces.filter((t) => t.discovered).length,
+      evidence: perceiveTraces(run, content),
+      present: perceivePresence(run, content),
+      markets: perceiveMarkets(run, content, perceiveItem),
+      looks: perceiveLooks(run),
       qiyu: Object.fromEntries(Object.entries(run.world.qiyu).filter(([, s]) => s !== 'dormant')),
     },
     pending: perceivePending(run),
     inBattle: run.battle !== null,
     battle: perceiveBattle(run, content),
-    stats: copy(run.stats),
+    stats: { ...copy(run.stats), timesDeceived: run.ended ? run.stats.timesDeceived : null },
     ended: copy(run.ended),
   };
 }

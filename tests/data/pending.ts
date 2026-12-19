@@ -10,6 +10,8 @@
  * Dormitories). The other zones, their obj.* interactables and the NPCs stay
  * pending until M5.
  * M4 authored: item.herb_jade_lotus, item.pill_heart_protecting (src/data/items.ts).
+ * M5 authored: the six remaining zones and obj.moon_drinking_pool
+ * (src/data/zones/), the sect NPCs and rivals (src/data/npcs.ts, rivalNpcs.ts).
  */
 export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   // items
@@ -17,12 +19,6 @@ export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   // techniques & manuals
   'tech.reflected_moon_counter',
   'manual.drowned_moon_canon',
-  // npcs
-  'npc.pill_master_ouyang',
-  'npc.ren_jiu',
-  'npc.physician_su',
-  'npc.elder_wen',
-  'npc.lan_qiuye',
   // quests
   'quest.masters_last_recipe',
   'quest.whose_scroll',
@@ -36,9 +32,4 @@ export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
   'echo.drowned_moon_glimpse',
   'echo.moon_inheritor',
   'echo.ledger_sight',
-  // world
-  'zone.contribution_hall',
-  'zone.black_market',
-  'zone.mountain_gate',
-  'obj.moon_drinking_pool',
 ]);

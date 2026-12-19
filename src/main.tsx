@@ -35,7 +35,7 @@ if (params.scene === 'diorama' || params.scene === 'battle-test' || params.scene
       if (!r.ok) console.warn(`?zone=${params.zone}: ${r.reason}`);
     }
     if (params.slot !== null) {
-      const r = gameStore.getState().devPatch((run) => devSetSlot(run, params.slot ?? 0));
+      const r = gameStore.getState().devPatch((run) => devSetSlot(run, params.slot ?? 0, gameContent));
       if (!r.ok) console.warn(`?slot=${params.slot}: ${r.reason}`);
     }
     if (params.scene === 'battle-test') {

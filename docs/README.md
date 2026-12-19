@@ -207,4 +207,11 @@ graph LR
   Deviation, meridian damage with limb rules, toxicity, impure foundation, Heart Demon with its
   Tribulation, and injury, with rest, pills, treatment and meditation cures. Try `npm run dev` with
   `?scene=minigame:pill_refining&tier=2`. See docs/08 §3 M4 for what was delivered and its screenshots.
-- Next: **M5: the living sect.**
+- **Milestone 5: the living sect.** Complete. All eight zones are walkable, and the sect's folk keep their
+  posts slot by slot, with a doing line on hover and an ear where talk can be overheard. Six rivals cultivate,
+  spar, scheme and sabotage headlessly (seven methods, each leaving a trace), within the docs/03 §5.5 bands over
+  1,000 seeds. Four markets restock at Dawn, and the Black Market's goods are often flawed. A look, an appraiser
+  (five, one of them bribable), a stakeout or an accusation is how the truth comes out, and the Perception
+  Firewall holds over 1,000 seeds of exploring. Try `npm run dev` with `?scene=diorama&zone=zone.black_market&slot=3`.
+  See docs/08 §3 M5 for what was delivered and its screenshots.
+- Next: **M6: the cRPG layer.**

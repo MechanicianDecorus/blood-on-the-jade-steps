@@ -6,17 +6,38 @@
  * interactable, `M` toggles sound. Every action goes through `dispatch`.
  */
 import { useEffect } from 'react';
-import type { Facing } from '../core/schema/primitives.ts';
+import { DIRECTION_DELTAS } from '../core/world/zones.ts';
+import type { Facing, NpcId, TilePos } from '../core/schema/primitives.ts';
+import { usePanelStore } from './sect/panelStore.ts';
 import { selectPerceived } from './bridge/selectors.ts';
 import { STEP_REPEAT_MS, examineTarget, isExamineKey, keyDirection } from './controls.ts';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 
-/** Examines what the player faces (or stands beside); a toast says when there is nothing. */
+/** An NPC on the faced tile, else one standing right beside the disciple. */
+export function npcAhead(present: readonly { npc: NpcId; at: TilePos }[], at: TilePos, facing: Facing): NpcId | null {
+  const d = DIRECTION_DELTAS[facing];
+  const faced = present.find((p) => p.at.x === at.x + d.dx && p.at.y === at.y + d.dy);
+  if (faced) return faced.npc;
+  return present.find((p) => Math.max(Math.abs(p.at.x - at.x), Math.abs(p.at.y - at.y)) <= 1)?.npc ?? null;
+}
+
+/**
+ * Examines what the player faces (or stands beside); a toast says when there
+ * is nothing. An NPC on the faced tile (or beside the disciple, when no spot
+ * is faced) opens their card instead (M5).
+ */
 export function examineAhead(): void {
   const view = selectPerceived(gameStore.getState().run);
   if (!view) return;
   const { zone: zoneId, tile, facing } = view.world.location;
   const zone = gameContent.zones.find(zoneId);
+  const d = DIRECTION_DELTAS[facing];
+  const facedSpot = zone?.interactables.some((o) => o.at.x === tile.x + d.dx && o.at.y === tile.y + d.dy) ?? false;
+  const npc = npcAhead(view.world.present, tile, facing);
+  if (npc && (!facedSpot || view.world.present.some((p) => p.npc === npc && p.at.x === tile.x + d.dx && p.at.y === tile.y + d.dy))) {
+    usePanelStore.getState().open({ kind: 'npc', npc });
+    return;
+  }
   const target = zone ? examineTarget(zone, tile, facing) : null;
   if (target === null) {
     useAppStore.getState().showToast('', 'Nothing here to examine.');

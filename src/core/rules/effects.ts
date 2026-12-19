@@ -19,6 +19,7 @@
  *                 `falsified` on a debit is ignored; ledger −amount
  *   Forged credits are not scaled by `merit_gain` (the ink says what it says).
  */
+import { exposeRival } from '../rivals/expose.ts';
 import { assertNever, invariant } from '../assert.ts';
 import { SKILL_MAX } from '../constants.ts';
 import { netMerit } from '../run/selectors.ts';
@@ -229,7 +230,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       const inst = draft.inventory.items.find((i) => i.id === e.item);
       if (!inst || !inst.flaws.some((f) => f.kind === e.flaw)) return;
       if (inst.appraisals.some((a) => a.revealed.includes(e.flaw))) return;
-      inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw] });
+      inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw], suspected: [] });
       draft.stats.scrutinyReveals += 1;
       return;
     }
@@ -247,11 +248,9 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       if (rival) rival.merit = Math.max(0, rival.merit + Math.round(e.delta));
       return;
     }
-    case 'expose_rival': {
-      const rival = draft.rivals[e.rival];
-      if (rival) rival.exposed = true;
+    case 'expose_rival':
+      exposeRival(draft, ctx, e.rival, 'player');
       return;
-    }
     case 'consume_slot':
       ctx.consumeSlot ??= e.reason;
       return;

@@ -19,7 +19,7 @@
  */
 import { windowCandidateDays } from '../calendar/weather.ts';
 import { FORMATION_SLOTS } from '../constants.ts';
-import { validateZone, validateZoneLinks } from '../world/zones.ts';
+import { validateZone, validateZoneLinks } from '../world/zoneValidate.ts';
 import type { ContentDB, IntRange } from '../schema/index.ts';
 
 export const ID_NAMESPACES = [

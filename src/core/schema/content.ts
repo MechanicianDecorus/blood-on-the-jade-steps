@@ -53,7 +53,15 @@ import type {
   TraitId,
   ZoneId,
 } from './primitives.ts';
-import type { ChoreDef, ClueDef, ExpeditionDef, NpcDef, QiyuDef, RivalDef, ZoneDef } from './world.ts';
+import type { RivalDef, SabotageMethod, SabotageMethodDef } from './rivals.ts';
+import type {
+  ChoreDef,
+  ClueDef,
+  ExpeditionDef,
+  NpcDef,
+  QiyuDef,
+  ZoneDef,
+} from './world.ts';
 
 /** Immutable id-indexed collection. Implementation: core/content/registry.ts. */
 export interface Registry<Id extends string, T extends { readonly id: Id }> {
@@ -98,4 +106,6 @@ export interface ContentDB {
   readonly knowledge: Registry<KnowledgeId, KnowledgeDef>;
   readonly echoes: Registry<EchoId, DaoEchoDef>;
   readonly assessment: AssessmentConfig;
+  /** One entry per sabotage method (docs/03 §5.3). */
+  readonly sabotage: Readonly<Record<SabotageMethod, SabotageMethodDef>>;
 }

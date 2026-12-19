@@ -5,6 +5,7 @@
  * Spec: docs/07-data-schemas.md §3.
  */
 import type { HiddenFlaw, PillRefinement, ProvenanceSource } from './items.ts';
+import type { RivalAction } from './rivals.ts';
 import type {
   AnyElement,
   Attribute,
@@ -106,6 +107,8 @@ export type Condition =
   | { readonly kind: 'merit_at_least'; readonly amount: number }
   | { readonly kind: 'affliction_at_least'; readonly setback: SetbackKind; readonly value: number }
   | { readonly kind: 'rival_exposed'; readonly rival: NpcId }
+  /** The rival's last simulated action (rival whereabouts follow what they did, docs/03 §6). */
+  | { readonly kind: 'rival_action'; readonly rival: NpcId; readonly actions: readonly RivalAction[] }
   | { readonly kind: 'echo_carried'; readonly echo: EchoId };
 
 // ── Effects ──────────────────────────────────────────────────────────────────

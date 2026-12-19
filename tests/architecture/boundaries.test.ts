@@ -41,6 +41,9 @@ const FIREWALL_BANS: readonly [RegExp, string][] = [
   [/\.(flaws|falsified|falsifiedMerit|corrupted|appraisals)\b/, 'hidden-truth field'],
   [/\.intent\b/, 'a declared intent behind its telegraph'],
   [/\.(aiStep|phantomsLeft)\b/, 'enemy AI state'],
+  // The Living Sect (docs/03 §5, M5): raw traces, bribes, pending sabotage, stock and rival internals.
+  [/\.(traces|bribes|merchants|paranoia|sabotages|exposures|lastAction)\b/, 'rival or market hidden state'],
+  [/\bworld\.sabotage\b/, 'sabotage waiting to land'],
 ];
 const FIREWALL_LAYERS: ReadonlySet<Layer> = new Set(['ui', 'engine', 'audio']);
 const SELECTORS = join(SRC, 'ui', 'bridge', 'selectors.ts');

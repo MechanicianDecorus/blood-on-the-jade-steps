@@ -95,7 +95,7 @@ describe('study_scripture', () => {
       const copy = d.inventory.items.find((i) => i.def === 'item.manual_outer_sect_sword');
       if (!copy) return;
       copy.flaws = [TAMPERED];
-      if (known) copy.appraisals = [{ by: 'self', slot: 0, outcome: 'revealed', verdict: 'flawed', revealed: ['tampered_line'] }];
+      if (known) copy.appraisals = [{ by: 'self', slot: 0, outcome: 'revealed', verdict: 'flawed', revealed: ['tampered_line'], suspected: [] }];
     });
 
   it('an unmarked doctored copy is learned corrupted, and its flaw strikes', () => {

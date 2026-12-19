@@ -23,8 +23,10 @@ import {
   MINIGAME_KINDS,
   QUALITY_TIERS,
   REALMS,
+  RIVAL_ACTIONS,
   RNG_STREAMS,
   RUN_END_KINDS,
+  SABOTAGE_METHODS,
   SCRUTINY_DOMAINS,
   SCRUTINY_OUTCOMES,
   SKILLS,
@@ -84,6 +86,7 @@ export const itemInstance = shape({
       outcome: oneOf(SCRUTINY_OUTCOMES),
       verdict: oneOf(['genuine', 'suspicious', 'flawed']),
       revealed: arr(oneOf(HIDDEN_FLAW_KINDS)),
+      suspected: arr(oneOf(HIDDEN_FLAW_KINDS)),
     }),
   ),
   bound: bool,
@@ -140,7 +143,7 @@ const pending = tagged('kind', {
     seed: rngState,
     context: minigameContext,
   }),
-  expedition: shape({ kind: str, expedition: prefixed('exp'), nodes: arr(str), cursor: nat }),
+  expedition: shape({ kind: str, expedition: prefixed('exp'), nodes: arr(str), cursor: nat, ambush: nullable(prefixed('enc')) }),
   inheritance_choice: shape({ kind: str, qiyu: prefixed('qiyu') }),
 });
 
@@ -154,7 +157,29 @@ const rival = shape({
   exposed: bool,
   expelled: bool,
   pact: oneOf(['none', 'allied', 'betrayed']),
-  lastAction: nullable(json),
+  lastAction: nullable(oneOf(RIVAL_ACTIONS)),
+  exposures: nat,
+  sabotages: nat,
+  paranoia: int(0, 100),
+  stones: nat,
+  idle: nat,
+  pill: bool,
+});
+
+const tile = shape({ x: nat, y: nat });
+const trace = shape({
+  id: str,
+  slot: slotIndex,
+  actor: prefixed('npc'),
+  method: oneOf(SABOTAGE_METHODS),
+  target: str,
+  zone: prefixed('zone'),
+  site: prefixed('obj'),
+  check: json,
+  discovered: bool,
+  suspected: bool,
+  lookedAt: nullable(slotIndex),
+  spent: bool,
 });
 
 const assessment = shape({
@@ -182,9 +207,18 @@ const world = shape({
   knowledge: ids('know'),
   quests: record(str),
   slotKeys: arr(str),
-  traces: arr(shape({ id: str, slot: slotIndex, actor: prefixed('npc'), method: str, target: str, zone: prefixed('zone'), check: json, discovered: bool })),
+  traces: arr(trace),
   merchants: record(shape({ stock: arr(itemInstance), restockedDay: nat })),
   qiyu: record(oneOf(['dormant', 'triggered', 'succeeded', 'failed'])),
+  present: arr(
+    shape({ npc: prefixed('npc'), zone: prefixed('zone'), at: tile, doing: str, entry: int(-1), eavesdrop: bool }),
+  ),
+  sabotage: arr(
+    shape({ method: oneOf(SABOTAGE_METHODS), actor: prefixed('npc'), trace: str, uses: nat, until: nullable(slotIndex) }),
+  ),
+  bribes: arr(shape({ appraiser: prefixed('npc'), by: prefixed('npc'), until: int(0) })),
+  stakeout: nullable(shape({ zone: prefixed('zone'), site: prefixed('obj'), slot: slotIndex })),
+  looked: record(shape({ slot: slotIndex, verdict: oneOf(['genuine', 'suspicious', 'flawed']) })),
 });
 
 const runSave = shape({

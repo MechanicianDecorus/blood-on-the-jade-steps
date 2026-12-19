@@ -17,7 +17,7 @@ import { composeAnims, type Body, type Part, type Pose } from './poses.ts';
 import type { WeaponKit } from './poses.ts';
 
 /** The disciple body re-armed with another weapon kit (not registered itself). */
-function armed(kit: WeaponKit): PixelArtDef {
+export function armed(kit: WeaponKit): PixelArtDef {
   return { ...OUTER_DISCIPLE, frames: { ...OUTER_DISCIPLE.frames, ...discipleCombatAnims(HEAD, kit) } };
 }
 

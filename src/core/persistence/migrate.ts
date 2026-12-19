@@ -12,6 +12,11 @@
  *   1 → 2 (M4)  stats.practiced (the Practiced Routine, docs/04 §3.4) starts at 0
  *               for every minigame; a pending Body Tempering session gains
  *               `chore: null`.
+ *   2 → 3 (M5)  the Living Sect: rivals gain exposure/sabotage counters, paranoia,
+ *               stones, idle and pill; traces gain site/suspected/lookedAt/spent;
+ *               the world gains present/sabotage/bribes/stakeout/looked; every
+ *               appraisal gains `suspected: []`; a pending expedition gains
+ *               `ambush: null`.
  */
 import { META_SCHEMA_VERSION, RUN_SCHEMA_VERSION } from '../constants.ts';
 import { MINIGAME_KINDS } from '../schema/index.ts';
@@ -29,6 +34,41 @@ export const RUN_MIGRATIONS: MigrationTable = {
     if (isRecord(pending) && isRecord(pending.context) && pending.context.kind === 'body_tempering')
       pending = { ...pending, context: { ...pending.context, chore: null } };
     return { ...old, pending, stats: { ...stats, practiced }, schemaVersion: 2 };
+  },
+  2: (old) => {
+    const appraised = (item: unknown): unknown =>
+      isRecord(item) && Array.isArray(item.appraisals)
+        ? { ...item, appraisals: item.appraisals.map((a) => (isRecord(a) ? { suspected: [], ...a } : a)) }
+        : item;
+    const inventory = isRecord(old.inventory) && Array.isArray(old.inventory.items)
+      ? { ...old.inventory, items: old.inventory.items.map(appraised) }
+      : old.inventory;
+    const rivals = isRecord(old.rivals)
+      ? Object.fromEntries(
+          Object.entries(old.rivals).map(([id, r]) => [
+            id,
+            isRecord(r) ? { exposures: 0, sabotages: 0, paranoia: 0, stones: 0, idle: 0, pill: false, ...r } : r,
+          ]),
+        )
+      : old.rivals;
+    const w = isRecord(old.world) ? old.world : {};
+    const traces = Array.isArray(w.traces)
+      ? w.traces.map((t) =>
+          isRecord(t) ? { site: 'obj.unknown', suspected: false, lookedAt: null, spent: false, ...t } : t,
+        )
+      : [];
+    const merchants = isRecord(w.merchants)
+      ? Object.fromEntries(
+          Object.entries(w.merchants).map(([id, m]) => [
+            id,
+            isRecord(m) && Array.isArray(m.stock) ? { ...m, stock: m.stock.map(appraised) } : m,
+          ]),
+        )
+      : {};
+    const world = { ...w, traces, merchants, present: [], sabotage: [], bribes: [], stakeout: null, looked: {} };
+    let pending = old.pending;
+    if (isRecord(pending) && pending.kind === 'expedition') pending = { ambush: null, ...pending };
+    return { ...old, inventory, rivals, world, pending, schemaVersion: 3 };
   },
 };
 export const META_MIGRATIONS: MigrationTable = {};

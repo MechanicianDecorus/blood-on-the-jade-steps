@@ -104,6 +104,39 @@ export function cuesFor(event: DomainEvent, slot: TimeSlot, rand: () => number):
         { patch: 'guzheng', midi: SCORE_ROOT_MIDI, delay: 0.28, gain: 0.3, brightness: 0.2 },
       ];
     }
+    // ── The living sect (M5) ──
+    case 'traded':
+      // Coins on the counter: two bright plucks, higher for a sale.
+      return [
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI + (event.side === 'sell' ? 24 : 19), delay: 0, gain: 0.28 },
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI + (event.side === 'sell' ? 28 : 24), delay: 0.09, gain: 0.24 },
+      ];
+    case 'scrutiny': {
+      const scale = slotScale(slot);
+      // The told verdict only: a clean fifth, an uneasy bend, or a low pressed warning.
+      if (event.perceived === 'flawed') return [{ patch: 'guzheng', midi: SCORE_ROOT_MIDI - 5, delay: 0, gain: 0.42, bend: -1, brightness: 0.35 }];
+      if (event.perceived === 'suspicious') return [{ patch: 'guzheng', midi: scale[6] ?? 67, delay: 0, gain: 0.36, bend: 1 }];
+      return [{ patch: 'guzheng', midi: scale[7] ?? 72, delay: 0, gain: 0.26, brightness: 0.6 }];
+    }
+    case 'eavesdropped':
+      if (event.noticed) return [{ patch: 'guzheng', midi: SCORE_ROOT_MIDI - 12, delay: 0, gain: 0.34, brightness: 0.15 }];
+      return phrase(slot, event.heard ? 2 : 1, rand, 0, 0.5).map((c) => ({ ...c, gain: c.gain * 0.55, brightness: 0.4 }));
+    case 'trace_found':
+      // Evidence: a bowl and a falling pressed note.
+      return [
+        { patch: 'bowl', midi: SLOT_GONG_MIDI.afternoon, delay: 0, gain: 0.4 },
+        { patch: 'guzheng', midi: SCORE_ROOT_MIDI + 12, delay: 0.35, gain: 0.36, bend: -2 },
+      ];
+    case 'accused':
+      return event.upheld
+        ? [{ patch: 'bowl', midi: SLOT_GONG_MIDI.morning, delay: 0, gain: 0.55 }, ...phrase(slot, 3, rand, 0.5, 0.25)]
+        : [{ patch: 'bowl', midi: SCORE_ROOT_MIDI - 10, delay: 0, gain: 0.55 }];
+    case 'rival_exposed':
+      return [{ patch: 'bowl', midi: event.expelled ? SCORE_ROOT_MIDI - 7 : SCORE_ROOT_MIDI, delay: 0, gain: 0.45 }];
+    case 'rumor':
+      return [{ patch: 'guzheng', midi: SCORE_ROOT_MIDI - 2, delay: 0, gain: 0.26, brightness: 0.2, bend: -1 }];
+    case 'clue_found':
+      return phrase(slot, 3, rand, 0, 0.18);
     default:
       return [];
   }
