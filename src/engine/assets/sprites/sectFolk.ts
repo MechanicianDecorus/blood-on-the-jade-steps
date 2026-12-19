@@ -177,7 +177,11 @@ export const LAME_FENG: PixelArtDef = variant(OUTER_DISCIPLE, {
   fps: 1,
 });
 
-/** Examiner Yan (严): a winged black official's cap with a gold band, white robes, a crimson collar. */
+/**
+ * Examiner Yan (严): a winged black official's cap with a gold band, white
+ * robes over a crimson collar, a long thin beard, and the jade tablet (笏) of
+ * his office held before his chest while he stands in judgement.
+ */
 export const EXAMINER_YAN: PixelArtDef = variant(OUTER_DISCIPLE, {
   id: 'sprite.examiner_yan',
   anims: WALKER,
@@ -187,13 +191,15 @@ export const EXAMINER_YAN: PixelArtDef = variant(OUTER_DISCIPLE, {
     r: '#e4e0d4', // white examiner's robe
     R: '#bdb7a5',
     j: '#857e6b',
-    w: '#3b3946', // black inner collar
+    w: '#a3302c', // crimson collar
     b: '#c9a24a', // gold sash
     B: '#8f6f2c',
     c: '#1f1e26', // cap
     C: '#3b3946',
     y: '#c9a24a', // cap band
-    m: '#2a2530', // moustache
+    m: '#3a3440', // beard
+    g: '#a8dcc0', // jade tablet, lit
+    G: '#5f9a80', // jade tablet, edge
   },
   layers: [
     {
@@ -201,9 +207,13 @@ export const EXAMINER_YAN: PixelArtDef = variant(OUTER_DISCIPLE, {
       y: 0,
       rows: ['.......oooo.....', '......occCCo....', '......occcCo....', '.oo..occccCCo.oo', 'oCCooyyyyyyyooCo', '.oo...........o.'],
     },
+    // Brow under the cap band: the fringe there read as spectacles.
+    { x: BODY_X, y: 5, rows: ['......sss.......'] },
     { x: BODY_X, y: 7, rows: ['......m.mm......'] },
+    { x: BODY_X, y: 8, rows: ['.......mm.......', '........m.......'] },
+    { x: BODY_X, y: 10, rows: ['..oo....', '.ogGo...', '.ogGo...', '.ogGo...', '.ogGo...', '.osSo...'], anims: ['idle'] },
   ],
-  hideBack: { m: 'h' },
+  hideBack: { m: 'h', g: 'r', G: 'R' },
   fps: 1,
 });
 

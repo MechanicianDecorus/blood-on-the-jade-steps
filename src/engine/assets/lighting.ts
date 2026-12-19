@@ -8,7 +8,7 @@
  * Azimuth is measured clockwise from north (90° = east). The camera looks from
  * the south-east, so a western afternoon sun throws shadows toward the viewer.
  */
-import type { MoonPhase, TimeSlot, Weather } from '../../core/schema/primitives.ts';
+import type { MoonPhase, TimeSlot, Weather, ZoneId } from '../../core/schema/primitives.ts';
 import type { ArenaLighting, LightingPreset, WeatherVisual } from './schema.ts';
 
 export const LIGHTING: Readonly<Record<TimeSlot, LightingPreset>> = {
@@ -91,14 +91,26 @@ export interface ResolvedLighting {
   readonly lanternMult: number;
   readonly saturation: number;
   readonly bloomThreshold: number;
+  /** The arena's or zone's lantern bounce, if any (scaled by `lanternMult` in the rig). */
+  readonly glow: ArenaLighting['glow'] | null;
 }
+
+/**
+ * Zones that bend the time-of-day light the way an arena does (docs/02 §3.4).
+ * The Black Market's stalls and hanging lanterns wash its alleys amber at
+ * night; the rig still lights only six lanterns (MAX_LANTERN_LIGHTS).
+ */
+export const ZONE_LIGHTING: Readonly<Partial<Record<ZoneId, ArenaLighting>>> = {
+  'zone.black_market': { glow: { color: '#9a5a2a', amount: 0.55 } },
+};
 
 const DEG = Math.PI / 180;
 
 /**
  * Combines a slot preset, the weather and (at night) the moon phase. Pure.
- * A battle arena may turn the sun for its composition and keep its lanterns
- * lit (`ArenaLighting`); the slot still decides the light's colour and strength.
+ * A battle arena may turn the sun for its composition, keep its lanterns lit,
+ * thin its fog and lift its colour (`ArenaLighting`); the slot still decides
+ * the light's colour and strength.
  */
 export function resolveLighting(slot: TimeSlot, weather: Weather, moon: MoonPhase, arena?: ArenaLighting): ResolvedLighting {
   const base0 = LIGHTING[slot];
@@ -124,12 +136,13 @@ export function resolveLighting(slot: TimeSlot, weather: Weather, moon: MoonPhas
     preset,
     weather: w,
     sunIntensity: base * w.sunMult,
-    fogNear: preset.fog.near * w.fogMult,
-    fogFar: preset.fog.far * w.fogMult,
+    fogNear: preset.fog.near * w.fogMult * (arena?.fogMult ?? 1),
+    fogFar: preset.fog.far * w.fogMult * (arena?.fogMult ?? 1),
     sunDir,
     // Storms and overcast skies light the lanterns early.
     lanternMult: Math.max(arena?.lanternFloor ?? 0, Math.min(1, preset.lanternMult + (w.sunMult < 0.65 ? 0.3 : 0))),
-    saturation: preset.grade.saturation - g.desaturate,
+    saturation: preset.grade.saturation - g.desaturate + (arena?.saturation ?? 0),
     bloomThreshold: preset.bloom.threshold + g.bloomThresholdDelta,
+    glow: arena?.glow ?? null,
   };
 }

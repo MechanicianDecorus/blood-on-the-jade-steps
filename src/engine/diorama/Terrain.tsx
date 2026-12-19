@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import type { TerrainKind } from '../../core/schema/world.ts';
 import { roughnessMap, terrainNormalMap } from '../sprites/normals.ts';
 import { texture } from '../three/textures.ts';
 import { PLINTH_Y, type ColumnInstance, type DioramaPlan, type RampInstance } from './plan.ts';
@@ -46,10 +47,17 @@ function groupColumns(plan: DioramaPlan): ColumnGroup[] {
 
 const m4 = new THREE.Matrix4();
 
-function ColumnMesh({ group, geometry }: { group: ColumnGroup; geometry: THREE.BufferGeometry }) {
+/** Per-kind colour multipliers (an arena's jade paving); absent kinds keep their stone. */
+export type TerrainTints = Readonly<Partial<Record<TerrainKind, string>>>;
+
+function ColumnMesh({ group, geometry, tint }: { group: ColumnGroup; geometry: THREE.BufferGeometry; tint: string | undefined }) {
   const kind = group.cols[0]?.kind ?? 'flagstone';
   const cut = useMemo(() => ({ value: NO_CUT }), []);
-  const material = useMemo(() => terrainMaterial({ kind, cut }), [kind, cut]);
+  const material = useMemo(() => {
+    const m = terrainMaterial({ kind, cut });
+    if (tint) m.color.set(tint);
+    return m;
+  }, [kind, cut, tint]);
   const mesh = useMemo(() => {
     const geo = geometry.clone();
     const data = columnInstanceData(group.cols.length);
@@ -105,10 +113,11 @@ function stripTile(index: number) {
   return { width: TILE, height: TILE, data };
 }
 
-function Ramps({ ramps }: { ramps: readonly RampInstance[] }) {
+function Ramps({ ramps, tint }: { ramps: readonly RampInstance[]; tint: string | undefined }) {
   const mesh = useMemo(() => {
     const mat = (i: number) =>
       new THREE.MeshStandardMaterial({
+        ...(tint ? { color: tint } : {}),
         map: texture(`ramp:${i}`, true, () => stripTile(i)),
         normalMap: texture(`ramp:${i}:n`, false, () => terrainNormalMap(stripTile(i))),
         roughnessMap: texture(`ramp:${i}:r`, false, () => roughnessMap(stripTile(i), 'matte')),
@@ -129,20 +138,20 @@ function Ramps({ ramps }: { ramps: readonly RampInstance[] }) {
     m.computeBoundingSphere();
     m.name = 'terrain:ramps';
     return m;
-  }, [ramps]);
+  }, [ramps, tint]);
   useEffect(() => () => mesh.geometry.dispose(), [mesh]);
   return ramps.length > 0 ? <primitive object={mesh} /> : null;
 }
 
-export function Terrain({ plan }: { plan: DioramaPlan }) {
+export function Terrain({ plan, tints }: { plan: DioramaPlan; tints?: TerrainTints }) {
   const geometry = useMemo(columnGeometry, []);
   const groups = useMemo(() => groupColumns(plan), [plan]);
   return (
     <group name="terrain">
       {groups.map((g) => (
-        <ColumnMesh key={`${plan.zoneId}:${g.key}`} group={g} geometry={geometry} />
+        <ColumnMesh key={`${plan.zoneId}:${g.key}`} group={g} geometry={geometry} tint={tints?.[g.cols[0]?.kind ?? 'void']} />
       ))}
-      <Ramps ramps={plan.ramps} />
+      <Ramps ramps={plan.ramps} tint={tints?.stairs} />
     </group>
   );
 }

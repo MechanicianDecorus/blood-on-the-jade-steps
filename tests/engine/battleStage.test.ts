@@ -24,8 +24,8 @@ function battleIn(encounter: EncounterId) {
 }
 
 describe('arena stages', () => {
-  it('ships the three M3 arenas, each in the manifest', () => {
-    expect(ARENA_IDS.sort()).toEqual(['arena.back_alley', 'arena.forest_clearing', 'arena.stone_ring']);
+  it('ships the three M3 arenas and the Jade Summit (M6), each in the manifest', () => {
+    expect(ARENA_IDS.sort()).toEqual(['arena.back_alley', 'arena.forest_clearing', 'arena.jade_summit', 'arena.stone_ring']);
     for (const id of ARENA_IDS) expect(MANIFEST.arenas[id]).toBe(ARENAS[id]);
   });
 
@@ -63,6 +63,31 @@ describe('arena stages', () => {
 
   it('every arena prop is a known prop', () => {
     for (const arena of Object.values(ARENAS)) for (const p of arena.props) expect(MANIFEST.props[p.prop], `${arena.id} ${p.prop}`).toBeDefined();
+  });
+});
+
+describe('the Jade Summit (docs/06 §7)', () => {
+  const summit = ARENAS['arena.jade_summit']!;
+  const { plan, origin, groundAt } = planArena(summit);
+
+  it('a flight of jade steps climbs, row by row, to the elders\' dais under its roof', () => {
+    const ramps = plan.ramps.filter((r) => r.toward === 'n');
+    expect(ramps.length).toBe(3 * 18);
+    expect([...new Set(ramps.map((r) => r.high - r.low))]).toEqual([0.5]);
+    expect(plan.roofs.map((r) => r.key)).toContain('elders_dais');
+    expect(summit.tints?.stairs).toBeDefined();
+    expect(summit.tints?.flagstone).toBeDefined();
+    expect(summit.drift).toBe('petals');
+  });
+
+  it('seats the Examiner between the elders on the dais, above the court', () => {
+    const judges = summit.props.filter((p) => p.prop.startsWith('npc_'));
+    expect(judges.map((p) => p.prop)).toContain('npc_examiner_yan');
+    for (const j of judges) {
+      const [x, , z] = toStage(j.position, origin);
+      expect(groundAt(x, z), j.prop).toBeCloseTo(2.5, 9);
+    }
+    expect(groundAt(origin.x, origin.z)).toBe(0);
   });
 });
 

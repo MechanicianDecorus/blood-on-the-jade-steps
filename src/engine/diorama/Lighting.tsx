@@ -92,7 +92,7 @@ export interface LightingProps {
   readonly water: WaterUniforms;
   /** Written by the weather (lightning): 0 = none, 1 = full flash. */
   readonly flash: { value: number };
-  /** A battle arena's turn of the sun and lantern floor. */
+  /** A battle arena's (or a zone's) turn of the sun, lantern floor and glow. */
   readonly arena?: ArenaLighting;
   readonly onResolved?: (r: ResolvedLighting) => void;
 }
@@ -111,11 +111,19 @@ interface Live {
 }
 
 function target(r: ResolvedLighting): Live {
+  const glow = r.glow ? new THREE.Color(r.glow.color) : null;
+  const lean = (r.glow?.amount ?? 0) * r.lanternMult;
+  const sky = new THREE.Color(r.preset.hemi.sky);
+  const ground = new THREE.Color(r.preset.hemi.ground);
+  if (glow) {
+    sky.lerp(glow, lean / 3);
+    ground.lerp(glow, lean);
+  }
   return {
     sun: new THREE.Color(r.preset.sun.color),
     sunI: r.sunIntensity * EXPOSURE[r.preset.slot].sun,
-    sky: new THREE.Color(r.preset.hemi.sky),
-    ground: new THREE.Color(r.preset.hemi.ground),
+    sky,
+    ground,
     hemiI: r.preset.hemi.intensity * EXPOSURE[r.preset.slot].hemi * (0.75 + 0.25 * r.weather.sunMult),
     fog: new THREE.Color(r.preset.fog.color),
     near: r.fogNear + FOG_ORIGIN,

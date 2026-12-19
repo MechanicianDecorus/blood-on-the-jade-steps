@@ -39,12 +39,17 @@ const LIST: readonly PropDef[] = [
   { id: 'npc_sweeper_bai', sprite: 'sprite.sweeper_bai', billboard: true, castsShadow: true },
   { id: 'npc_disciple_reading', sprite: 'sprite.disciple_reading', billboard: true, castsShadow: true },
   { id: 'npc_disciple_meditating', sprite: 'sprite.disciple_meditating', billboard: true, castsShadow: true },
+  // The judges on the Jade Summit's dais (docs/03 §5.4).
+  { id: 'npc_examiner_yan', sprite: 'sprite.examiner_yan', billboard: true, castsShadow: true },
+  { id: 'npc_elder_wen', sprite: 'sprite.elder_wen', billboard: true, castsShadow: true },
+  { id: 'npc_instructor_kuang', sprite: 'sprite.instructor_kuang', billboard: true, castsShadow: true },
+  { id: 'npc_steward_pang', sprite: 'sprite.steward_pang', billboard: true, castsShadow: true },
   // Arena set pieces (docs/02 §4).
   sprite('weapon_rack'),
   sprite('sect_banner'),
   sprite('training_post'),
   sprite('crate'),
-  sprite('red_lantern', { light: { color: '#ff7a52', intensity: 2, distance: 5, flicker: 0.6 }, castsShadow: false }),
+  sprite('red_lantern', { light: { color: '#ff8a48', intensity: 2, distance: 5, flicker: 0.6 }, castsShadow: false }),
   sprite('mossy_root'),
   // The sect's working places (M5, docs/03 §7).
   sprite('drum'),
