@@ -1,14 +1,18 @@
 /**
  * @module audio/patches/strike
- * Battle sound effects (docs/02 §10, docs/08 M3), synthesised like the other
- * patches: pure DSP over a seeded noise source, each peaking at 0.9.
+ * Battle sound effects (docs/02 §10.2, docs/08 M3/M8), synthesised like the
+ * other patches: pure DSP over a seeded noise source, each peaking at 0.9.
  *
- *   clang   a parry: steel on steel, inharmonic bell partials and a bright tick
- *   qi      a Qi burst: a falling sub thump under a swelling breath of noise
- *   ignite  a talisman: a paper crackle and a rising whistle as the ink catches
+ *   clang   a parry: three inharmonic partials (1, 2.4, 5.9 × 1.8 kHz) over a
+ *           25 ms noise transient, a 350 ms decay and a slight downward drift
+ *   qi      a Qi burst: noise through a band-pass sweeping 200 → 2,400 Hz,
+ *           swelling, over a sub thump
+ *   ignite  a talisman: a crackle of sparse impulses, then a rising whoosh (600 ms)
  *   impact  a landed blow: a short pitched thud and a cloth-and-skin slap
- *   drum    the score's war drum: a low tom with a pitch drop (the tension pulse)
+ *   drum    the tanggu (patches/drum.ts): a 180 → 50 Hz drop and a stick click
  */
+import { bandpass, fadeIn, lowpass, normalise, TAU } from './dsp.ts';
+import { renderDrum } from './drum.ts';
 import { noise } from './guzheng.ts';
 
 export type StrikePatch = 'clang' | 'qi' | 'ignite' | 'impact' | 'drum';
@@ -22,24 +26,15 @@ export interface StrikeOptions {
 }
 
 /** Seconds rendered per patch. */
-export const STRIKE_SECONDS: Readonly<Record<StrikePatch, number>> = { clang: 1.1, qi: 0.9, ignite: 0.8, impact: 0.35, drum: 0.7 };
+export const STRIKE_SECONDS: Readonly<Record<StrikePatch, number>> = { clang: 1.1, qi: 0.9, ignite: 0.6, impact: 0.35, drum: 0.7 };
 
-const TAU = 2 * Math.PI;
-
-function normalise(out: Float32Array): Float32Array {
-  let peak = 0;
-  for (const s of out) peak = Math.max(peak, Math.abs(s));
-  const g = peak > 0 ? 0.9 / peak : 0;
-  for (let i = 0; i < out.length; i++) out[i] = (out[i] ?? 0) * g;
-  return out;
-}
-
-/** One-pole low-pass state. */
-function lowpass(cut: number, sr: number): (x: number) => number {
-  const a = 1 - Math.exp((-TAU * cut) / sr);
-  let y = 0;
-  return (x) => (y += a * (x - y));
-}
+/** The parry's partials (ratio, level, decay s) over 1.8 kHz (docs/02 §10.2). */
+export const CLANG_PARTIALS = [
+  [1, 1, 0.35],
+  [2.4, 0.55, 0.22],
+  [5.9, 0.3, 0.12],
+] as const;
+export const CLANG_HZ = 1800;
 
 export function renderStrike(o: StrikeOptions): Float32Array {
   const sr = o.sampleRate;
@@ -49,45 +44,48 @@ export function renderStrike(o: StrikeOptions): Float32Array {
   const rand = noise(o.seed ?? 0x51ce);
   switch (o.patch) {
     case 'clang': {
-      const f0 = 820 * p;
-      const partials = [
-        [1, 1, 0.5],
-        [2.76, 0.6, 0.3],
-        [5.4, 0.4, 0.18],
-        [8.93, 0.25, 0.09],
-        [13.3, 0.15, 0.05],
-      ] as const;
+      const phases = CLANG_PARTIALS.map((_, k) => k * 0.9);
+      const hp = bandpass(4000, 0.7, sr);
       for (let i = 0; i < n; i++) {
         const t = i / sr;
+        // The blade settles: a slight downward drift (about 10 cents).
+        const f0 = CLANG_HZ * p * (1 - 0.006 * (1 - Math.exp(-t / 0.3)));
         let s = 0;
-        for (const [r, l, d] of partials) if (f0 * r < sr / 2) s += l * Math.exp(-t / d) * Math.sin(TAU * f0 * r * t + r);
-        s += rand() * Math.exp(-t / 0.006) * 0.9;
-        out[i] = s;
+        for (const [k, [r, l, d]] of CLANG_PARTIALS.entries()) {
+          const f = f0 * r;
+          if (f >= sr / 2) continue;
+          phases[k] = (phases[k] ?? 0) + (TAU * f) / sr;
+          s += l * Math.exp(-t / d) * Math.sin(phases[k] ?? 0);
+        }
+        const transient = t < 0.025 ? hp(rand()) * (1 - t / 0.025) * 1.6 : 0;
+        out[i] = s + transient;
       }
       break;
     }
     case 'qi': {
-      const lp = lowpass(900, sr);
+      const band = bandpass(200, 2.2, sr);
       let phase = 0;
       for (let i = 0; i < n; i++) {
         const t = i / sr;
-        const f = (55 + 70 * Math.exp(-t / 0.12)) * p;
+        const sweep = 200 * (2400 / 200) ** Math.min(1, t / 0.55);
+        const swell = Math.min(1, t / 0.12) * Math.exp(-Math.max(0, t - 0.12) / 0.3);
+        const f = (50 + 60 * Math.exp(-t / 0.1)) * p;
         phase += (TAU * f) / sr;
-        const swell = Math.min(1, t / 0.08) * Math.exp(-t / 0.32);
-        out[i] = Math.sin(phase) * Math.exp(-t / 0.35) * 0.9 + lp(rand()) * swell * 1.6;
+        out[i] = band(rand(), sweep * p) * swell * 3.2 + Math.sin(phase) * Math.exp(-t / 0.28) * 0.9;
       }
       break;
     }
     case 'ignite': {
       const lp = lowpass(3200, sr);
-      let phase = 0;
+      const whoosh = bandpass(600, 1.4, sr);
       for (let i = 0; i < n; i++) {
         const t = i / sr;
-        const crackle = rand() > 0.985 - 0.01 * Math.exp(-t / 0.2) ? rand() : 0;
-        const f = (320 + 900 * Math.min(1, t / 0.5)) * p;
-        phase += (TAU * f) / sr;
-        const whistle = Math.sin(phase) * Math.min(1, t / 0.15) * Math.exp(-t / 0.3) * 0.35;
-        out[i] = lp(crackle) * 3 * Math.exp(-t / 0.32) + whistle + rand() * 0.05 * Math.exp(-t / 0.3);
+        // Sparse impulses while the paper catches, thinning out.
+        const crackle = t < 0.3 && rand() > 0.982 + 0.06 * t ? rand() : 0;
+        // The ink catches: the whoosh rises in pitch and blooms, then burns out by 600 ms.
+        const rise = Math.min(1, Math.max(0, (t - 0.06) / 0.16));
+        const air = whoosh(rand(), (600 + 2600 * rise) * p) * rise * Math.exp(-Math.max(0, t - 0.22) / 0.09) * 1.8;
+        out[i] = lp(crackle) * 3 * Math.exp(-t / 0.25) + air;
       }
       break;
     }
@@ -102,20 +100,9 @@ export function renderStrike(o: StrikeOptions): Float32Array {
       }
       break;
     }
-    case 'drum': {
-      const lp = lowpass(500, sr);
-      let phase = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / sr;
-        const f = (62 + 40 * Math.exp(-t / 0.05)) * p;
-        phase += (TAU * f) / sr;
-        out[i] = Math.sin(phase) * Math.exp(-t / 0.22) + lp(rand()) * Math.exp(-t / 0.04) * 0.6;
-      }
+    case 'drum':
+      out.set(renderDrum({ sampleRate: sr, pitch: p, seconds: STRIKE_SECONDS.drum, seed: o.seed ?? 0x51ce }).subarray(0, n));
       break;
-    }
   }
-  // A 2 ms fade-in keeps the first sample from clicking.
-  const fade = Math.min(n, Math.round(0.002 * sr));
-  for (let i = 0; i < fade; i++) out[i] = (out[i] ?? 0) * (i / fade);
-  return normalise(out);
+  return normalise(fadeIn(out, sr));
 }

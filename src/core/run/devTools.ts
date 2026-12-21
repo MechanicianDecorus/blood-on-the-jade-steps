@@ -2,8 +2,9 @@
  * @module core/run/devTools
  * Dev-only run patches behind `window.__BOJS__.teleport()` / `setSlot()` /
  * `startBattle()` and the diorama, battle-test and minigame URL params
- * (docs/01 §4.3, docs/08 M2–M4), and since M7 `grantClues()` / `setWeather()`
- * for the Drowned Moon's browser checks. They bypass the reducer
+ * (docs/01 §4.3, docs/08 M2–M4), since M7 `grantClues()` / `setWeather()`
+ * for the Drowned Moon's browser checks, and since M8 `setAfflictions()` for
+ * the affliction soundscape and setback-overlay checks. They bypass the reducer
  * on purpose: no command, no Effect, no event. A patched run is therefore no
  * longer a faithful replay, and the UI drops its repro capsule when it applies
  * one. Pure: a new run is returned, the input is untouched, and bad input is a
@@ -11,7 +12,8 @@
  */
 import { deriveState } from '../rng/prng.ts';
 import { applyEffects } from '../rules/effects.ts';
-import { CAMPAIGN_DAYS, TOTAL_SLOTS } from '../constants.ts';
+import { clampVitals } from '../rules/vitals.ts';
+import { CAMPAIGN_DAYS, HEART_DEMON_MAX, INJURY_MAX, QI_DEVIATION_FATAL, TOTAL_SLOTS, TOXICITY_MAX } from '../constants.ts';
 import { WEATHERS } from '../schema/primitives.ts';
 import type { ClueId, ContentDB, EncounterId, MinigameContext, RunSaveState, SlotActivity, TilePos, Weather, ZoneId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
@@ -135,5 +137,36 @@ export function devSetWeather(run: RunSaveState, day: number, weather: Weather):
   if (run.ended) return { ok: false, reason: 'the run has ended' };
   const next = cloneJson(run);
   next.calendar.weather[day - 1] = weather;
+  return { ok: true, run: next };
+}
+
+/** The afflictions a dev patch may set (Qi Deviation below the fatal 4). */
+export interface DevAfflictions {
+  readonly qiDeviation?: number;
+  readonly heartDemon?: number;
+  readonly toxicity?: number;
+  readonly injury?: number;
+}
+
+const AFFLICTION_LIMITS: Readonly<Record<keyof DevAfflictions, number>> = {
+  qiDeviation: QI_DEVIATION_FATAL - 1,
+  heartDemon: HEART_DEMON_MAX,
+  toxicity: TOXICITY_MAX,
+  injury: INJURY_MAX,
+};
+
+/** Sets the disciple's afflictions outright (integers within their ranges; Qi Deviation below 4). */
+export function devSetAfflictions(run: RunSaveState, patch: DevAfflictions, content: ContentDB): DevPatch {
+  if (run.ended) return { ok: false, reason: 'the run has ended' };
+  const next = cloneJson(run);
+  for (const key of Object.keys(AFFLICTION_LIMITS) as (keyof DevAfflictions)[]) {
+    const v = patch[key];
+    if (v === undefined) continue;
+    const max = AFFLICTION_LIMITS[key];
+    if (!Number.isInteger(v) || v < 0 || v > max) return { ok: false, reason: `${key} ${String(v)} is outside 0–${max}` };
+    next.character.afflictions[key] = v;
+  }
+  // Toxicity and injury cap Qi and HP: the pools follow, as after any setback.
+  clampVitals(next, content);
   return { ok: true, run: next };
 }

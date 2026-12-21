@@ -1,149 +1,86 @@
 /**
  * @module audio/director
- * Turns DomainEvents into sound (docs/02 §10): asks `score/cues.ts` what each
- * event plays, renders the patches (cached per note) and schedules them on the
- * engine. While exploring it also keeps a sparse ambient guzheng line in the
- * slot's mode. Phrasing uses a presentation PRNG seeded from the run seed and
- * the slot (docs/02 §10.3), so a run sounds the same twice; it never touches
- * the sim's RNG.
+ * Turns DomainEvents and the sound scene into sound (docs/02 §10): asks the
+ * pure score modules what to play and hands the rendered buffers
+ * (`voices.ts`) to the engine.
  *
- * In a minigame session (docs/08 M4) `craft()` plays the cues
- * `score/minigame.ts` derives from each perceived frame (crackle, hiss,
- * blowout, breath chime, bamboo ticks).
- *
- * In battle (docs/08 M3) a dispatch's BattleEvents are scored as one batch by
- * `score/battle.ts` (parry clang, Qi burst, talisman ignition, impacts, timed
- * to the stage's beats) and the ambient line gives way to a war drum whose
- * pulse follows the battle's tension.
+ * - Events: `score/cues.ts` (slot gong, breakthrough bell cluster, scrutiny,
+ *   the living sect…) and, in battle, `score/battle.ts` for a dispatch's blows
+ *   (parry clang, Qi burst, talisman, impacts, the phantom tell), timed to the
+ *   stage's beats.
+ * - The score: `scoreLoop.ts` plays the arrangement the tension director
+ *   chose (`score/tension.ts`), phrasing with a presentation PRNG seeded from
+ *   the run seed and slot (docs/02 §10.3); it never touches the sim's RNG.
+ * - Afflictions: `layers.ts` (heartbeat, detune walk, whisper, toxicity).
+ * - Minigames: `craft()` plays the cues `score/minigame.ts` derives per frame.
+ * - Foley and UI: footsteps by terrain, the bamboo click, the scroll unfurl.
  */
 import { fnv1a32 } from '../core/rng/hash.ts';
-import type { BattleEvent, DomainEvent, TimeSlot } from '../core/schema/index.ts';
+import type { BattleEvent, DomainEvent, TerrainKind, TimeSlot } from '../core/schema/index.ts';
 import type { AudioEngine } from './engine.ts';
-import { renderCraft, type CraftPatch } from './patches/craft.ts';
-import { renderBowl } from './patches/gong.ts';
-import { renderPluck } from './patches/guzheng.ts';
-import { renderStrike, type StrikePatch } from './patches/strike.ts';
-import { battleCues, drumPulse, type BattleSoundContext, type StrikeCue } from './score/battle.ts';
-import { ambientPhrase, cuesFor, presentationRng, type Cue } from './score/cues.ts';
+import { createLayerPlayer } from './layers.ts';
+import { createScoreLoop } from './scoreLoop.ts';
+import type { AfflictionLayers } from './score/afflictions.ts';
+import { battleCues, type BattleSoundContext, type StrikeCue } from './score/battle.ts';
+import { scoreRng } from './score/compose.ts';
+import { cuesFor, presentationRng, type Cue } from './score/cues.ts';
 import type { CraftCue } from './score/minigame.ts';
-import { midiToHz } from './score/pentatonic.ts';
+import type { Arrangement } from './score/tension.ts';
+import { STEP_RECIPES } from './patches/foley.ts';
+import { createVoiceBank } from './voices.ts';
+
+/** What should be sounding now: the score's arrangement and the affliction layers. */
+export interface SoundScene {
+  readonly arrangement: Arrangement | null;
+  /** Battle intensity 0–1 (the drums' ghost notes). */
+  readonly intensity: number;
+  readonly layers: AfflictionLayers;
+}
+
+export type UiSound = 'click' | 'unfurl';
 
 export interface AudioDirector {
   /** Plays the cues for freshly dispatched events (`battle` scores their blows). */
   handle(events: readonly DomainEvent[], slot: TimeSlot, battle?: BattleSoundContext | null): void;
-  /** Starts or stops the ambient line (on while exploring). */
-  ambience(on: boolean, slot: TimeSlot): void;
-  /** Runs the battle drum at a tension 0–1, or stops it (null). */
-  score(tension: number | null): void;
+  /** Sets the score and the affliction layers. Idempotent: call on every change. */
+  setScene(scene: SoundScene): void;
   /** Plays a minigame frame's craft cues. */
   craft(cues: readonly CraftCue[]): void;
+  ui(sound: UiSound): void;
+  footstep(terrain: TerrainKind): void;
   /** Re-seeds the phrasing for a run seed and slot index. */
   reseed(seed: string, slot: number): void;
+  /** Re-applies what needs a running context (call once unlocked). */
+  resume(): void;
+  /** Phrases the score has begun (diagnostics). */
+  phrases(): number;
   dispose(): void;
 }
 
-const PLUCK_SECONDS = 2.4;
-const BOWL_SECONDS = 6;
-/** The drum waits this long after a battle starts, under the opening gong. */
-const DRUM_LEAD_IN_MS = 1400;
+const STRIKE_REVERB: Readonly<Record<StrikeCue['patch'], number>> = { clang: 0.45, qi: 0.18, ignite: 0.18, impact: 0.18, drum: 0.22, tell: 0.65 };
 
 export function createAudioDirector(engine: AudioEngine): AudioDirector {
-  const cache = new Map<string, Float32Array>();
+  const bank = createVoiceBank(() => engine.sampleRate());
+  const loop = createScoreLoop(engine, bank);
+  const layers = createLayerPlayer(engine, bank);
+  loop.detune(layers.cents);
   let rand = presentationRng(1);
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let ambientSlot: TimeSlot = 'dawn';
-  let drum: ReturnType<typeof setTimeout> | null = null;
-  let tension = 0;
-  let beat = 0;
-
-  const render = (cue: Cue): Float32Array => {
-    const sr = engine.sampleRate();
-    const key = `${cue.patch}:${cue.midi}:${cue.bend ?? 0}:${cue.brightness ?? 0.7}:${sr}`;
-    let samples = cache.get(key);
-    if (!samples) {
-      samples =
-        cue.patch === 'bowl'
-          ? renderBowl({ freq: midiToHz(cue.midi), sampleRate: sr, seconds: BOWL_SECONDS })
-          : renderPluck({
-              freq: midiToHz(cue.midi),
-              sampleRate: sr,
-              seconds: PLUCK_SECONDS,
-              bend: cue.bend ?? 0,
-              brightness: cue.brightness ?? 0.7,
-              seed: cue.midi,
-            });
-      cache.set(key, samples);
-    }
-    return samples;
-  };
-
-  const strike = (patch: StrikePatch, pitch: number): Float32Array => {
-    const sr = engine.sampleRate();
-    // Pitch is quantised so a flurry of slightly different blows shares buffers.
-    const q = Math.round(pitch * 50) / 50;
-    const key = `strike:${patch}:${q}:${sr}`;
-    let samples = cache.get(key);
-    if (!samples) {
-      samples = renderStrike({ patch, sampleRate: sr, pitch: q });
-      cache.set(key, samples);
-    }
-    return samples;
-  };
-
-  const craft = (patch: CraftPatch, pitch: number): Float32Array => {
-    const sr = engine.sampleRate();
-    const q = Math.round(pitch * 50) / 50;
-    const key = `craft:${patch}:${q}:${sr}`;
-    let samples = cache.get(key);
-    if (!samples) {
-      samples = renderCraft({ patch, sampleRate: sr, pitch: q });
-      cache.set(key, samples);
-    }
-    return samples;
-  };
+  let foot = 0;
+  let scene: SoundScene | null = null;
 
   const running = () => engine.status().state === 'running';
 
   const play = (cues: readonly Cue[]) => {
     if (!running()) return;
-    for (const cue of cues) {
-      engine.play(render(cue), { delay: cue.delay, gain: cue.gain, pan: cue.pan ?? 0, reverb: cue.patch === 'bowl' ? 0.5 : 0.35 });
-    }
+    for (const cue of cues) engine.play(bank.cue(cue), { delay: cue.delay, gain: cue.gain, pan: cue.pan ?? 0, reverb: cue.patch === 'bowl' ? 0.5 : 0.35 });
   };
 
   const playStrikes = (cues: readonly StrikeCue[]) => {
     if (!running()) return;
     for (const cue of cues) {
-      engine.play(strike(cue.patch, cue.pitch), { delay: cue.delay, gain: cue.gain, pan: cue.pan, reverb: cue.patch === 'clang' ? 0.45 : 0.18 });
+      const samples = cue.patch === 'tell' ? bank.tell() : bank.strike(cue.patch, cue.pitch);
+      engine.play(samples, { delay: cue.delay, gain: cue.gain, pan: cue.pan, reverb: STRIKE_REVERB[cue.patch] });
     }
-  };
-
-  const stop = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-  };
-
-  const tick = () => {
-    const { cues, rest } = ambientPhrase(ambientSlot, rand);
-    play(cues);
-    timer = setTimeout(tick, rest * 1000);
-  };
-
-  const pulse = () => {
-    const p = drumPulse(tension);
-    if (running()) {
-      // Every fourth beat is accented; when desperate a ghost note follows each beat.
-      const accent = beat % 4 === 0;
-      engine.play(strike('drum', p.pitch), { gain: p.gain * (accent ? 1.15 : 0.85), reverb: 0.22 });
-      if (p.double) engine.play(strike('drum', p.pitch * 1.12), { delay: p.interval * 0.5, gain: p.gain * 0.45, reverb: 0.22 });
-    }
-    beat++;
-    drum = setTimeout(pulse, p.interval * 1000);
-  };
-
-  const stopDrum = () => {
-    if (drum !== null) clearTimeout(drum);
-    drum = null;
   };
 
   return {
@@ -155,30 +92,41 @@ export function createAudioDirector(engine: AudioEngine): AudioDirector {
       }
       if (blows.length > 0 && battle) playStrikes(battleCues(blows, battle));
     },
-    ambience(on, slot) {
-      ambientSlot = slot;
-      if (!on) return stop();
-      if (timer === null) timer = setTimeout(tick, 2500);
-    },
-    score(t) {
-      if (t === null) return stopDrum();
-      tension = Math.min(1, Math.max(0, t));
-      if (drum === null) {
-        beat = 0;
-        drum = setTimeout(pulse, DRUM_LEAD_IN_MS);
-      }
+    setScene(next) {
+      scene = next;
+      loop.set(next.arrangement, next.intensity);
+      layers.set(next.layers);
     },
     craft(cues) {
       if (!running()) return;
-      for (const c of cues) engine.play(craft(c.patch, c.pitch), { gain: c.gain, pan: c.pan ?? 0, reverb: c.patch === 'chime' ? 0.45 : 0.15 });
+      for (const c of cues) engine.play(bank.craft(c.patch, c.pitch), { gain: c.gain, pan: c.pan ?? 0, reverb: c.patch === 'chime' ? 0.45 : 0.15 });
+    },
+    ui(sound) {
+      if (!running()) return;
+      if (sound === 'click') engine.play(bank.foley('click'), { gain: 0.22, reverb: 0.12 });
+      else engine.play(bank.foley('unfurl'), { gain: 0.3, reverb: 0.25 });
+    },
+    footstep(terrain) {
+      const recipe = STEP_RECIPES[terrain];
+      if (!running() || !recipe) return;
+      const samples = bank.step(terrain, foot);
+      if (samples) engine.play(samples, { gain: 0.2, pan: foot % 2 ? 0.08 : -0.08, reverb: 0.12 });
+      foot++;
     },
     reseed(seed, slot) {
-      rand = presentationRng(fnv1a32(`${seed}:${slot}`));
+      // The cue table's own stream, apart from the score's so the two never phrase alike.
+      rand = presentationRng(fnv1a32(`${seed}:${slot}:cues`));
+      loop.reseed(scoreRng(seed, slot));
     },
+    resume() {
+      layers.resume();
+      if (scene) loop.set(scene.arrangement, scene.intensity);
+    },
+    phrases: () => loop.phrases(),
     dispose() {
-      stop();
-      stopDrum();
-      cache.clear();
+      loop.stop();
+      layers.stop();
+      bank.clear();
     },
   };
 }

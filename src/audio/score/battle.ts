@@ -10,17 +10,26 @@
  *   choreography (`engine/feel/beats.ts` `TIMING`, pinned equal by a test) and
  *   is held back by each hit-stop exactly as the stage clock is, so the clang
  *   lands on the frame the sparks fly.
+ * - From Heart Demon 3 a phantom telegraph rings a quiet reversed bell (the
+ *   'tell' cue, docs/02 §10.4) as it is declared: `BattleSoundContext.tell`
+ *   says which, fed by the firewall's sound channel (core/scrutiny/
+ *   perceiveSound.ts through ui/audio.ts). Real telegraphs never ring it.
+ * - Under reduced motion the stage halves its hit-stops (docs/08 M8);
+ *   `stopScale` keeps the clangs on the frames the sparks fly.
  * - `battleTension` reads the perceived battle (never hidden truth) for the
  *   score: low HP, a heavy blow aimed at the hero, a lethal fight and the
- *   number of foes raise it. `drumPulse` turns tension into the war drum's
- *   beat: slower and softer when calm, quick and doubled when desperate.
+ *   number of foes raise it. Since M8 it is the battle score's intensity
+ *   (the drum pattern's ghost notes, `score/compose.ts`).
  */
 import type { PerceivedBattle } from '../../core/scrutiny/perceiveBattle.ts';
-import type { BattleEvent, CombatantId, ElementTag } from '../../core/schema/index.ts';
+import type { BattleEvent, CombatantId, ElementTag, IntentId } from '../../core/schema/index.ts';
 import type { StrikePatch } from '../patches/strike.ts';
 
+/** A strike patch, or the phantom tell's reversed bell. */
+export type BattleCuePatch = StrikePatch | 'tell';
+
 export interface StrikeCue {
-  readonly patch: StrikePatch;
+  readonly patch: BattleCuePatch;
   /** Seconds after the batch starts. */
   readonly delay: number;
   readonly gain: number;
@@ -35,6 +44,10 @@ export interface BattleSoundContext {
   readonly sideOf: (id: CombatantId) => 'allies' | 'enemies' | undefined;
   /** Whether the actor's shown telegraph was a heavy blow (a deeper thud). */
   readonly heavy: (id: CombatantId) => boolean;
+  /** Whether this declared telegraph is one the Heart Demon hears as wrong (a phantom, HD ≥ 3). */
+  readonly tell?: (actor: CombatantId, shown: IntentId) => boolean;
+  /** The stage's hit-stop scale (0.5 under reduced motion, docs/08 M8). */
+  readonly stopScale?: number;
 }
 
 /** The stage's choreography timing in seconds (mirrors `engine/feel/beats.ts`). */
@@ -85,6 +98,8 @@ export function stageToReal(stops: readonly Stop[], at: number): number {
 }
 
 const PAN = 0.45;
+/** The tell is quiet: a listener must be listening for it. */
+export const TELL_GAIN = 0.2;
 const QI_ELEMENTS: ReadonlySet<ElementTag> = new Set(['fire', 'water', 'lightning', 'ice', 'venom']);
 
 export function battleCues(events: readonly BattleEvent[], ctx: BattleSoundContext): StrikeCue[] {
@@ -96,8 +111,14 @@ export function battleCues(events: readonly BattleEvent[], ctx: BattleSoundConte
   let heavy = false;
   let countered = false;
   const pan = (id: CombatantId) => (ctx.sideOf(id) === 'enemies' ? -PAN : ctx.sideOf(id) === 'allies' ? PAN : 0);
-  const push = (patch: StrikePatch, at: number, gain: number, pitch: number, who: CombatantId) => raw.push({ patch, delay: at, gain, pitch, pan: pan(who) });
-  const stop = (at: number, seconds: number) => stops.push({ at, seconds });
+  const stopScale = ctx.stopScale ?? 1;
+  // Only an actor's last declaration in the batch still stands when it ends.
+  const lastDeclared = new Map<CombatantId, number>();
+  events.forEach((e, i) => {
+    if (e.kind === 'intent_declared') lastDeclared.set(e.actor, i);
+  });
+  const push = (patch: BattleCuePatch, at: number, gain: number, pitch: number, who: CombatantId) => raw.push({ patch, delay: at, gain, pitch, pan: pan(who) });
+  const stop = (at: number, seconds: number) => stops.push({ at, seconds: seconds * stopScale });
   const start = (who: CombatantId) => {
     heavy = ctx.heavy(who);
     hits = 0;
@@ -109,9 +130,10 @@ export function battleCues(events: readonly BattleEvent[], ctx: BattleSoundConte
     cursor = Math.max(cursor, impact + seconds);
   };
 
-  for (const e of events) {
+  for (const [i, e] of events.entries()) {
     switch (e.kind) {
       case 'intent_declared':
+        if (lastDeclared.get(e.actor) === i && ctx.tell?.(e.actor, e.shown)) push('tell', cursor, TELL_GAIN, 1, e.actor);
         cursor += BATTLE_TIMING.declare;
         break;
       case 'technique':
@@ -188,10 +210,4 @@ export function battleTension(battle: PerceivedBattle): number {
   t += Math.min(2, Math.max(0, foes.length - 1)) * 0.06;
   if (battle.lethal) t += 0.1;
   return Math.round(Math.min(1, Math.max(0, t)) * 1000) / 1000;
-}
-
-/** The war drum for a tension: seconds between beats, level, and whether beats double. */
-export function drumPulse(tension: number): { readonly interval: number; readonly gain: number; readonly double: boolean; readonly pitch: number } {
-  const t = Math.min(1, Math.max(0, tension));
-  return { interval: 1.7 - 0.95 * t, gain: 0.16 + 0.22 * t, double: t >= 0.6, pitch: 0.92 + 0.16 * t };
 }

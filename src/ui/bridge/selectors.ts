@@ -4,11 +4,14 @@
  * components, the debug hook and (from M2) engine/audio consumers read the run
  * through these selectors, never through the raw RunSaveState; since M4 the
  * same holds for a live minigame session (its state carries the true lattice
- * and the herbs' flaws).
+ * and the herbs' flaws). Since M8 `selectUncanny` carries the Heart Demon's
+ * audible phantom tell (core/scrutiny/perceiveSound.ts) to `ui/audio.ts`, its
+ * one consumer (pinned by tests/architecture/boundaries.test.ts).
  */
 import type { MinigameSession } from '../../core/minigames/session.ts';
 import { perceiveRun, type PerceivedRun } from '../../core/scrutiny/perceive.ts';
 import { perceiveSession, type PerceivedSession } from '../../core/scrutiny/perceiveMinigame.ts';
+import { perceiveUncanny, type UncannyTelegraph } from '../../core/scrutiny/perceiveSound.ts';
 import type { RunSaveState } from '../../core/schema/index.ts';
 import { gameContent, useGameStore, useMinigameDriver } from '../store.ts';
 
@@ -47,4 +50,17 @@ export function usePerceivedSession(): PerceivedSession | null {
   const session = useMinigameDriver((s) => s.session);
   const run = useGameStore((s) => s.run);
   return selectPerceivedSession(session, run);
+}
+
+const uncannyCache = new WeakMap<RunSaveState, readonly UncannyTelegraph[]>();
+
+/** Phantom telegraphs the disciple's Heart Demon (≥ 3) hears as wrong. For the score's reversed bell only. */
+export function selectUncanny(run: RunSaveState | null): readonly UncannyTelegraph[] {
+  if (!run) return [];
+  let tells = uncannyCache.get(run);
+  if (!tells) {
+    tells = perceiveUncanny(run);
+    uncannyCache.set(run, tells);
+  }
+  return tells;
 }

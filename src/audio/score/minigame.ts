@@ -64,7 +64,11 @@ export function minigameCues(prev: PerceivedSession | null, next: PerceivedSessi
         else if (d === 'wasted') out.push(cue('hiss', 0.7, 0.35));
       });
       if (!next.blowout && next.gauge > 0 && next.tick % CRACKLE_EVERY === 0 && next.tick !== p?.tick) {
+        // Crackle density follows the heat (docs/02 §10.2: Poisson clicks, density ∝ heat);
+        // over the phase's band the cauldron hisses, louder the further over.
         out.push(cue('crackle', 0.8 + next.gauge / 2500, 0.12 + 0.3 * Math.min(1, next.gauge / 900), -0.2));
+        const over = next.gauge - (next.phases[next.phase]?.band[1] ?? Infinity);
+        if (over > 0) out.push(cue('hiss', 1.25, Math.min(0.45, 0.1 + over / 400), 0.2));
       }
       break;
     }

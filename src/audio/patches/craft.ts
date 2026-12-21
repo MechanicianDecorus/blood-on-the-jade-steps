@@ -3,9 +3,12 @@
  * The minigames' sound effects (docs/02 §10, docs/08 M4), synthesised like the
  * battle strikes: pure DSP over a seeded noise source, each peaking at 0.9.
  *
- *   crackle  the cauldron fire: sparse low-passed sparks
- *   hiss     a herb hitting the cauldron: a swell of high steam noise
- *   blowout  the cauldron (or the qi) bursting: a sub thump under a roar
+ *   crackle  the cauldron fire: Poisson-timed sparks, denser as the pitch
+ *            (the heat) rises (docs/02 §10.2)
+ *   hiss     a herb hitting the cauldron, or heat over the band: a swell of
+ *            high-passed steam noise (its gain is the overshoot)
+ *   blowout  the cauldron (or the qi) bursting: a low boom, debris crackle
+ *            and a second of ringing
  *   chime    a harmonious breath, a sealed reading: a small bronze bell
  *   tick     bamboo under the brush or the beat: a short hollow knock
  */
@@ -48,11 +51,19 @@ export function renderCraft(o: CraftOptions): Float32Array {
   const rand = noise(o.seed ?? 0xc4af);
   switch (o.patch) {
     case 'crackle': {
+      // Poisson arrivals: exponential gaps at a rate that grows with the heat.
+      const rate = 26 * p * p;
       const lp = lowpass(2600 * p, sr);
+      // rand() is in [-1, 1): map it to a uniform u in [0, 1) for −ln(1 − u) / rate.
+      const gap = () => Math.max(1, Math.round((-Math.log(1 - (rand() * 0.5 + 0.5) * 0.999) / rate) * sr));
+      let next = gap();
       let spark = 0;
       for (let i = 0; i < n; i++) {
         const t = i / sr;
-        if (rand() > 0.9965) spark = rand();
+        if (i >= next) {
+          spark = rand() * 0.6 + 0.4;
+          next = i + gap();
+        }
         spark *= 0.985;
         out[i] = lp(spark * (rand() * 0.5 + 0.5)) * Math.exp(-t / 0.35) + rand() * 0.02 * Math.exp(-t / 0.2);
       }
@@ -71,12 +82,17 @@ export function renderCraft(o: CraftOptions): Float32Array {
     }
     case 'blowout': {
       const lp = lowpass(700, sr);
+      const debris = lowpass(3000, sr);
       let phase = 0;
       for (let i = 0; i < n; i++) {
         const t = i / sr;
         const f = (38 + 80 * Math.exp(-t / 0.09)) * p;
         phase += (TAU * f) / sr;
-        out[i] = Math.sin(phase) * Math.exp(-t / 0.4) * 1.2 + lp(rand()) * Math.exp(-t / 0.55) * 2.2 + rand() * 0.25 * Math.exp(-t / 0.05);
+        const boom = Math.sin(phase) * Math.exp(-t / 0.4) * 1.2 + lp(rand()) * Math.exp(-t / 0.55) * 2.2;
+        const bits = t > 0.05 && rand() > 0.993 + 0.004 * Math.min(1, t) ? debris(rand()) * 4 : debris(0) * 0.9;
+        // The cauldron rings for a second after (two bronze partials).
+        const ring = (Math.sin(TAU * 311 * p * t) + 0.5 * Math.sin(TAU * 311 * 2.71 * p * t)) * 0.12 * Math.min(1, t / 0.02) * Math.exp(-t / 0.45);
+        out[i] = boom + bits * Math.exp(-t / 0.5) + ring + rand() * 0.25 * Math.exp(-t / 0.05);
       }
       break;
     }

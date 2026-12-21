@@ -43,18 +43,28 @@
  *                     it earned and which were new; null before one ends
  *       dev only:   grantClues(ids) · setWeather(day, weather): devTools patches
  *                   for the Drowned Moon checks
+ *   M8  audio()       still the engine status; now also audio.nodes() (live Web
+ *                     Audio nodes: > 0 once the graph is built, muted or not)
+ *                     and audio.graph() (volumes, mute, toxicity low-pass,
+ *                     tinnitus, and the score: scene, tension, mode, bpm, phrases)
+ *       settings()    the persisted settings (quality, volumes, mute, shake,
+ *                     noFlashes, reducedMotion) and whether the modal is open
+ *       dev only:   setAfflictions({ qiDeviation, heartDemon, toxicity, injury })
+ *                   for the affliction soundscape and setback-overlay checks
  */
 import { CORE_API_VERSION } from '../core/index.ts';
-import type { AudioStatus } from '../audio/engine.ts';
+import type { AudioGraph, AudioStatus } from '../audio/engine.ts';
 import type { CreateRunResult } from '../core/run/createRun.ts';
 import { sessionClock, sessionDone, sessionHash } from '../core/minigames/session.ts';
 import {
   devGrantClues,
+  devSetAfflictions,
   devSetSlot,
   devSetWeather,
   devStartBattle,
   devStartMinigame,
   devTeleport,
+  type DevAfflictions,
   type DevMinigame,
   type DevPatch,
 } from '../core/run/devTools.ts';
@@ -80,7 +90,7 @@ import type {
 import { standPoint } from '../engine/diorama/plan.ts';
 import { fighterBoxes, hideFighters, type FighterBox } from '../engine/battle/probe.ts';
 import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
-import { audioStatus } from './audio.ts';
+import { audioEngine, audioGraph, audioStatus, type ScoreDiagnostics } from './audio.ts';
 import { selectPerceived, selectPerceivedSession } from './bridge/selectors.ts';
 import { useCreationStore, type CreationStep } from './creation/creationStore.ts';
 import { previewOf } from './creation/preview.ts';
@@ -88,6 +98,8 @@ import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
 import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
 import { usePanelStore, type SectPanel } from './sect/panelStore.ts';
+import type { SettingsState } from './settings/settingsState.ts';
+import { useSettingsStore } from './settings/settingsStore.ts';
 import { gameContent, gameStore, minigameDriver, useAppStore, type LastLife, type StampedEvent } from './store.ts';
 
 export interface MinigameProbe {
@@ -123,6 +135,13 @@ function minigameProbe(): MinigameProbe | null {
   };
 }
 
+/** `__BOJS__.audio`: callable for the status (M2), with the M8 graph probes on it. */
+export interface AudioProbe {
+  (): AudioStatus;
+  nodes(): number;
+  graph(): AudioGraph & { readonly score: ScoreDiagnostics };
+}
+
 export interface BojsDebugHook {
   readonly coreApiVersion: string;
   /** True once the R3F canvas has been created. */
@@ -136,7 +155,11 @@ export interface BojsDebugHook {
   eventSeq(): number;
   renderInfo(): RenderInfo;
   scene(): SceneKind;
-  audio(): AudioStatus;
+  readonly audio: AudioProbe;
+  /** The persisted settings and whether the settings modal is open (M8). */
+  settings(): SettingsState & { readonly open: boolean };
+  /** Dev builds only: set the disciple's afflictions outright (M8). */
+  setAfflictions?(afflictions: DevAfflictions): DevPatch;
   /** `dx`, `dz` (0–1) pick a point within the tile; the centre by default. */
   projectTile(x: number, y: number, dx?: number, dz?: number): { x: number; y: number } | null;
   /** Dev builds only. */
@@ -225,7 +248,8 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     eventSeq: () => gameStore.getState().eventSeq,
     renderInfo,
     scene: () => useAppStore.getState().scene,
-    audio: audioStatus,
+    audio: Object.assign(() => audioStatus(), { nodes: () => audioEngine.nodes(), graph: audioGraph }),
+    settings: () => ({ ...useSettingsStore.getState().settings, open: useSettingsStore.getState().open }),
     projectTile: (x, y, dx = 0.5, dz = 0.5) => {
       const run = gameStore.getState().run;
       const zone = gameContent.zones.find(selectPerceived(run)?.world.location.zone ?? 'zone.outer_courtyard');
@@ -250,6 +274,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     hook.startBattle = (encounter) => gameStore.getState().devPatch((run) => devStartBattle(run, encounter, gameContent));
     hook.grantClues = (clues) => gameStore.getState().devPatch((run) => devGrantClues(run, clues, gameContent));
     hook.setWeather = (day, weather) => gameStore.getState().devPatch((run) => devSetWeather(run, day, weather));
+    hook.setAfflictions = (afflictions) => gameStore.getState().devPatch((run) => devSetAfflictions(run, afflictions, gameContent));
     hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
     hook.hideFighters = (ids) => hideFighters(ids as readonly CombatantId[]);
     hook.startMinigame = (kind, tier = 1) => gameStore.getState().devPatch((run) => devStartMinigame(run, kind, tier, gameContent));

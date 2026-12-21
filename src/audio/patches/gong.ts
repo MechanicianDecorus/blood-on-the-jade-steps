@@ -4,7 +4,12 @@
  * marking `slot_advanced`. Additive synthesis of the bowl's inharmonic
  * partials, each a slightly detuned pair so it beats ("wah-wah") as real
  * bowls do, with longer decays on the low partials. Pure DSP like the guzheng.
+ *
+ * The same bowl serves the score's temple bells (boss downbeats, the slow
+ * inheritance bells, docs/02 §10.3), and, reversed, the Heart Demon's
+ * phantom tell (docs/02 §10.4): a small bell that swells and stops dead.
  */
+import { fadeIn, fadeOut, normalise, reversed } from './dsp.ts';
 
 export interface BowlOptions {
   readonly freq: number;
@@ -52,4 +57,14 @@ export function renderBowl(o: BowlOptions): Float32Array {
   const gain = peak > 0 ? 0.9 / peak : 0;
   for (let i = 0; i < n; i++) out[i] = (out[i] ?? 0) * gain;
   return out;
+}
+
+/** The tell's bell: C6, a hard striker, cut to 1.1 s so the reversed swell is short. */
+export const TELL_HZ = 1046.5;
+export const TELL_SECONDS = 1.1;
+
+/** The phantom tell (docs/02 §10.4): a small bell played backwards, swelling into silence. */
+export function renderTell(sampleRate: number): Float32Array {
+  const bell = renderBowl({ freq: TELL_HZ, sampleRate, seconds: TELL_SECONDS, hardness: 0.6 });
+  return normalise(fadeOut(fadeIn(reversed(bell), sampleRate, 0.35), sampleRate, 0.006));
 }

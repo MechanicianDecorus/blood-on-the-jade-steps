@@ -17,6 +17,7 @@ import { RunPanel } from './RunPanel.tsx';
 import { DialogueBox } from './narrative/DialogueBox.tsx';
 import { QiyuPrompt } from './qiyu/QiyuPrompt.tsx';
 import { SectOverlay } from './sect/SectOverlay.tsx';
+import { toggleMute, useSettingsStore } from './settings/settingsStore.ts';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 import { examineAhead } from './useDioramaControls.ts';
 
@@ -81,7 +82,6 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
   const clearToast = useAppStore((s) => s.clearToast);
   const weatherOverride = useAppStore((s) => s.weatherOverride);
   const muted = useAppStore((s) => s.muted);
-  const setMuted = useAppStore((s) => s.setMuted);
   const setScene = useAppStore((s) => s.setScene);
   useEventToasts();
   useEffect(() => {
@@ -154,8 +154,11 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
             <button type="button" className={styles.ghost} onClick={examineAhead} title="Examine (E / Space)">
               Examine
             </button>
-            <button type="button" className={styles.ghost} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="sound">
+            <button type="button" className={styles.ghost} onClick={toggleMute} aria-pressed={!muted} data-testid="sound">
               {muted ? 'Sound off' : 'Sound on'}
+            </button>
+            <button type="button" className={styles.ghost} onClick={() => useSettingsStore.getState().setOpen(true)} data-testid="hud-settings">
+              Settings
             </button>
             <button type="button" className={styles.ghost} onClick={() => setScene('title')}>
               Title

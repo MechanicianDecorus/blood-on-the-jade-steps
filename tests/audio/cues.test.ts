@@ -4,7 +4,7 @@
  * stay in the mode, end on a cadence note, and replay identically per seed.
  */
 import { describe, expect, it } from 'vitest';
-import { SLOT_GONG_MIDI, ambientPhrase, cuesFor, phrase, presentationRng, slotScale } from '../../src/audio/score/cues';
+import { BREAKTHROUGH_BELLS, SLOT_GONG_MIDI, cuesFor, phrase, presentationRng, slotScale } from '../../src/audio/score/cues';
 import { TIME_SLOTS } from '../../src/core/schema';
 
 describe('audio cues', () => {
@@ -40,14 +40,12 @@ describe('audio cues', () => {
     }
   });
 
-  it('ambience is sparse', () => {
-    const rand = presentationRng(9);
-    for (let i = 0; i < 50; i++) {
-      const { cues, rest } = ambientPhrase('afternoon', rand);
-      expect(cues.length).toBeGreaterThanOrEqual(1);
-      expect(cues.length).toBeLessThanOrEqual(3);
-      expect(rest).toBeGreaterThanOrEqual(6);
-      expect(rest).toBeLessThan(12);
-    }
+  it('a breakthrough rolls a cluster of temple bells, then rises (the Breakthrough Flourish, M8)', () => {
+    const cues = cuesFor({ type: 'breakthrough', layer: 4 }, 'morning', presentationRng(9));
+    const bells = cues.filter((c) => c.patch === 'bowl');
+    expect(bells.map((b) => b.midi)).toEqual(BREAKTHROUGH_BELLS.map((b) => b.midi));
+    for (let i = 1; i < bells.length; i++) expect(bells[i]!.delay).toBeGreaterThan(bells[i - 1]!.delay);
+    expect(bells.at(-1)!.delay).toBeLessThan(0.3);
+    expect(cues.filter((c) => c.patch === 'guzheng').length).toBe(5);
   });
 });
