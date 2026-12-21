@@ -11,8 +11,9 @@
  *
  * It samples its input at offset UVs (the split), so it is a convolution
  * effect, and `PostFX` gives it an EffectPass of its own (merged into the
- * grade's pass, its input would be the ungraded frame). It stays mounted; with nothing to draw the
- * shader returns its input untouched. Uniforms are written every frame by
+ * grade's pass, its input would be the ungraded frame). It stays mounted;
+ * `PostFX` switches its pass off while there is nothing to draw (the shader
+ * also returns its input untouched then). Uniforms are written every frame by
  * `PostFX` from `feel/flourish.ts`.
  */
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';

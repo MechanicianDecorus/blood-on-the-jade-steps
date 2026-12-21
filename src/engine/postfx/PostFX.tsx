@@ -13,7 +13,8 @@
  * where pre-tone-mapping HDR would clip). Quality presets drop depth of field,
  * grain and the LUT (engine/settings.ts); reduced motion drops the grain.
  * The overlay runs in an EffectPass of its own (it reads neighbouring pixels
- * of the finished, graded frame).
+ * of the finished, graded frame), switched off while it has nothing to draw,
+ * so an ordinary frame pays for no extra full-screen pass.
  * Battles pass a `lens`: the camera rig pulls its focus between shots.
  */
 import { useFrame, useThree } from '@react-three/fiber';
@@ -32,6 +33,7 @@ import {
 import {
   BlendFunction,
   EffectPass,
+  type EffectComposer as EffectComposerImpl,
   LookupTexture,
   ToneMappingMode,
   type BloomEffect,
@@ -59,6 +61,25 @@ export interface PostFXProps {
   /** The zone or arena id whose mood the LUT grades, and the slot that bends it. */
   readonly place: string;
   readonly slot: TimeSlot;
+}
+
+/** Whether the feel overlay has anything to draw this frame. */
+function overlayActive(v: { split: number; veins: number; burst: number; rings: readonly { alpha: number }[] }): boolean {
+  return v.split + v.veins + v.burst + v.rings.reduce((sum, r) => sum + r.alpha, 0) > 0.0001;
+}
+
+/**
+ * Enables the overlay's pass only while it draws; the pass before it then
+ * renders to the screen itself. Checked every frame, because the composer
+ * rebuilds its other passes when the stack's children change (the setter
+ * only recompiles on an actual change, once per variant).
+ */
+function syncOverlayPass(composer: EffectComposerImpl, pass: EffectPass, active: boolean): void {
+  const i = composer.passes.indexOf(pass);
+  const before = i > 0 ? composer.passes[i - 1] : undefined;
+  if (!before) return;
+  pass.enabled = active;
+  before.renderToScreen = !active;
 }
 
 /** Seconds to lerp from one LUT mood to the next (the slot light's 600 ms). */
@@ -106,6 +127,7 @@ export function PostFX({ lighting, frozen, flash, lens, place, slot }: PostFXPro
   const overlay = useMemo(() => new FeelOverlayEffect(), []);
   const overlayPass = useMemo(() => new EffectPass(camera, overlay), [camera, overlay]);
   useEffect(() => () => overlayPass.dispose(), [overlayPass]);
+  const composer = useRef<EffectComposerImpl>(null);
   // A scene that unmounts mid-flourish must not leave the world slowed.
   useEffect(() => () => setTimeScale(1), []);
   const lut = useGradedLut(place, slot, frozen);
@@ -128,7 +150,9 @@ export function PostFX({ lighting, frozen, flash, lens, place, slot }: PostFXPro
     setTimeScale(f.timeScale);
     const sb = setbackOverlay(fx.qiDeviation, fx.heartDemon);
     const pulse = setbackPulse(frozen ? 0.5 : c.time, sb.bpm, scales.pulse && !frozen);
-    overlay.set({ split: sb.split * pulse, veins: sb.veins * (0.85 + 0.15 * pulse), burst: f.burst, rings: f.rings });
+    const drawn = { split: sb.split * pulse, veins: sb.veins * (0.85 + 0.15 * pulse), burst: f.burst, rings: f.rings };
+    overlay.set(drawn);
+    if (composer.current) syncOverlayPass(composer.current, overlayPass, overlayActive(drawn));
 
     if (dof.current && lens) {
       dof.current.cocMaterial.focusDistance = lens.focusDistance;
@@ -153,7 +177,7 @@ export function PostFX({ lighting, frozen, flash, lens, place, slot }: PostFXPro
 
   const grain = !frozen && profile.filmGrain && !settings.reducedMotion;
   return (
-    <EffectComposer multisampling={0}>
+    <EffectComposer ref={composer} multisampling={0}>
       {lens ? (
         profile.depthOfField ? (
           <DepthOfField ref={dof} focusDistance={lens.focusDistance} focusRange={lens.focusRange} bokehScale={lens.bokehScale} resolutionScale={0.5} />
