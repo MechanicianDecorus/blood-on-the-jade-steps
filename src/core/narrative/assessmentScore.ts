@@ -3,7 +3,8 @@
  * The Day 30 arithmetic (docs/06 §7), free of run mutation so tests can pin it:
  *
  *   audit chance  max(minChance, base + ledgerBuyer·0.1 + whistleblown·0.2 − 0.15·max(0, favorsOwed))
- *   steps         clamp(30 + 6·layer + willpower + ⌊purity/10⌋ − 8·heartDemon − 5·injury + holdBonus, 0, 99)
+ *   steps         clamp(30 + 6·layer + willpower + ⌊purity/10⌋ − 8·heartDemon − 5·injury + holdBonus
+ *                       + remembered, 0, 99)   (remembered: carried `KnowledgeDef.holdBonus`, M7)
  *   foundation    purity < 50 → −100; purity ≥ 90 → +50; else 0
  *   score         merit·net + step·steps + duelWin·wins + layer·layer + endorsement·n + foundation
  *   ranking       eligible, undisqualified candidates by score, then layer, then net
@@ -41,11 +42,13 @@ export interface StepFactors {
   readonly heartDemon: number;
   readonly injury: number;
   readonly hold: Grade | null;
+  /** Steps a carried memory of the climb holds (Steps Remembered, docs/06 §8.4); 0 by default. */
+  readonly remembered?: number;
 }
 
 export function ascentSteps(cfg: AssessmentConfig, f: StepFactors): number {
   const hold = f.hold === null ? 0 : cfg.holdBonus[f.hold];
-  const raw = 30 + 6 * f.layer + f.willpower + Math.floor(f.purity / 10) - 8 * f.heartDemon - 5 * f.injury + hold;
+  const raw = 30 + 6 * f.layer + f.willpower + Math.floor(f.purity / 10) - 8 * f.heartDemon - 5 * f.injury + hold + (f.remembered ?? 0);
   return Math.min(cfg.steps, Math.max(0, raw));
 }
 

@@ -258,6 +258,13 @@ export const SLOT_ACTIVITIES = [
 ] as const;
 export type SlotActivity = (typeof SLOT_ACTIVITIES)[number];
 
+/**
+ * Hidden marks a life leaves for the Wheel to read at its end (core/samsara/triggers.ts):
+ * what happened, never shown during the run (docs/06 §8.4).
+ */
+export const DEEDS = ['toxic_death', 'storm_breakthrough', 'cinnabar', 'azure_errata', 'ambush_death'] as const;
+export type Deed = (typeof DEEDS)[number];
+
 export const RUN_END_KINDS = [
   'promoted',
   'missed_cutoff',
@@ -356,6 +363,7 @@ import type {
   SetbackKind,
   Skill,
   Stance,
+  TechniqueId,
   TimeSlot,
   TraitId,
   Weather,
@@ -390,7 +398,9 @@ export type ModifierTarget =
   | { readonly kind: 'cultivation_gain' }
   | { readonly kind: 'merit_gain' }
   | { readonly kind: 'standing_gain'; readonly faction: Faction }
-  | { readonly kind: 'price'; readonly market: 'hall' | 'black_market' };
+  | { readonly kind: 'price'; readonly market: 'hall' | 'black_market' }
+  /** The chance to flee a battle (the lucky copper heirloom, docs/06 §8.4). */
+  | { readonly kind: 'flee' };
 
 /**
  * Stacking rule (core/rules/modifiers.ts): result = (base + Σ add) × Π mul.
@@ -484,6 +494,8 @@ export type Effect =
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
   /** Learn a manual. On a known manual, `corrupted: true` taints it and `false` cleanses it (docs/04 §5.2). */
   | { readonly kind: 'learn_manual'; readonly manual: ManualId; readonly corrupted: boolean }
+  /** Learn one technique outright, with no manual (a forbidden art from an inheritance, docs/04 §8.3). */
+  | { readonly kind: 'learn_technique'; readonly technique: TechniqueId }
   /** Lattice cells understood in an unfinished reading (ManualProgress.solvedCells). */
   | { readonly kind: 'manual_cells'; readonly manual: ManualId; readonly cells: readonly number[] }
   /** An appraisal-free reveal: the character saw the flaw for themself (a marked tamper). */
@@ -549,6 +561,7 @@ import type {
   SlotIndex,
   SpriteId,
   Stance,
+  StatusId,
   TechniqueId,
   WeaponKind,
 } from './primitives.ts';
@@ -597,6 +610,15 @@ export interface RelicDef extends ItemDefBase {
   /** Bound relics (inheritances) cannot be sold, stolen or appraised by others. */
   readonly bound: boolean;
   readonly grantsTechnique?: TechniqueId;
+  /** Fires with every counter landed in `stance` (the Moon-Drinking Scabbard, docs/04 §8.3). */
+  readonly onCounter?: RelicCounterRider;
+}
+
+/** Restores Qi and cleanses the first afflicting status of `cleanseOne` the bearer carries. */
+export interface RelicCounterRider {
+  readonly stance: Stance;
+  readonly restoreQi: number;
+  readonly cleanseOne: readonly StatusId[];
 }
 
 export interface PillDef extends ItemDefBase {
@@ -746,6 +768,7 @@ N-vs-M from day one (`EncounterDef.allies`, formation `slot`s, `controller`). `D
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
 import type { StanceLoadout } from './character.ts';
+import type { RelicCounterRider } from './items.ts';
 import type { AfflictionCombatRule } from './cultivation.ts';
 import type { HiddenFlaw } from './items.ts';
 import type {
@@ -858,6 +881,8 @@ export interface TechniqueDef {
   readonly answers?: readonly IntentClass[];
   /** Passives: modifiers active while slotted. */
   readonly modifiers?: readonly Modifier[];
+  /** Passives: modifiers that also hold outside battle while slotted in any stance (Still Water Heart). */
+  readonly outOfCombat?: readonly Modifier[];
   /** Applied instead of `effects` on a backlash roll when learned from a tampered manual. */
   readonly corruption?: { readonly backlashChance: Ratio; readonly effects: readonly CombatEffect[] };
   readonly description: string;
@@ -1019,6 +1044,10 @@ export interface CombatKit {
   rootAffinity: number;
   offAffinity: number;
   weaknessMult: number;
+  /** Equipped relics that answer a counter (since M7; absent = none). */
+  counterRiders?: RelicCounterRider[];
+  /** Added to the flee chance (the lucky copper; since M7; absent = 0). */
+  fleeBonus?: number;
 }
 
 export interface CombatantState {
@@ -1831,14 +1860,18 @@ export interface InheritanceTrialParams {
   readonly inputWindowTicks: Tick;
   /** Mistakes tolerated (before clue bonuses). */
   readonly tolerance: number;
-  /** Total moonlight; the trial fails when it runs out. */
+  /** Total moonlight; it drains one per tick, and the trial fails when it runs out. */
   readonly moonlightTicks: Tick;
+  /** Strokes from this one (1-based) on are double strokes: two inputs in one window (docs/04 §8.3). */
+  readonly doubleFrom: number;
+  /** Moonlight a mistake costs: clouds close over the moon. */
+  readonly cloudTicks: Tick;
 }
 
 export type InheritanceReward =
-  | { readonly kind: 'manual'; readonly manual: ManualId }
-  | { readonly kind: 'relic'; readonly item: ItemId }
-  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId };
+  | { readonly kind: 'manual'; readonly manual: ManualId; readonly effects?: readonly Effect[] }
+  | { readonly kind: 'relic'; readonly item: ItemId; readonly effects?: readonly Effect[] }
+  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId; readonly effects?: readonly Effect[] };
 
 export interface ClueDef {
   readonly id: ClueId;
@@ -1858,6 +1891,8 @@ export interface QiyuDef {
   readonly spot: readonly TilePos[];
   readonly interactable: InteractableId;
   readonly window: QiyuWindow;
+  /** The clues that point to the place: one of them, plus any other clue, opens the window (docs/04 §8.2). */
+  readonly locationClues: readonly ClueId[];
   /** Weather generation must leave ≥1 valid window (docs/03 §2.3). */
   readonly guaranteeWindow: boolean;
   readonly clues: readonly ClueId[];
@@ -2106,6 +2141,7 @@ import type {
   ManualId,
   NpcId,
   OriginId,
+  QiyuId,
   QuestId,
   ScrutinyDomain,
   Skill,
@@ -2224,7 +2260,9 @@ export type KnowledgeKind =
   | 'ambush_tell'
   | 'passphrase'
   | 'scripture_pattern'
-  | 'clue_memory';
+  | 'clue_memory'
+  /** What the body remembers of a past life (the Jade Steps' hold, docs/06 §8.4). */
+  | 'body_memory';
 
 export interface KnowledgeDef {
   readonly id: KnowledgeId;
@@ -2238,6 +2276,8 @@ export interface KnowledgeDef {
   };
   readonly manual?: ManualId;
   readonly prefilledCells?: number;
+  /** Ascent steps a remembered climb holds at the Assessment (Steps Remembered, docs/06 §8.4). */
+  readonly holdBonus?: number;
 }
 
 export type EchoGrant =
@@ -2245,7 +2285,9 @@ export type EchoGrant =
   | { readonly kind: 'root'; readonly root: SpiritRootId }
   | { readonly kind: 'trait'; readonly trait: TraitId }
   | { readonly kind: 'heirloom'; readonly item: ItemId }
-  | { readonly kind: 'knowledge'; readonly knowledge: KnowledgeId };
+  | { readonly kind: 'knowledge'; readonly knowledge: KnowledgeId }
+  /** Every memorable clue of a Qiyu, known from Day 1 (Moon Inheritor, docs/06 §8.4). */
+  | { readonly kind: 'clues'; readonly qiyu: QiyuId };
 
 /**
  * 'unlock' echoes apply permanently to the profile (new creation options).
@@ -2407,6 +2449,7 @@ import type {
   Attribute,
   ClueId,
   DialogueId,
+  Deed,
   EchoId,
   Element,
   EncounterId,
@@ -2528,6 +2571,8 @@ export interface RunStats {
   practiced: Record<MinigameKind, number>;
   battlesWon: number;
   battlesLost: number;
+  /** Formal spars won (Ring Champion, docs/06 §8.4; since schema 5). */
+  sparsWon: number;
   countersLanded: number;
   setbacksSuffered: number;
   scrutinyReveals: number;
@@ -2572,6 +2617,8 @@ export interface RunSaveState {
   assessment: AssessmentState | null;
   /** Memory echoes copied in at creation; the run never reads meta afterwards. */
   carriedEchoes: EchoId[];
+  /** Hidden deeds the Wheel reads when the life ends (never perceived; since schema 5). */
+  deeds: Deed[];
   stats: RunStats;
   ended: RunEndRecord | null;
 }
@@ -2745,6 +2792,8 @@ export type GameCommand =
   | { readonly type: 'auto_resolve_minigame' }
   | { readonly type: 'expedition_choice'; readonly option: number }
   | { readonly type: 'battle'; readonly command: BattleCommand }
+  /** Kneel at a triggered Qiyu spot: spends the slot on its Inheritance Trial (docs/04 §8.2). */
+  | { readonly type: 'commit_qiyu'; readonly qiyu: QiyuId }
   | { readonly type: 'choose_inheritance'; readonly reward: number }
   /** Day 30: move the Assessment on to its next phase, or the bracket to its next round (docs/06 §7). */
   | { readonly type: 'advance_assessment' }
@@ -3169,6 +3218,8 @@ export interface ArenaDef {
   readonly tints?: Readonly<Partial<Record<TerrainKind, Hex>>>;
   /** Something drifting over the stage in one Points draw (falling petals). */
   readonly drift?: 'petals';
+  /** A drowned moon on the stage's water (moon_pool): centred world x/z and radius (docs/02 §3.5). */
+  readonly moonDisc?: { readonly at: readonly [number, number]; readonly radius: number };
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 
@@ -3206,20 +3257,23 @@ export interface AssetManifest {
 | `src/data/merchants.ts` | M5 | the Contribution Hall (merit, ×1.7), the Pill Pavilion counter, the Black Market (25–40 % flawed) and Mo's garden stall (10 %, 60 % while adulterated), with stock tables and restock intervals (docs/03 §4.3) |
 | `src/data/chores.ts`, `expeditions.ts` | M5 | 10 sect chores (merit, skill xp, rumors, the ledger copying that uncovers forgeries) and 3 expeditions with node paths (docs/03 §3) |
 | `src/data/knowledge.ts`, `flaws.ts`, `sectItems.ts` | M5, knowledge grown at M6 | scrutiny knowledge (origin and quest lore among it), the hidden-flaw table, and the sect's market goods |
-| `src/data/origins.ts`, `traits.ts`, `fateTags.ts`, `echoes.ts` | M6 | 6 origins (4 open, 2 sealed behind Dao Echoes) with bonuses, gear, standings and their own quest; 12 traits (point costs, exclusions, modifiers, knowledge); 6 Fate Tags; the Dao Echoes that unlock options and grant knowledge, never stats (docs/06 §2–§3, §8) |
+| `src/data/origins.ts`, `traits.ts`, `fateTags.ts`, `echoes.ts` | M6, echoes completed at M7 | 6 origins (4 open, 2 sealed behind Dao Echoes) with bonuses, gear, standings and their own quest; 12 traits (point costs, exclusions, modifiers, knowledge); 6 Fate Tags; the 12 Dao Echoes (7 unlocks, 5 memories with burden) that unlock options and grant knowledge, clues or a remembered climb, never stats. Their triggers live in `core/samsara/triggers.ts` (docs/06 §2–§3, §8) |
+| `src/data/qiyu.ts` | M7 | the five clues of the Drowned Moon (two memorable) and `qiyu.drowned_moon`: the Moon-Drinking Pool at (24,3)–(25,3) of the Mountain Gate, the Days 14–16 Night window in clear or mist (guaranteed by the forecast), the location clues, the trial parameters (7 strokes, 40-tick show, 18-tick window, doubles from stroke 5, 2,400 ticks of moonlight), the three rewards, `onFail` and the two echoes (docs/04 §8.3, docs/06 §5) |
+| `src/data/inheritance.ts`, `heirlooms.ts` | M7 | the Drowned Moon Canon (Moon-Sinking Palm, Tide-Reversal Guard, Still Water Heart), the bound Moon-Drinking Scabbard with its counter rider, and the forbidden Reflected Moon Counter; the two Low-Spirit heirlooms the unlock echoes hand down (the Lucky Copper, the Practice Blade) |
 | `src/data/factions.ts` | M6 | the 5 factions with leaders, seats, four ranks each and their perks as modifiers, and the endorsement bar at standing 60 (docs/06 §5) |
 | `src/data/questsOrigin.ts`, `questsRival.ts`, `questItems.ts` | M6 | 10 quest state machines (4 origin quests, 6 rival arcs) with stages, journal lines, deadlines, success and failure, and the letters, ledgers and pages they turn on (docs/06 §6) |
 | `src/data/dialoguesHall.ts`, `dialoguesGutter.ts`, `dialoguesRivals.ts`, `narrativeKit.ts` | M6 (replaces M5 `dialogues.ts`) | 15 dialogue trees: entries by condition, nodes, choices with `showIf`/`enableIf`, revealed d21 checks with authored failures, favor work; the kit's `node`/`say`/`check` helpers (docs/06 §4.4) |
 | `src/data/assessment.ts`, `narrativeEncounters.ts` | M6 | the Day 30 numbers (three seats, Layer 4, 99 steps, score weights, the audit, hold bonuses, the foundation reading, an eight-seed bracket); the six summit duels and the quest bouts (docs/06 §7) |
 | `src/data/contentDb.ts` | M1, grows per milestone | composes every registry into the ContentDB core consumes |
-| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file. |
+| `src/data/samples.ts` | **typed exemplars** | one or more fully specified examples of every content type not yet authored in full. They type-check against the schemas above, prove the DSL can express the design, and serve as templates for the full registries (M4–M7). When a system lands, its entries move to their own file; since M7 only item exemplars remain. |
 
 ### 14.2 The pending-reference ledger
 
 Samples deliberately reference content that later milestones will author, such as
 `manual.drowned_moon_canon` and `quest.whose_scroll`. M5 removed the zones, NPCs and `obj.*` entries
 (23 → 14); M6 authored the quests, origins, traits, fate tags and narrative knowledge (14 → 4: only the
-Drowned Moon's rewards and echoes remain, for M7). `tests/data/pending.ts` keeps an explicit
+Drowned Moon's rewards and echoes remained); M7 authored those, and the ledger is **empty** (4 → 0):
+`PENDING_REFERENCES.size === 0` is pinned by `tests/data/integrity.test.ts`. `tests/data/pending.ts` keeps an explicit
 `PENDING_REFERENCES` set, which `core/content/validate.ts` checks against the whole ContentDB
 (`tests/core/content/validate.test.ts`) and `tests/data/samples.test.ts` against the samples:
 
@@ -3526,7 +3580,7 @@ Cultivator's habit-punishing AI (docs/05 §5.2) in `enemies.ts` (M3).
  * tests/data/samples.test.ts. When a system lands (docs/08), its SAMPLE_*
  * entries move into that registry's own file and the sample shrinks.
  */
-import type { ClueDef, ItemDef, QiyuDef } from '../core/schema/index.ts';
+import type { ItemDef } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
 // Moved to src/data/flaws.ts at M5 with the market and sabotage flaw pools.
@@ -3565,18 +3619,6 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     tags: ['talisman'],
     technique: 'tech.talisman_fireburst',
   },
-  {
-    id: 'item.relic_moon_drinking_scabbard',
-    kind: 'relic',
-    name: 'Moon-Drinking Scabbard',
-    tier: 'mid_spirit',
-    value: 0,
-    stackable: false,
-    description: 'Bound. Each successful counter restores 8 Qi.',
-    tags: ['inheritance', 'bound'],
-    modifiers: [{ target: { kind: 'counter_power', stance: 'evade' }, op: 'mul', value: 1.15 }],
-    bound: true,
-  },
 ];
 
 // ── Cultivation ──────────────────────────────────────────────────────────────
@@ -3593,82 +3635,8 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
 // registries: data/npcs.ts, rivalNpcs.ts, rivals.ts, chores.ts, expeditions.ts.
 
 // ── Fortuitous Encounter: The Drowned Moon ───────────────────────────────────
-export const SAMPLE_CLUES: readonly ClueDef[] = [
-  {
-    id: 'clue.sweepers_lament',
-    title: 'The Sweeper’s Lament',
-    text: '"Three hundred years I’ve swept these steps. The ninth landing weeps on nights the moon is fat and the sky is clean."',
-    qiyu: 'qiyu.drowned_moon',
-    memorable: true,
-  },
-  {
-    id: 'clue.pavilion_marginalia',
-    title: 'Water-Stained Marginalia',
-    text: 'In a rotted sword manual: "Seek not the sword. Seek where the moon drinks."',
-    qiyu: 'qiyu.drowned_moon',
-    memorable: true,
-  },
-  {
-    id: 'clue.stele_rubbing',
-    title: 'Stele Rubbing',
-    text: 'A constellation, a pool, and the numeral fifteen carved beneath a broken stair.',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'moonlight', amount: 600 },
-    memorable: true,
-  },
-  {
-    id: 'clue.silver_scale',
-    title: 'Moon-Silvered Scale',
-    text: 'Auntie Rong’s “river scale” is cold as frost and smells of the pool beneath the old steps.',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'tolerance', amount: 1 },
-    memorable: true,
-  },
-  {
-    id: 'clue.yue_ballad',
-    title: 'Ballad of Yue Chenzhou',
-    text: '"Mirror the moon, mirror the blade; strike as the water strikes back."',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'preview', amount: 1 },
-    memorable: true,
-  },
-];
-
-export const SAMPLE_QIYU: readonly QiyuDef[] = [
-  {
-    id: 'qiyu.drowned_moon',
-    name: 'Inheritance of the Drowned Moon',
-    hanzi: '沉月传承',
-    zone: 'zone.mountain_gate',
-    spot: [
-      { x: 24, y: 3 },
-      { x: 25, y: 3 },
-    ],
-    interactable: 'obj.moon_drinking_pool',
-    window: { days: [14, 16], slots: ['night'], weathers: ['clear', 'mist'] },
-    guaranteeWindow: true,
-    clues: [
-      'clue.sweepers_lament',
-      'clue.pavilion_marginalia',
-      'clue.stele_rubbing',
-      'clue.silver_scale',
-      'clue.yue_ballad',
-    ],
-    trial: { strokes: 7, showTicksPerStroke: 40, inputWindowTicks: 18, tolerance: 1, moonlightTicks: 2400 },
-    rewards: [
-      { kind: 'manual', manual: 'manual.drowned_moon_canon' },
-      { kind: 'relic', item: 'item.relic_moon_drinking_scabbard' },
-      { kind: 'forbidden_art', technique: 'tech.reflected_moon_counter' },
-    ],
-    onFail: [
-      { kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'sword-intent backlash' },
-      { kind: 'setback', setback: 'heart_demon', amount: 1, cause: 'the drowned saint’s despair' },
-      { kind: 'setback', setback: 'meridian_damage', amount: 1, meridian: 'pericardium', cause: 'sword-intent backlash' },
-    ],
-    echoOnDiscover: 'echo.drowned_moon_glimpse',
-    echoOnSuccess: 'echo.moon_inheritor',
-  },
-];
+// Landed at M7 in data/qiyu.ts (the Qiyu and its five clues) and
+// data/inheritance.ts (the canon, the scabbard and the forbidden art).
 
 // ── Narrative ────────────────────────────────────────────────────────────────
 // Landed at M6: the dialogue trees (dialoguesHall.ts, dialoguesGutter.ts,

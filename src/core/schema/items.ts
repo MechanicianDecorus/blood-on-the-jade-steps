@@ -21,6 +21,7 @@ import type {
   SlotIndex,
   SpriteId,
   Stance,
+  StatusId,
   TechniqueId,
   WeaponKind,
 } from './primitives.ts';
@@ -69,6 +70,15 @@ export interface RelicDef extends ItemDefBase {
   /** Bound relics (inheritances) cannot be sold, stolen or appraised by others. */
   readonly bound: boolean;
   readonly grantsTechnique?: TechniqueId;
+  /** Fires with every counter landed in `stance` (the Moon-Drinking Scabbard, docs/04 §8.3). */
+  readonly onCounter?: RelicCounterRider;
+}
+
+/** Restores Qi and cleanses the first afflicting status of `cleanseOne` the bearer carries. */
+export interface RelicCounterRider {
+  readonly stance: Stance;
+  readonly restoreQi: number;
+  readonly cleanseOne: readonly StatusId[];
 }
 
 export interface PillDef extends ItemDefBase {

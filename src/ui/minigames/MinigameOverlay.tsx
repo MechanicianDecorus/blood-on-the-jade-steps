@@ -9,7 +9,9 @@
  *
  * Timing games start on "Begin" (or their first key) and then run on the
  * fixed 1/60 s step; frozen pages (`?freeze=1`) only advance through the debug
- * hook, so screenshots and scripted logs are exact.
+ * hook, so screenshots and scripted logs are exact. Since M7 the Inheritance
+ * Trial plays in the same panel (ui/qiyu/InheritanceTrialView.tsx): Begin is
+ * its first look into the water, and it has no Practiced Routine.
  */
 import { useEffect, useState } from 'react';
 import type { PerceivedSession } from '../../core/scrutiny/perceiveMinigame.ts';
@@ -24,6 +26,7 @@ import { PillRefiningView } from './PillRefiningView.tsx';
 import { QiGatheringView } from './QiGatheringView.tsx';
 import { ResultScreen } from './ResultScreen.tsx';
 import { ScriptureStudyView } from './ScriptureStudyView.tsx';
+import { InheritanceTrialView, TRIAL_HEAD } from '../qiyu/InheritanceTrialView.tsx';
 
 function GameView({ view, frozen, live }: { view: PerceivedSession; frozen: boolean; live: boolean }) {
   switch (view.kind) {
@@ -37,6 +40,8 @@ function GameView({ view, frozen, live }: { view: PerceivedSession; frozen: bool
       return <MeridianCirculationView view={view} frozen={frozen} />;
     case 'scripture_study':
       return <ScriptureStudyView view={view} frozen={frozen} />;
+    case 'inheritance_trial':
+      return <InheritanceTrialView view={view} />;
   }
 }
 
@@ -53,14 +58,24 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
   const timing = session?.family === 'timing';
   const started = !timing || (sessionKey !== null && startedFor === sessionKey) || (view?.clock ?? 0) > 0;
   const live = session !== null && outcome === null && error === null && view !== null && !view.done;
-  const start = () => setStartedFor(sessionKey);
+  const trial = (kind ?? outcome?.minigame) === 'inheritance_trial';
+  const start = () => {
+    setStartedFor(sessionKey);
+    // The trial's pool wakes on `confirm`: Begin is that first look into the water.
+    if (trial) {
+      minigameDriver.getState().press('confirm');
+      minigameDriver.getState().release('confirm');
+    }
+  };
 
   useTimingKeys(kind, live && started);
   useTimingStart(live && timing && !started, start);
   useFixedStep(live && timing && started && !frozen, () => minigameDriver.getState().tick());
 
   if (!session && !outcome && !error) return null;
-  const def = kind ? gameContent.minigames.get(kind) : outcome && outcome.minigame !== 'inheritance_trial' ? gameContent.minigames.get(outcome.minigame) : null;
+  const shown = kind ?? outcome?.minigame ?? null;
+  const def = shown && shown !== 'inheritance_trial' ? gameContent.minigames.get(shown) : null;
+  const head = trial ? TRIAL_HEAD : def;
   const pending = run?.pending?.kind === 'minigame' ? run.pending : null;
   const practiced = pending?.practiced === true;
   const tier = session?.tier ?? pending?.tier ?? 1;
@@ -69,18 +84,28 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
   const dismiss = () => minigameDriver.getState().dismiss();
 
   return (
-    <div className={styles.overlay} data-testid="minigame" data-kind={kind ?? outcome?.minigame} data-phase={outcome || error ? 'result' : started ? 'play' : 'ready'}>
-      <section className={styles.panel} aria-label={def?.name ?? 'Minigame'}>
+    <div
+      className={styles.overlay}
+      data-testid="minigame"
+      data-kind={kind ?? outcome?.minigame}
+      data-phase={outcome || error ? 'result' : started ? 'play' : 'ready'}
+    >
+      <section className={styles.panel} aria-label={head?.name ?? 'Minigame'}>
         <header className={styles.head}>
           <span className={styles.hanzi} aria-hidden>
-            {[...(def?.hanzi ?? '')].map((c, i) => (
+            {[...(head?.hanzi ?? '')].map((c, i) => (
               <span key={i}>{c}</span>
             ))}
           </span>
           <div className={styles.title}>
-            <h2>{ascent ? 'The Jade Steps: the Final Hold' : def?.name}</h2>
+            <h2>{ascent ? 'The Jade Steps: the Final Hold' : head?.name}</h2>
             <span>
-              {ascent ? 'Holds only. The grade adds steps to your climb' : `Tier ${tier}`} · {def?.description}
+              {ascent
+                ? 'Holds only. The grade adds steps to your climb'
+                : trial
+                  ? 'One night, one chance'
+                  : `Tier ${tier}`}{' '}
+              · {head?.description}
             </span>
           </div>
           {view && !outcome && timing && started && (
@@ -106,8 +131,18 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
               <GameView view={view} frozen={frozen} live={live && started} />
               {!started && (
                 <div className={styles.ready}>
-                  <p>{def?.description}</p>
-                  <button type="button" className={styles.primary} onClick={start} data-testid="minigame-begin" autoFocus>
+                  <p>
+                    {trial
+                      ? 'Kneel at the water’s edge. The saint’s reflection will write seven strokes; answer each as the water would.'
+                      : def?.description}
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={start}
+                    data-testid="minigame-begin"
+                    autoFocus
+                  >
                     Begin
                   </button>
                   <small>or press Space</small>
@@ -125,21 +160,31 @@ export function MinigameOverlay({ frozen }: { frozen: boolean }) {
                 ))}
               </dl>
               <div className={styles.grow} />
-              <button
-                type="button"
-                className={styles.routine}
-                onClick={() => minigameDriver.getState().autoResolve()}
-                disabled={!practiced || !live}
-                title={
-                  practiced
-                    ? 'Take the Practiced Routine: grade C, no catastrophe, no S reward'
-                    : `Earn grade ${def?.autoResolve.requiresBest ?? 'B'} at tier ${tier} first`
-                }
-                data-testid="minigame-auto"
-              >
-                Auto-Resolve [C]
-              </button>
-              {!practiced && <small className={styles.muted}>Practiced Routine: earn {def?.autoResolve.requiresBest ?? 'B'} at this tier first.</small>}
+              {trial ? (
+                <small className={styles.muted}>
+                  The Inheritance cannot be practiced or skipped. Failing it leaves its mark.
+                </small>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.routine}
+                  onClick={() => minigameDriver.getState().autoResolve()}
+                  disabled={!practiced || !live}
+                  title={
+                    practiced
+                      ? 'Take the Practiced Routine: grade C, no catastrophe, no S reward'
+                      : `Earn grade ${def?.autoResolve.requiresBest ?? 'B'} at tier ${tier} first`
+                  }
+                  data-testid="minigame-auto"
+                >
+                  Auto-Resolve [C]
+                </button>
+              )}
+              {!practiced && !trial && (
+                <small className={styles.muted}>
+                  Practiced Routine: earn {def?.autoResolve.requiresBest ?? 'B'} at this tier first.
+                </small>
+              )}
               {notice && <small className={styles.harm}>{notice}</small>}
               <button type="button" className={styles.ghost} onClick={() => minigameDriver.getState().abandon()} disabled={!live} data-testid="minigame-abandon">
                 Abandon

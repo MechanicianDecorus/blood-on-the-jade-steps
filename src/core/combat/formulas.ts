@@ -174,8 +174,10 @@ export function resolveOutcome(content: ContentDB, defender: CombatantState, cls
   let forbidden = false;
   const artId = defender.kit?.stances[stance].counterArt ?? null;
   const art = artId ? content.techniques.find(artId) : undefined;
-  if (art && art.answers?.includes(cls) && (outcome === 'mitigate' || outcome === 'neutral')) outcome = 'counter';
-  if (art && outcome === 'exposed' && art.tags.includes('forbidden')) {
+  const forbiddenArt = art?.tags.includes('forbidden') === true;
+  // A forbidden art never upgrades a read to a counter; it only softens the exposure it answers.
+  if (art && !forbiddenArt && art.answers?.includes(cls) && (outcome === 'mitigate' || outcome === 'neutral')) outcome = 'counter';
+  if (art && forbiddenArt && outcome === 'exposed' && art.answers?.includes(cls)) {
     outcome = 'mitigate';
     forbidden = true;
   }

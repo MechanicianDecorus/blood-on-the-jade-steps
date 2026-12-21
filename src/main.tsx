@@ -51,6 +51,7 @@ if (params.scene === 'diorama' || params.scene === 'battle-test' || params.scene
   }
   useAppStore.getState().setScene('diorama');
 }
+if (params.scene === 'wheel') useAppStore.getState().setScene('wheel');
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root element missing from index.html');

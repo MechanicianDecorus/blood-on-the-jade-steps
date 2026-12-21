@@ -128,7 +128,7 @@ export const SCRIPTURE_PAVILION: ZoneDef = {
       examineText: 'A sword manual left out in the rain and never collected. Most pages are pulp; a few margins are not.',
       check: {
         domain: 'scriptural',
-        concealment: 35,
+        concealment: 45,
         reveal: 'Beneath the water stains, in a different hand: “Seek not the sword. Seek where the moon drinks.”',
         suspicion: 'There is writing in the margins, too faded to read in this light.',
         deceived: 'Pulp and mildew. Whatever it taught is gone.',

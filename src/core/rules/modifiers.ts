@@ -22,6 +22,7 @@ import type {
   RunSaveState,
   Stance,
 } from '../schema/index.ts';
+import { STANCES } from '../schema/index.ts';
 import { evaluateCondition } from './conditions.ts';
 
 export function sameTarget(a: ModifierTarget, b: ModifierTarget): boolean {
@@ -50,6 +51,7 @@ export function sameTarget(a: ModifierTarget, b: ModifierTarget): boolean {
       return b.kind === 'setback_gain' && a.setback === b.setback;
     case 'cultivation_gain':
     case 'merit_gain':
+    case 'flee':
       return b.kind === a.kind;
     case 'standing_gain':
       return b.kind === 'standing_gain' && a.faction === b.faction;
@@ -103,6 +105,15 @@ export function collectModifiers(run: RunSaveState, content: ContentDB, activeSt
     push(content.stances.find(activeStance)?.modifiers);
     const passive = ch.loadout.stances[activeStance].passive;
     if (passive !== null) push(content.techniques.find(passive)?.modifiers);
+  } else {
+    // Out of battle, a passive's `outOfCombat` holds once if it is slotted in any stance.
+    const seen = new Set<string>();
+    for (const s of STANCES) {
+      const passive = ch.loadout.stances[s].passive;
+      if (passive === null || seen.has(passive)) continue;
+      seen.add(passive);
+      push(content.techniques.find(passive)?.outOfCombat);
+    }
   }
 
   const weapon = equippedDef(run, content, ch.loadout.weapon);

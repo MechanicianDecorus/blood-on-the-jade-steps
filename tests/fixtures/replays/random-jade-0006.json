@@ -1,6 +1,6 @@
 {
   "seed": "jade-0006",
-  "expectHash": "54112ee4",
+  "expectHash": "7308ff8c",
   "creation": {"name":"Bot Disciple","origin":"origin.disgraced_duelist","root":"root.dual","rootElements":["water","wood"],"attributeSpend":{"constitution":2,"agility":2,"spirit":2,"comprehension":2,"willpower":2},"traits":[],"carriedEchoes":[],"heirloom":null,"seed":"jade-0006"},
   "commands": [
   {"type":"slot_technique","stance":"disrupt","slot":"passive","technique":"tech.rising_cut"},

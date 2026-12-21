@@ -1,19 +1,35 @@
 /**
  * @module ui/creation/FinalSteps
  * Creation steps 5–7 (docs/06 §2.5, §8.3): the memory echoes the profile has
- * earned (up to three carried, each with its Heart Demon burden; the rest as
- * silhouettes naming what earns them) and an heirloom; the name and the seed;
+ * earned (up to three carried, each with its burden, and a live readout of the
+ * starting Heart Demon they cost; the rest as silhouettes naming what earns
+ * them) and an heirloom (M7: from the profile); the name and the seed;
  * and the confirmation, which lists every problem left and begins the month.
  */
-import { NAME_MAX_LENGTH } from '../../core/character/creation.ts';
+import { carriedBurden, NAME_MAX_LENGTH } from '../../core/character/creation.ts';
 import { ECHO_CARRY_SLOTS } from '../../core/constants.ts';
 import { gameContent } from '../store.ts';
 import styles from './Creation.module.css';
 import { useCreationStore } from './creationStore.ts';
 import { ATTRIBUTE_LABEL, ELEMENT_GLYPH, Silhouette } from './OriginRootSteps.tsx';
 import type { CreationPreview } from './preview.ts';
-import { ATTRIBUTES } from '../../core/schema/index.ts';
+import { ATTRIBUTES, type DaoEchoDef } from '../../core/schema/index.ts';
 import { ATTRIBUTE_BASE } from '../../core/constants.ts';
+
+/** What a memory echo brings into the life, in a line. */
+function grantLine(e: DaoEchoDef): string {
+  return e.grants
+    .map((g) => {
+      if (g.kind === 'knowledge') {
+        const k = gameContent.knowledge.find(g.knowledge);
+        return k ? `${k.name}: ${k.text}` : g.knowledge;
+      }
+      if (g.kind === 'clues') return `Every clue to the ${gameContent.qiyu.find(g.qiyu)?.name ?? 'Qiyu'}, known from Day 1`;
+      return '';
+    })
+    .filter(Boolean)
+    .join(' ');
+}
 
 export function EchoStep() {
   const { draft, meta, patch } = useCreationStore();
@@ -22,11 +38,21 @@ export function EchoStep() {
   const toggle = (id: (typeof carried)[number]) =>
     patch({ carriedEchoes: carried.includes(id) ? carried.filter((x) => x !== id) : [...carried, id].slice(-ECHO_CARRY_SLOTS) });
   const heirlooms = meta.heirlooms;
+  const { burden, heartDemon } = carriedBurden(carried, gameContent);
   return (
     <div>
       <p className={styles.lead}>
-        Memories from past lives on the Wheel. Carry up to {ECHO_CARRY_SLOTS}; each weighs on the heart.
+        Memories from past lives on the Wheel. Carry up to {ECHO_CARRY_SLOTS}; each weighs on the heart. One light memory is free.
       </p>
+      <div className={styles.burden} data-testid="echo-burden" data-burden={burden} data-heart-demon={heartDemon}>
+        <span>
+          Carried {carried.length}/{ECHO_CARRY_SLOTS}
+        </span>
+        <span>Burden {burden}</span>
+        <strong className={heartDemon > 0 ? styles.harm : ''}>
+          {heartDemon > 0 ? `Heart Demon starts at ${heartDemon}` : 'The heart starts quiet'}
+        </strong>
+      </div>
       <div className={styles.grid}>
         {memories.map((e) =>
           meta.echoes.includes(e.id) ? (
@@ -38,9 +64,9 @@ export function EchoStep() {
               aria-pressed={carried.includes(e.id)}
               data-testid={`echo-${e.id}`}
             >
-              <span className={styles.cost}>Heart Demon +{e.burden}</span>
+              <span className={styles.cost}>Burden {e.burden}</span>
               <strong className={styles.optionName}>{e.name}</strong>
-              <p className={styles.desc}>{e.trigger}</p>
+              <p className={styles.desc}>{grantLine(e)}</p>
             </button>
           ) : (
             <Silhouette key={e.id} hint={`Earned in a past life: ${e.trigger}`} testid={`echo-${e.id}`} />
@@ -53,18 +79,23 @@ export function EchoStep() {
           Nothing has come down the Wheel to you yet. You arrive with what this life gave you.
         </p>
       ) : (
-        <div className={styles.picks}>
-          {[null, ...heirlooms].map((id) => (
-            <button
-              key={id ?? 'none'}
-              type="button"
-              className={`${styles.element} ${draft.heirloom === id ? styles.chosen : ''}`}
-              onClick={() => patch({ heirloom: id })}
-              aria-pressed={draft.heirloom === id}
-            >
-              {id ? (gameContent.items.find(id)?.name ?? id) : 'None'}
-            </button>
-          ))}
+        <div className={styles.picks} data-testid="heirlooms">
+          {[null, ...heirlooms].map((id) => {
+            const item = id ? gameContent.items.find(id) : undefined;
+            return (
+              <button
+                key={id ?? 'none'}
+                type="button"
+                className={`${styles.element} ${draft.heirloom === id ? styles.chosen : ''}`}
+                onClick={() => patch({ heirloom: id })}
+                aria-pressed={draft.heirloom === id}
+                title={item?.description}
+                data-testid={`heirloom-${id ?? 'none'}`}
+              >
+                {id ? (item?.name ?? id) : 'None'}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

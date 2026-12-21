@@ -24,6 +24,7 @@ import type {
 import { TALK_REACH, nearNpc } from '../world/presence.ts';
 import { bestOutcome, classify, rollScrutiny } from './check.ts';
 import { appraiserLine } from './lines.ts';
+import { noteRevealed } from '../samsara/deeds.ts';
 
 const INVERTED: Readonly<Record<AppraisalVerdict, AppraisalVerdict>> = {
   genuine: 'suspicious',
@@ -88,7 +89,10 @@ export function requestAppraisal(
     revealed: bribed ? [] : revealed,
     suspected: bribed ? [] : suspected,
   });
-  if (!bribed) draft.stats.scrutinyReveals += revealed.length;
+  if (!bribed) {
+    draft.stats.scrutinyReveals += revealed.length;
+    noteRevealed(draft, revealed);
+  }
   if ((told === 'genuine' && inst.flaws.length > 0) || told !== honest) draft.stats.timesDeceived += 1;
   emit(ctx, { type: 'scrutiny', by: appraiser, subject: inst.id, perceived: told, text: appraiserLine(npc.name, told) });
   return null;

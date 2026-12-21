@@ -4,7 +4,8 @@
  * moon and weather; the examine toast; the rest control that advances the
  * slot (⧗); sound; a fold-out of the M1 activity panel; and the black fade
  * that covers a zone change. Since M6 a conversation (ui/narrative) hides the
- * dock and swaps the key hint, and journal entries and Fate Tags toast. The ink labels themselves live in the engine
+ * dock and swaps the key hint, and journal entries and Fate Tags toast. Since M7 the Drowned Moon's kneel prompt sits
+ * over the dock, the found pool toasts, and an ended life leads to the Wheel. The ink labels themselves live in the engine
  * overlay. Reads the perceived run only; writes only through `dispatch`.
  */
 import { useEffect } from 'react';
@@ -14,6 +15,7 @@ import styles from './App.module.css';
 import { usePerceivedRun } from './bridge/selectors.ts';
 import { RunPanel } from './RunPanel.tsx';
 import { DialogueBox } from './narrative/DialogueBox.tsx';
+import { QiyuPrompt } from './qiyu/QiyuPrompt.tsx';
 import { SectOverlay } from './sect/SectOverlay.tsx';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 import { examineAhead } from './useDioramaControls.ts';
@@ -46,6 +48,10 @@ const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' 
 export function toastFor(e: DomainEvent): { title: string; text: string; seal: boolean } | null {
   if (e.type === 'examined') return { title: e.name, text: e.available ? e.text : `${e.text} (not now)`, seal: e.consumesSlot };
   if (e.type === 'denied') return { title: '', text: e.reason, seal: false };
+  if (e.type === 'qiyu_triggered') {
+    const name = gameContent.qiyu.find(e.qiyu)?.name ?? 'Something';
+    return { title: name, text: 'The moon lies in the water where no moon should be. (An echo stirs.)', seal: false };
+  }
   if (e.type === 'quest') return { title: 'Journal', text: `${gameContent.quests.find(e.quest)?.name ?? e.quest}: a new entry (J).`, seal: false };
   if (e.type === 'fate_tag') {
     const def = gameContent.fateTags.find(e.tag);
@@ -124,7 +130,12 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
         <aside className={styles.dock} data-testid="dock">
           <div className={styles.actions}>
             {ended ? (
-              <span className={styles.muted}>The month is over.</span>
+              <>
+                <span className={styles.muted}>This life is over.</span>
+                <button type="button" className={styles.button} onClick={() => setScene('wheel')} data-testid="hud-wheel">
+                  Turn the Wheel
+                </button>
+              </>
             ) : pending?.kind === 'minigame' ? (
               <span className={styles.muted}>A session is open.</span>
             ) : pending ? (
@@ -157,6 +168,7 @@ export function DioramaHud({ frozen }: { frozen: boolean }) {
         </aside>
       )}
 
+      <QiyuPrompt />
       <SectOverlay />
       <DialogueBox />
       <footer className={styles.hint}>{talking ? TALK_HINT : WALK_HINT}</footer>

@@ -71,7 +71,7 @@ export interface MinigameDriverState {
 
 const pendingKey = (run: RunSaveState | null): string | null => {
   const p = run?.pending;
-  if (!p || p.kind !== 'minigame' || p.minigame === 'inheritance_trial' || run?.ended) return null;
+  if (!p || p.kind !== 'minigame' || run?.ended) return null;
   return `${p.minigame}:${p.tier}:${p.seed.join('.')}`;
 };
 

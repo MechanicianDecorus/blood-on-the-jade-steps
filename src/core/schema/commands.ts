@@ -110,6 +110,8 @@ export type GameCommand =
   | { readonly type: 'auto_resolve_minigame' }
   | { readonly type: 'expedition_choice'; readonly option: number }
   | { readonly type: 'battle'; readonly command: BattleCommand }
+  /** Kneel at a triggered Qiyu spot: spends the slot on its Inheritance Trial (docs/04 §8.2). */
+  | { readonly type: 'commit_qiyu'; readonly qiyu: QiyuId }
   | { readonly type: 'choose_inheritance'; readonly reward: number }
   /** Day 30: move the Assessment on to its next phase, or the bracket to its next round (docs/06 §7). */
   | { readonly type: 'advance_assessment' }

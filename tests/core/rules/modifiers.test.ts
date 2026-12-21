@@ -70,8 +70,8 @@ describe('collectModifiers', () => {
       });
       d.character.loadout.relics[0] = 'ii.99';
     });
-    // mid_spirit powerMult 1.55: 1 + 0.15 × 1.55
-    expect(modified(run, content, { kind: 'counter_power', stance: 'evade' }, 1)).toBeCloseTo(1.2325, 10);
+    // mid_spirit powerMult 1.55: 1 + 0.1 × 1.55 (the scabbard strengthens Iron Deflect counters)
+    expect(modified(run, content, { kind: 'counter_power', stance: 'guard' }, 1)).toBeCloseTo(1.155, 10);
   });
 
   it('applies only the highest active stage of a setback', () => {

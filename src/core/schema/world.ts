@@ -279,14 +279,18 @@ export interface InheritanceTrialParams {
   readonly inputWindowTicks: Tick;
   /** Mistakes tolerated (before clue bonuses). */
   readonly tolerance: number;
-  /** Total moonlight; the trial fails when it runs out. */
+  /** Total moonlight; it drains one per tick, and the trial fails when it runs out. */
   readonly moonlightTicks: Tick;
+  /** Strokes from this one (1-based) on are double strokes: two inputs in one window (docs/04 §8.3). */
+  readonly doubleFrom: number;
+  /** Moonlight a mistake costs: clouds close over the moon. */
+  readonly cloudTicks: Tick;
 }
 
 export type InheritanceReward =
-  | { readonly kind: 'manual'; readonly manual: ManualId }
-  | { readonly kind: 'relic'; readonly item: ItemId }
-  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId };
+  | { readonly kind: 'manual'; readonly manual: ManualId; readonly effects?: readonly Effect[] }
+  | { readonly kind: 'relic'; readonly item: ItemId; readonly effects?: readonly Effect[] }
+  | { readonly kind: 'forbidden_art'; readonly technique: TechniqueId; readonly effects?: readonly Effect[] };
 
 export interface ClueDef {
   readonly id: ClueId;
@@ -306,6 +310,8 @@ export interface QiyuDef {
   readonly spot: readonly TilePos[];
   readonly interactable: InteractableId;
   readonly window: QiyuWindow;
+  /** The clues that point to the place: one of them, plus any other clue, opens the window (docs/04 §8.2). */
+  readonly locationClues: readonly ClueId[];
   /** Weather generation must leave ≥1 valid window (docs/03 §2.3). */
   readonly guaranteeWindow: boolean;
   readonly clues: readonly ClueId[];

@@ -24,8 +24,8 @@ function battleIn(encounter: EncounterId) {
 }
 
 describe('arena stages', () => {
-  it('ships the three M3 arenas and the Jade Summit (M6), each in the manifest', () => {
-    expect(ARENA_IDS.sort()).toEqual(['arena.back_alley', 'arena.forest_clearing', 'arena.jade_summit', 'arena.stone_ring']);
+  it('ships the three M3 arenas, the Jade Summit (M6) and the Moon-Drinking Pool (M7), each in the manifest', () => {
+    expect(ARENA_IDS.sort()).toEqual(['arena.back_alley', 'arena.forest_clearing', 'arena.jade_summit', 'arena.moon_pool', 'arena.stone_ring']);
     for (const id of ARENA_IDS) expect(MANIFEST.arenas[id]).toBe(ARENAS[id]);
   });
 

@@ -1,6 +1,6 @@
 {
   "seed": "jade-0002",
-  "expectHash": "c3169509",
+  "expectHash": "b83861db",
   "creation": {"name":"Bot Disciple","origin":"origin.fallen_apothecary","root":"root.single_heavenly","rootElements":["fire"],"attributeSpend":{"comprehension":6,"spirit":4},"traits":["trait.keen_nose","trait.light_sleeper"],"carriedEchoes":[],"heirloom":null,"seed":"jade-0002"},
   "commands": [
   {"type":"commit_activity","params":{"activity":"cultivate","minigame":"qi_gathering","tier":1,"purpose":"train"}},

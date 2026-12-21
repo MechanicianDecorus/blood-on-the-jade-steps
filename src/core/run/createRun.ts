@@ -18,7 +18,6 @@ import { generateWeather } from '../calendar/weather.ts';
 import {
   ATTRIBUTE_BASE,
   ATTRIBUTE_MAX,
-  HEART_DEMON_MAX,
   RUN_SCHEMA_VERSION,
   SKILL_MAX,
 } from '../constants.ts';
@@ -30,6 +29,7 @@ import { startOriginQuests } from '../narrative/quests.ts';
 import { restoreVitals } from '../rules/vitals.ts';
 import type {
   Attribute,
+  ClueId,
   ContentDB,
   CreationChoices,
   Faction,
@@ -46,7 +46,7 @@ import type {
   StanceLoadout,
 } from '../schema/index.ts';
 import { ATTRIBUTES, FACTIONS, MERIDIANS, MINIGAME_KINDS, SKILLS, SLOT_ACTIVITIES, STANCES } from '../schema/index.ts';
-import { validateCreation } from '../character/creation.ts';
+import { carriedBurden, validateCreation } from '../character/creation.ts';
 
 export type CreateRunResult =
   | { readonly ok: true; readonly run: RunSaveState }
@@ -76,12 +76,20 @@ export function createRun(
   );
 
   const echoes = choices.carriedEchoes.map((id) => content.echoes.get(id));
-  const burden = echoes.reduce((sum, e) => sum + e.burden, 0);
+  const { heartDemon } = carriedBurden(choices.carriedEchoes, content);
   const knowledge: KnowledgeId[] = [...origin.startingKnowledge];
   for (const id of choices.traits)
     for (const k of content.traits.find(id)?.knowledge ?? []) if (!knowledge.includes(k)) knowledge.push(k);
   for (const echo of echoes)
     for (const g of echo.grants) if (g.kind === 'knowledge' && !knowledge.includes(g.knowledge)) knowledge.push(g.knowledge);
+  // A carried Moon Inheritor remembers every memorable clue of its Qiyu from Day 1.
+  const clues: ClueId[] = [];
+  for (const echo of echoes)
+    for (const g of echo.grants) {
+      if (g.kind !== 'clues') continue;
+      for (const id of content.qiyu.find(g.qiyu)?.clues ?? [])
+        if (content.clues.find(id)?.memorable && !clues.includes(id)) clues.push(id);
+    }
 
   const emptyStance = (): StanceLoadout => ({ techniques: [null, null], counterArt: null, passive: null });
   const run: RunSaveState = {
@@ -114,7 +122,7 @@ export function createRun(
         toxicity: origin.startingAfflictions?.toxicity ?? 0,
         foundationPurity: origin.startingAfflictions?.foundationPurity ?? 100,
         // One light memory is free; more haunt you (docs/06 §8.2).
-        heartDemon: Math.min(HEART_DEMON_MAX, Math.max(0, burden - 1)),
+        heartDemon,
         injury: 0,
       },
       hp: 0,
@@ -161,7 +169,7 @@ export function createRun(
     world: {
       location: { zone: zone.id, tile: { ...zone.spawn }, facing: 's' },
       flags: [...origin.startingFlags],
-      clues: [],
+      clues,
       knowledge,
       quests: {},
       slotKeys: [],
@@ -179,12 +187,14 @@ export function createRun(
     dialogue: null,
     assessment: null,
     carriedEchoes: [...choices.carriedEchoes],
+    deeds: [],
     stats: {
       slotsByActivity: record<SlotActivity, number>(SLOT_ACTIVITIES, () => 0),
       bestGrades: record<MinigameKind, Grade | null>(MINIGAME_KINDS, () => null),
       practiced: record<MinigameKind, number>(MINIGAME_KINDS, () => 0),
       battlesWon: 0,
       battlesLost: 0,
+      sparsWon: 0,
       countersLanded: 0,
       setbacksSuffered: 0,
       scrutinyReveals: 0,

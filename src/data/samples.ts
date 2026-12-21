@@ -5,7 +5,7 @@
  * tests/data/samples.test.ts. When a system lands (docs/08), its SAMPLE_*
  * entries move into that registry's own file and the sample shrinks.
  */
-import type { ClueDef, ItemDef, QiyuDef } from '../core/schema/index.ts';
+import type { ItemDef } from '../core/schema/index.ts';
 
 // ── Hidden flaws (scrutiny traps) ────────────────────────────────────────────
 // Moved to src/data/flaws.ts at M5 with the market and sabotage flaw pools.
@@ -44,18 +44,6 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
     tags: ['talisman'],
     technique: 'tech.talisman_fireburst',
   },
-  {
-    id: 'item.relic_moon_drinking_scabbard',
-    kind: 'relic',
-    name: 'Moon-Drinking Scabbard',
-    tier: 'mid_spirit',
-    value: 0,
-    stackable: false,
-    description: 'Bound. Each successful counter restores 8 Qi.',
-    tags: ['inheritance', 'bound'],
-    modifiers: [{ target: { kind: 'counter_power', stance: 'evade' }, op: 'mul', value: 1.15 }],
-    bound: true,
-  },
 ];
 
 // ── Cultivation ──────────────────────────────────────────────────────────────
@@ -72,82 +60,8 @@ export const SAMPLE_ITEMS: readonly ItemDef[] = [
 // registries: data/npcs.ts, rivalNpcs.ts, rivals.ts, chores.ts, expeditions.ts.
 
 // ── Fortuitous Encounter: The Drowned Moon ───────────────────────────────────
-export const SAMPLE_CLUES: readonly ClueDef[] = [
-  {
-    id: 'clue.sweepers_lament',
-    title: 'The Sweeper’s Lament',
-    text: '"Three hundred years I’ve swept these steps. The ninth landing weeps on nights the moon is fat and the sky is clean."',
-    qiyu: 'qiyu.drowned_moon',
-    memorable: true,
-  },
-  {
-    id: 'clue.pavilion_marginalia',
-    title: 'Water-Stained Marginalia',
-    text: 'In a rotted sword manual: "Seek not the sword. Seek where the moon drinks."',
-    qiyu: 'qiyu.drowned_moon',
-    memorable: true,
-  },
-  {
-    id: 'clue.stele_rubbing',
-    title: 'Stele Rubbing',
-    text: 'A constellation, a pool, and the numeral fifteen carved beneath a broken stair.',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'moonlight', amount: 600 },
-    memorable: true,
-  },
-  {
-    id: 'clue.silver_scale',
-    title: 'Moon-Silvered Scale',
-    text: 'Auntie Rong’s “river scale” is cold as frost and smells of the pool beneath the old steps.',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'tolerance', amount: 1 },
-    memorable: true,
-  },
-  {
-    id: 'clue.yue_ballad',
-    title: 'Ballad of Yue Chenzhou',
-    text: '"Mirror the moon, mirror the blade; strike as the water strikes back."',
-    qiyu: 'qiyu.drowned_moon',
-    trialBonus: { kind: 'preview', amount: 1 },
-    memorable: true,
-  },
-];
-
-export const SAMPLE_QIYU: readonly QiyuDef[] = [
-  {
-    id: 'qiyu.drowned_moon',
-    name: 'Inheritance of the Drowned Moon',
-    hanzi: '沉月传承',
-    zone: 'zone.mountain_gate',
-    spot: [
-      { x: 24, y: 3 },
-      { x: 25, y: 3 },
-    ],
-    interactable: 'obj.moon_drinking_pool',
-    window: { days: [14, 16], slots: ['night'], weathers: ['clear', 'mist'] },
-    guaranteeWindow: true,
-    clues: [
-      'clue.sweepers_lament',
-      'clue.pavilion_marginalia',
-      'clue.stele_rubbing',
-      'clue.silver_scale',
-      'clue.yue_ballad',
-    ],
-    trial: { strokes: 7, showTicksPerStroke: 40, inputWindowTicks: 18, tolerance: 1, moonlightTicks: 2400 },
-    rewards: [
-      { kind: 'manual', manual: 'manual.drowned_moon_canon' },
-      { kind: 'relic', item: 'item.relic_moon_drinking_scabbard' },
-      { kind: 'forbidden_art', technique: 'tech.reflected_moon_counter' },
-    ],
-    onFail: [
-      { kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'sword-intent backlash' },
-      { kind: 'setback', setback: 'heart_demon', amount: 1, cause: 'the drowned saint’s despair' },
-      { kind: 'setback', setback: 'meridian_damage', amount: 1, meridian: 'pericardium', cause: 'sword-intent backlash' },
-    ],
-    echoOnDiscover: 'echo.drowned_moon_glimpse',
-    echoOnSuccess: 'echo.moon_inheritor',
-  },
-];
+// Landed at M7 in data/qiyu.ts (the Qiyu and its five clues) and
+// data/inheritance.ts (the canon, the scabbard and the forbidden art).
 
 // ── Narrative ────────────────────────────────────────────────────────────────
 // Landed at M6: the dialogue trees (dialoguesHall.ts, dialoguesGutter.ts,

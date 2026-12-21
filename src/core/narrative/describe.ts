@@ -121,6 +121,8 @@ function targetText(t: ModifierTarget, content: ContentDB): string {
       return `${content.factions.find(t.faction)?.name ?? title(t.faction)} standing gained`;
     case 'price':
       return t.market === 'hall' ? 'Hall prices' : 'Black Market prices';
+    case 'flee':
+      return 'chance to flee';
     default:
       return assertNever(t, 'targetText');
   }

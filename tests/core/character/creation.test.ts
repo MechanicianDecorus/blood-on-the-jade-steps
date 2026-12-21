@@ -28,7 +28,7 @@ const BASE_ORIGINS = ['origin.fallen_apothecary', 'origin.disgraced_duelist', 'o
 const LOCKED_ORIGINS = ['origin.thunderstruck_woodcutter', 'origin.pill_poisoned_orphan'] as const;
 
 describe('the content of creation (docs/06 §2)', () => {
-  it('six origins (four open, two behind echoes), twelve traits, six fate tags', () => {
+  it('six origins (four open, two behind echoes), thirteen traits (Cold Eyes since M7), six fate tags', () => {
     expect(content.origins.all.map((o) => o.id)).toEqual([...BASE_ORIGINS, ...LOCKED_ORIGINS]);
     for (const id of BASE_ORIGINS) expect(content.origins.get(id).unlock).toEqual({ kind: 'base' });
     for (const id of LOCKED_ORIGINS) expect(content.origins.get(id).unlock.kind).toBe('echo');
@@ -40,6 +40,7 @@ describe('the content of creation (docs/06 §2)', () => {
       'trait.silver_tongue',
       'trait.deep_lungs',
       'trait.ledger_eye',
+      'trait.cold_eyes',
       'trait.gullible',
       'trait.frail',
       'trait.greedy_breath',

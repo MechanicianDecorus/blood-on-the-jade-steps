@@ -14,6 +14,7 @@ import type {
   Attribute,
   ClueId,
   DialogueId,
+  Deed,
   EchoId,
   Element,
   EncounterId,
@@ -135,6 +136,8 @@ export interface RunStats {
   practiced: Record<MinigameKind, number>;
   battlesWon: number;
   battlesLost: number;
+  /** Formal spars won (Ring Champion, docs/06 §8.4; since schema 5). */
+  sparsWon: number;
   countersLanded: number;
   setbacksSuffered: number;
   scrutinyReveals: number;
@@ -179,6 +182,8 @@ export interface RunSaveState {
   assessment: AssessmentState | null;
   /** Memory echoes copied in at creation; the run never reads meta afterwards. */
   carriedEchoes: EchoId[];
+  /** Hidden deeds the Wheel reads when the life ends (never perceived; since schema 5). */
+  deeds: Deed[];
   stats: RunStats;
   ended: RunEndRecord | null;
 }

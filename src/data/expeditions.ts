@@ -97,6 +97,8 @@ export const EXPEDITIONS: readonly ExpeditionDef[] = [
         effects: [
           { kind: 'give_item', item: 'item.mat_ruin_shard', qty: 2, source: 'loot' },
           { kind: 'manual_mastery', manual: 'manual.nameless_fragment', amount: 10 },
+          // A moon-silvered scale in the silt, cold as the pool it came from (docs/04 §8.1).
+          { kind: 'clue', clue: 'clue.silver_scale' },
         ],
         failEffects: [{ kind: 'give_item', item: 'item.mat_ruin_shard', qty: 1, source: 'loot' }],
       },

@@ -11,7 +11,7 @@ import {
   windowSatisfied,
 } from '../../../src/core/calendar/weather';
 import type { QiyuDef, QiyuWindow } from '../../../src/core/schema';
-import { SAMPLE_QIYU } from '../../../src/data/samples';
+import { QIYU as SAMPLE_QIYU } from '../../../src/data/qiyu';
 
 const SEEDS = 10_000;
 const drownedMoon = SAMPLE_QIYU[0]!;

@@ -4,16 +4,20 @@
  *
  *   node tools/run-sim.ts --seed jade-0001 --bot cautious
  *   node tools/run-sim.ts --seed jade-0001 --bot greedy --record tests/fixtures/replays/greedy.json
- *   node tools/run-sim.ts --seeds 200 --bot random          # many seeds: outcome tally
+ *   node tools/run-sim.ts --seeds 200 --bot random          # many seeds: outcome and echo tally
  *   node tools/run-sim.ts --replay tests/fixtures/replays/cautious-jade-0001.json
  *   node tools/run-sim.ts --load save.json --bot cautious   # finish an exported save
  *
  * Prints the final day/slot, layer, net merit, spirit stones, setbacks, end
  * kind and the final state hash. Exits 1 on an invariant breach or a stuck run.
+ * With --seeds, every life is concluded into one profile (core/samsara, M7) and
+ * the echoes the fleet woke are tallied beside the endings.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserializeRun } from '../src/core/persistence/serialize.ts';
-import { replay, type GoldenReplay } from '../src/core/run/replay.ts';
+import { createMeta } from '../src/core/meta/profile.ts';
+import { REPLAY_PROFILE, replay, type GoldenReplay } from '../src/core/run/replay.ts';
+import { concludeRun } from '../src/core/samsara/conclude.ts';
 import { buildContentDB } from '../src/data/index.ts';
 import { BOT_NAMES, isBotName, type BotName } from './lib/bots.ts';
 import { formatCapsule, formatSummary, resumeRun, simulateRun } from './lib/sim.ts';
@@ -49,11 +53,19 @@ if (many) {
   const n = Number(many);
   if (!Number.isInteger(n) || n < 1) fail('--seeds needs a positive integer');
   const tally = new Map<string, number>();
+  const echoes = new Map<string, number>();
+  let meta = createMeta(REPLAY_PROFILE);
   for (let i = 0; i < n; i++) {
-    const { summary } = simulateRun(`sim-${String(i).padStart(4, '0')}`, bot, content);
+    const { run, summary } = simulateRun(`sim-${String(i).padStart(4, '0')}`, bot, content);
     tally.set(summary.endKind, (tally.get(summary.endKind) ?? 0) + 1);
+    const c = concludeRun(run, meta, content);
+    if (!c.ok) fail(`sim-${i}: ${c.reason}`);
+    meta = c.meta;
+    for (const e of c.earned) echoes.set(e, (echoes.get(e) ?? 0) + 1);
   }
   console.log(`${n} seeds · bot ${bot}: ${[...tally].map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  const woke = [...echoes].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.replace('echo.', '')} ${v}`);
+  console.log(`echoes woken: ${woke.length > 0 ? woke.join(' · ') : 'none'} · karma ${meta.karma.virtuous}/${meta.karma.ruthless}`);
   process.exit(0);
 }
 

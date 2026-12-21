@@ -134,9 +134,14 @@ export function AssessmentOverlay() {
               {label} <span className={styles.key}>Enter</span>
             </button>
           ) : view.ended ? (
-            <button type="button" className={styles.advance} onClick={() => setScene('title')} data-testid="assessment-title">
-              Return to the title
-            </button>
+            <>
+              <button type="button" className={styles.advance} onClick={() => setScene('wheel')} data-testid="assessment-wheel">
+                Turn the Wheel
+              </button>
+              <button type="button" className={styles.advance} onClick={() => setScene('title')} data-testid="assessment-title">
+                Return to the title
+              </button>
+            </>
           ) : null}
         </footer>
       </div>

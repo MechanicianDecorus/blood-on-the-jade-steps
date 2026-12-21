@@ -110,8 +110,11 @@ export function RunPanel() {
       {ended ? (
         <div className={styles.ended} data-testid="run-ended">
           {ended.kind.replace('_', ' ')}: {ended.cause}
-          <button type="button" className={styles.button} onClick={begin}>
-            Begin again
+          <button type="button" className={styles.button} onClick={() => useAppStore.getState().setScene('wheel')} data-testid="run-wheel">
+            Turn the Wheel
+          </button>
+          <button type="button" className={styles.ghost} onClick={begin}>
+            Begin again (quick start)
           </button>
         </div>
       ) : pending?.kind === 'minigame' ? (

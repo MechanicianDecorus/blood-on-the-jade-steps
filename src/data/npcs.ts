@@ -173,8 +173,9 @@ export const SECT_NPCS: readonly NpcDef[] = [
           22,
           12,
           'appraising by lamplight',
-          listen(45, ['"River scales, dearie, from the pool under the old steps. Cold as the moon, they are. Cold as the moon."'], [
-            { kind: 'clue', clue: 'clue.silver_scale' },
+          // The ballad of Yue Chenzhou, hummed under her breath (docs/04 §8.1: eavesdrop, social 50).
+          listen(50, ['(humming) "Mirror the moon, mirror the blade; strike as the water strikes back…"', '"An old river song, dearie. My mother sang it at the drowning-pool."'], [
+            { kind: 'clue', clue: 'clue.yue_ballad' },
           ]),
         ),
       },
@@ -233,9 +234,8 @@ export const SECT_NPCS: readonly NpcDef[] = [
           13,
           12,
           'sweeping the Jade Steps',
-          listen(30, ['"Three hundred years I’ve swept these steps. The ninth landing weeps on nights the moon is fat and the sky is clean."'], [
-            { kind: 'clue', clue: 'clue.sweepers_lament' },
-          ]),
+          // He mutters to his broom; the lament itself he tells only a friend, or a fellow sweeper (dlg.sweeper_bai).
+          listen(30, ['"Up and down, up and down. The steps remember every foot. The ninth landing remembers more."']),
         ),
         morning: 'absent',
         afternoon: at('zone.outer_courtyard', 25, 2, 'sweeping leaves'),

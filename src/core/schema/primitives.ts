@@ -213,6 +213,13 @@ export const SLOT_ACTIVITIES = [
 ] as const;
 export type SlotActivity = (typeof SLOT_ACTIVITIES)[number];
 
+/**
+ * Hidden marks a life leaves for the Wheel to read at its end (core/samsara/triggers.ts):
+ * what happened, never shown during the run (docs/06 §8.4).
+ */
+export const DEEDS = ['toxic_death', 'storm_breakthrough', 'cinnabar', 'azure_errata', 'ambush_death'] as const;
+export type Deed = (typeof DEEDS)[number];
+
 export const RUN_END_KINDS = [
   'promoted',
   'missed_cutoff',

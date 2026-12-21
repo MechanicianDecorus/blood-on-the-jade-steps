@@ -18,9 +18,10 @@ import {
   ATTRIBUTE_CREATION_MAX,
   ATTRIBUTE_POINTS,
   ECHO_CARRY_SLOTS,
+  HEART_DEMON_MAX,
   TRAIT_POINTS,
 } from '../constants.ts';
-import type { Attribute, ContentDB, CreationChoices, ReincarnationMetaState, TraitId, UnlockRule } from '../schema/index.ts';
+import type { Attribute, ContentDB, CreationChoices, EchoId, ReincarnationMetaState, TraitId, UnlockRule } from '../schema/index.ts';
 import { ATTRIBUTES, ELEMENTS, QUALITY_TIERS } from '../schema/index.ts';
 
 export const NAME_MAX_LENGTH = 24;
@@ -121,6 +122,15 @@ export function validateCreation(
     if (!meta.heirlooms.includes(choices.heirloom)) errors.push(`heirloom ${choices.heirloom} has not been earned`);
   }
   return errors;
+}
+
+/**
+ * The weight of carried memories (docs/06 §8.2): Σburden, and the starting Heart
+ * Demon it costs, max(0, Σburden − 1) (one light memory is free), capped.
+ */
+export function carriedBurden(carried: readonly EchoId[], content: ContentDB): { readonly burden: number; readonly heartDemon: number } {
+  const burden = carried.reduce((sum, id) => sum + (content.echoes.find(id)?.burden ?? 0), 0);
+  return { burden, heartDemon: Math.min(HEART_DEMON_MAX, Math.max(0, burden - 1)) };
 }
 
 /** Attribute points spent above base (ignores malformed entries). */

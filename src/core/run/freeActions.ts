@@ -31,8 +31,10 @@ import type {
   TechniqueId,
 } from '../schema/index.ts';
 import { FACINGS, STANCES } from '../schema/index.ts';
+import { discoverAtFeet, discoverByExamine } from '../qiyu/inheritance.ts';
 import { examineInteractable, examineKey, tryStep } from '../world/zones.ts';
 import { currentDay, findInstance } from './selectors.ts';
+import { noteIngested } from '../samsara/deeds.ts';
 
 export const EQUIP_SLOTS: readonly EquipSlot[] = ['weapon', 'relic0', 'relic1', 'belt0', 'belt1', 'belt2', 'belt3'];
 export const STANCE_SLOTS: readonly StanceSlot[] = ['technique0', 'technique1', 'counter_art', 'passive'];
@@ -47,6 +49,7 @@ export function step(draft: RunSaveState, ctx: EffectContext, dir: Facing): stri
   const loc = outcome.location;
   if (outcome.kind === 'exited') emit(ctx, { type: 'zone_entered', zone: loc.zone });
   emit(ctx, { type: 'moved', zone: loc.zone, tile: { ...loc.tile }, facing: loc.facing });
+  discoverAtFeet(draft, ctx);
   return null;
 }
 
@@ -66,6 +69,7 @@ export function interact(draft: RunSaveState, ctx: EffectContext, target: Intera
     available: result.available,
     consumesSlot: result.consumesSlot,
   });
+  if (obj.kind === 'qiyu_spot') discoverByExamine(draft, ctx, obj.id);
   return null;
 }
 
@@ -201,6 +205,7 @@ export function ingestion(draft: RunSaveState, def: PillDef, taken: SwallowedPil
   if (def.purityCost > 0)
     effects.push({ kind: 'setback', setback: 'impure_foundation', amount: def.purityCost, cause: `ingested ${def.name}` });
   for (const flaw of flaws) effects.push(...flaw.consequences);
+  noteIngested(draft, flaws);
   if (saturated && roll(draft, 'world', (rng) => rng.chance(PILL_SATURATION.chance)))
     effects.push({ kind: 'setback', setback: 'qi_deviation', amount: 1, cause: 'pill saturation' });
   return effects;

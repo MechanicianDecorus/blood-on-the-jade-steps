@@ -14,6 +14,7 @@ describe('readSceneParams', () => {
       tier: 1,
       encounter: null,
       shot: null,
+      arena: null,
       zone: null,
       at: null,
       slot: null,
@@ -30,6 +31,7 @@ describe('readSceneParams', () => {
       tier: 1,
       encounter: null,
       shot: null,
+      arena: null,
       zone: 'zone.outer_courtyard',
       at: { x: 24, y: 8 },
       slot: 3,
@@ -53,6 +55,10 @@ describe('readSceneParams', () => {
       freeze: true,
     });
     expect(readSceneParams('?scene=battle-test&enc=../x&shot=dolly')).toMatchObject({ scene: 'battle-test', encounter: null, shot: null });
+    // M7: a dev arena override for screenshots, and the Wheel as a start scene.
+    expect(readSceneParams('?scene=battle-test&arena=arena.moon_pool').arena).toBe('arena.moon_pool');
+    expect(readSceneParams('?arena=../pool').arena).toBeNull();
+    expect(readSceneParams('?scene=wheel').scene).toBe('wheel');
   });
 
   it('reads a minigame query (M4): kind and tier, else the title card', () => {

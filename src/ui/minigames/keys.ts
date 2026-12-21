@@ -3,20 +3,36 @@
  * Keyboard bindings of the timing minigames (docs/04 §4). Each physical key
  * maps to one sim key; the driver stamps presses and releases with the tick
  * that consumes them and ignores key repeat. Puzzle games bind their own keys
- * (they send moves, not key states).
+ * (they send moves, not key states). The Inheritance Trial (M7) answers on the
+ * arrows and WASD.
  */
 import { useEffect } from 'react';
 import type { MinigameKey, MinigameKind } from '../../core/schema/index.ts';
 import { minigameDriver } from '../store.ts';
 
-export const KEYMAPS: Readonly<Partial<Record<MinigameKind, Readonly<Record<string, MinigameKey>>>>> = {
+/** Every kind a session can be: the five daily games and the Inheritance Trial (M7). */
+export type SessionKind = MinigameKind | 'inheritance_trial';
+
+export const KEYMAPS: Readonly<Partial<Record<SessionKind, Readonly<Record<string, MinigameKey>>>>> = {
   qi_gathering: { Space: 'breath', ArrowUp: 'breath', KeyW: 'breath' },
   body_tempering: { Space: 'confirm', KeyJ: 'confirm', Enter: 'confirm', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' },
   pill_refining: { Space: 'bellows', KeyB: 'bellows', ArrowUp: 'bellows', Enter: 'drop', KeyF: 'drop', ArrowDown: 'drop' },
+  inheritance_trial: {
+    ArrowLeft: 'left',
+    KeyA: 'left',
+    ArrowRight: 'right',
+    KeyD: 'right',
+    ArrowUp: 'up',
+    KeyW: 'up',
+    ArrowDown: 'down',
+    KeyS: 'down',
+    Space: 'confirm',
+    Enter: 'confirm',
+  },
 };
 
 /** What each game's controls say, for the side panel. */
-export const KEY_HINTS: Readonly<Partial<Record<MinigameKind, readonly (readonly [string, string])[]>>> = {
+export const KEY_HINTS: Readonly<Partial<Record<SessionKind, readonly (readonly [string, string])[]>>> = {
   qi_gathering: [
     ['Space / hold', 'inhale on the trough, let go on the crest'],
     ['Pointer', 'press and hold the vein'],
@@ -39,10 +55,15 @@ export const KEY_HINTS: Readonly<Partial<Record<MinigameKind, readonly (readonly
     ['Arrows', 'move between cells · Delete clears'],
     ['印', 'mark a doctored verse row'],
   ],
+  inheritance_trial: [
+    ['← → ↑ ↓  /  WASD', 'answer the stroke as its reflection'],
+    ['Mirror', 'left and right swap; up and down stay'],
+    ['Double', 'strokes 5–7 take two answers in one window'],
+  ],
 };
 
 /** Binds the timing keys of `kind` while `active`. */
-export function useTimingKeys(kind: MinigameKind | null, active: boolean): void {
+export function useTimingKeys(kind: SessionKind | null, active: boolean): void {
   useEffect(() => {
     const map = kind ? KEYMAPS[kind] : undefined;
     if (!map || !active) return;

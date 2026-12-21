@@ -1,0 +1,377 @@
+/* The Drowned Moon (docs/04 §8.3, docs/08 M7): the trial on the pool and the Inheritance Altar. */
+.trial {
+  position: relative;
+  width: 640px;
+  height: 440px;
+  overflow: hidden;
+  border-radius: 3px;
+  font-family: 'Noto Serif SC', 'Songti SC', 'WenQuanYi Zen Hei', Georgia, serif;
+  color: #efe6cf;
+}
+
+.trial svg {
+  display: block;
+}
+
+.inkStroke path {
+  fill: #e9e1cc;
+  filter: drop-shadow(0 0 6px rgb(140 196 232 / 55%));
+}
+
+.doneStroke path {
+  fill: #d9b45a;
+  opacity: 0.85;
+}
+
+.ghostStroke path {
+  fill: #b9c9d6;
+  opacity: 0.75;
+}
+
+.ripple {
+  fill: none;
+  stroke: rgb(140 196 232 / 10%);
+  stroke-width: 1.2;
+}
+
+.axis {
+  stroke: rgb(217 180 90 / 28%);
+  stroke-dasharray: 3 7;
+}
+
+.drownedMoon {
+  filter: blur(1.5px);
+}
+
+.strokeName {
+  fill: #8f8574;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+}
+
+.moonMeter {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: grid;
+  grid-template-columns: auto 9rem auto;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: #e6d8b4;
+}
+
+.meterTrack {
+  height: 6px;
+  background: rgb(239 230 207 / 12%);
+  border: 1px solid rgb(217 180 90 / 35%);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  background: linear-gradient(90deg, #b7a979, #fbf3da);
+}
+
+.mirrorRule {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+  font-size: 0.74rem;
+  color: #8cc4e8;
+}
+
+.ruleHanzi {
+  font-size: 1.15rem;
+  color: #d9b45a;
+}
+
+.windowBar {
+  position: absolute;
+  left: 220px;
+  right: 220px;
+  top: 412px;
+  height: 3px;
+  background: rgb(239 230 207 / 8%);
+}
+
+.windowBar div {
+  height: 100%;
+  background: #8cc4e8;
+}
+
+.windowBar[data-phase='answer'] div {
+  background: #d9b45a;
+}
+
+.preview {
+  position: absolute;
+  right: 14px;
+  top: 200px;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 7.5rem;
+  padding: 0.45rem 0.4rem;
+  border: 1px solid rgb(217 180 90 / 28%);
+  background: rgb(15 13 20 / 55%);
+  font-size: 0.68rem;
+  text-align: center;
+  color: #8f8574;
+}
+
+.preview[data-open='true'] small {
+  color: #e6d8b4;
+  font-style: italic;
+}
+
+.previewLabel {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: #d9b45a;
+}
+
+.previewEmpty {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: #4d4652;
+}
+
+.seals {
+  position: absolute;
+  left: 14px;
+  top: 200px;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  font-size: 0.7rem;
+  color: #8f8574;
+}
+
+.seal,
+.sealSpent {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 2px solid #c8432f;
+  border-radius: 3px;
+  font-size: 1rem;
+  color: #c8432f;
+  background: rgb(200 67 47 / 12%);
+}
+
+.sealSpent {
+  border-color: #4d4652;
+  color: #4d4652;
+  background: none;
+  text-decoration: line-through;
+}
+
+.beads {
+  position: absolute;
+  left: 50%;
+  top: 136px;
+  display: flex;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateX(-50%);
+}
+
+.beads li {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid rgb(217 180 90 / 55%);
+  border-radius: 50%;
+}
+
+.beads li[data-state='now'] {
+  border-color: #fbf3da;
+  box-shadow: 0 0 6px #fbf3da;
+}
+
+.beads li[data-state='clean'] {
+  background: #d9b45a;
+}
+
+.beads li[data-state='miss'] {
+  background: #4d4652;
+}
+
+.beads li[data-state='wrong'],
+.beads li[data-state='unmirrored'] {
+  background: #c8432f;
+}
+
+.caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #e6d8b4;
+}
+
+/* ── The Inheritance Altar ──────────────────────────────────────────────── */
+.altarBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, rgb(20 32 44 / 70%), rgb(7 11 17 / 92%));
+  font-family: 'Noto Serif', Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  color: #efe6cf;
+}
+
+.altar {
+  display: grid;
+  gap: 1rem;
+  width: 880px;
+  max-width: calc(100vw - 2rem);
+  padding: 1.2rem 1.4rem 1.3rem;
+  background: #121821;
+  border: 1px solid rgb(217 180 90 / 55%);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgb(18 24 33 / 90%), 0 24px 60px rgb(0 0 0 / 60%);
+}
+
+.altar header {
+  display: grid;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.altar h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #d9b45a;
+}
+
+.altar header p {
+  margin: 0;
+  color: #b8ad95;
+  font-size: 0.9rem;
+}
+
+.gifts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+
+.gift {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 0.45rem;
+  padding: 0.8rem 0.85rem;
+  background: rgb(239 230 207 / 4%);
+  border: 1px solid rgb(217 180 90 / 30%);
+  border-radius: 3px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gift:hover,
+.gift:focus-visible {
+  border-color: #d9b45a;
+  background: rgb(217 180 90 / 8%);
+  outline: none;
+}
+
+.giftKind {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8cc4e8;
+}
+
+.gift[data-kind='forbidden_art'] .giftKind {
+  color: #c8432f;
+}
+
+.gift h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #efe6cf;
+}
+
+.gift ul {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #cfc4aa;
+}
+
+.giftCta {
+  justify-self: start;
+  font-size: 0.78rem;
+  color: #d9b45a;
+}
+
+/* The kneel prompt over the dock. */
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 6.2rem;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.9rem;
+  align-items: center;
+  width: min(640px, calc(100vw - 2rem));
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 3.4rem;
+  transform: translateX(-50%);
+  background: rgb(12 18 28 / 88%);
+  border: 1px solid rgb(140 196 232 / 45%);
+  border-radius: 3px;
+  box-shadow: 0 0 24px rgb(140 196 232 / 18%);
+  color: #efe6cf;
+  font-family: 'Noto Serif', Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  pointer-events: auto;
+}
+
+.prompt strong {
+  color: #d6e6f2;
+}
+
+.prompt p {
+  margin: 0.15rem 0 0;
+  color: #b8ad95;
+  font-size: 0.85rem;
+}
+
+.promptGlyph {
+  color: #8cc4e8;
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+}
+
+.kneel {
+  padding: 0.45rem 1rem;
+  background: rgb(27 26 34 / 85%);
+  color: #f1ead8;
+  border: 1px solid #c9a24a;
+  border-radius: 2px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kneel:hover {
+  border-color: #f1d98c;
+}

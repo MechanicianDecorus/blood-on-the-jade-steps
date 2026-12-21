@@ -2,16 +2,18 @@
  * @module core/run/devTools
  * Dev-only run patches behind `window.__BOJS__.teleport()` / `setSlot()` /
  * `startBattle()` and the diorama, battle-test and minigame URL params
- * (docs/01 §4.3, docs/08 M2–M4). They bypass the reducer
+ * (docs/01 §4.3, docs/08 M2–M4), and since M7 `grantClues()` / `setWeather()`
+ * for the Drowned Moon's browser checks. They bypass the reducer
  * on purpose: no command, no Effect, no event. A patched run is therefore no
  * longer a faithful replay, and the UI drops its repro capsule when it applies
  * one. Pure: a new run is returned, the input is untouched, and bad input is a
  * reason string, never a throw.
  */
-import { TOTAL_SLOTS } from '../constants.ts';
 import { deriveState } from '../rng/prng.ts';
 import { applyEffects } from '../rules/effects.ts';
-import type { ContentDB, EncounterId, MinigameContext, RunSaveState, SlotActivity, TilePos, ZoneId } from '../schema/index.ts';
+import { CAMPAIGN_DAYS, TOTAL_SLOTS } from '../constants.ts';
+import { WEATHERS } from '../schema/primitives.ts';
+import type { ClueId, ContentDB, EncounterId, MinigameContext, RunSaveState, SlotActivity, TilePos, Weather, ZoneId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { exitAt, isWalkable } from '../world/zones.ts';
 import { resolveSchedules } from '../world/schedules.ts';
@@ -61,7 +63,7 @@ export function devStartBattle(run: RunSaveState, encounter: EncounterId, conten
   return { ok: true, run: result.run };
 }
 
-/** The playable minigames a dev scene can open (the Inheritance Trial arrives in M7). */
+/** The playable minigames a dev scene can open (the Inheritance Trial opens only at its pool, by `commit_qiyu`). */
 export const DEV_MINIGAMES = ['qi_gathering', 'body_tempering', 'pill_refining', 'meridian_circulation', 'scripture_study'] as const;
 export type DevMinigame = (typeof DEV_MINIGAMES)[number];
 
@@ -113,5 +115,25 @@ export function devStartMinigame(run: RunSaveState, kind: DevMinigame, tier: num
     }
   }
   next.pending = { kind: 'minigame', activity, minigame: kind, tier, seed: deriveState(run.seed, `dev-minigame:${kind}:${tier}`), context };
+  return { ok: true, run: next };
+}
+
+/** Teaches the disciple clues outright (as if heard or read), for the Qiyu checks. */
+export function devGrantClues(run: RunSaveState, clues: readonly string[], content: ContentDB): DevPatch {
+  const unknown = clues.find((c) => !content.clues.find(c));
+  if (unknown !== undefined) return { ok: false, reason: `unknown clue ${unknown}` };
+  if (run.ended) return { ok: false, reason: 'the run has ended' };
+  const next = cloneJson(run);
+  for (const c of clues as readonly ClueId[]) if (!next.world.clues.includes(c)) next.world.clues.push(c);
+  return { ok: true, run: next };
+}
+
+/** Rewrites one day's forecast (1-based day), for weather-gated checks. */
+export function devSetWeather(run: RunSaveState, day: number, weather: Weather): DevPatch {
+  if (!Number.isInteger(day) || day < 1 || day > CAMPAIGN_DAYS) return { ok: false, reason: `day ${day} is outside 1–${CAMPAIGN_DAYS}` };
+  if (!(WEATHERS as readonly string[]).includes(weather)) return { ok: false, reason: `unknown weather ${String(weather)}` };
+  if (run.ended) return { ok: false, reason: 'the run has ended' };
+  const next = cloneJson(run);
+  next.calendar.weather[day - 1] = weather;
   return { ok: true, run: next };
 }

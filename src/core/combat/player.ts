@@ -74,11 +74,12 @@ export function slottedTechniques(content: ContentDB, c: CombatantState): Techni
   return c.kit.stances[c.stance].techniques.flatMap((id) => (id ? [content.techniques.get(id)] : []));
 }
 
-/** Flee odds: 50% + 5% per point of speed over the fastest living foe, clamped to 10–95%. */
+/** Flee odds: 50% + 5% per point of speed over the fastest living foe, + the kit's flee bonus, clamped to 10–95%. */
 export function fleeChance(battle: BattleState, c: CombatantState): number {
   const foes = living(battle, otherSide(c.side));
   const fastest = Math.max(0, ...foes.map((f) => effectiveStats(f).speed));
-  return Math.min(FLEE_MAX, Math.max(FLEE_MIN, FLEE_BASE + FLEE_PER_SPEED * (effectiveStats(c).speed - fastest)));
+  const bonus = c.kit?.fleeBonus ?? 0;
+  return Math.min(FLEE_MAX, Math.max(FLEE_MIN, FLEE_BASE + FLEE_PER_SPEED * (effectiveStats(c).speed - fastest) + bonus));
 }
 
 export function activePlayer(battle: BattleState): CombatantState | null {

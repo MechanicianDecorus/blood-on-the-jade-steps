@@ -8,7 +8,7 @@
  */
 import { activeStage, afflictionValue } from '../character/afflictions.ts';
 import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts';
-import { collectModifiers } from '../rules/modifiers.ts';
+import { applyModifiers, collectModifiers } from '../rules/modifiers.ts';
 import type {
   AfflictionCombatRule,
   BattleState,
@@ -21,6 +21,7 @@ import type {
   EncounterId,
   EnemyDef,
   Modifier,
+  RelicDef,
   RunSaveState,
   Side,
   Stance,
@@ -147,6 +148,12 @@ export function protagonistCombatant(run: RunSaveState, content: ContentDB): Com
     offAffinity: root?.offAffinity ?? 1,
     weaknessMult: root?.weaknessMult ?? 1,
   };
+  // Since M7: relics that answer a counter (the Moon-Drinking Scabbard) and the flee bonus
+  // (the lucky copper). Absent when there are none, so older battles keep their shape.
+  const riders = equippedRelics(run, content).flatMap((r) => (r.onCounter ? [r.onCounter] : []));
+  if (riders.length > 0) kit.counterRiders = riders.map((r) => ({ stance: r.stance, restoreQi: r.restoreQi, cleanseOne: [...r.cleanseOne] }));
+  const flee = applyModifiers(0, collectModifiers(run, content), { kind: 'flee' });
+  if (flee !== 0) kit.fleeBonus = flee;
   const stats = finishStats(toCombatStats(deriveCharacterStats(run, content)), rules, qiAttackMult);
   const c = baseCombatant(PLAYER_ID, 'allies', 0, { kind: 'protagonist' }, ch.name, stats);
   c.controller = 'player';
@@ -158,6 +165,16 @@ export function protagonistCombatant(run: RunSaveState, content: ContentDB): Com
   c.rules = rules;
   c.kit = kit;
   return c;
+}
+
+function equippedRelics(run: RunSaveState, content: ContentDB): RelicDef[] {
+  const out: RelicDef[] = [];
+  for (const id of run.character.loadout.relics) {
+    const inst = id === null ? undefined : run.inventory.items.find((i) => i.id === id);
+    const def = inst ? content.items.find(inst.def) : undefined;
+    if (def?.kind === 'relic') out.push(def);
+  }
+  return out;
 }
 
 function structuredCloneLoadout(l: RunSaveState['character']['loadout']['stances']): CombatKit['stances'] {

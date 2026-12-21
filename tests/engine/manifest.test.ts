@@ -184,3 +184,26 @@ describe('resolveLighting', () => {
     expect(resolveLighting('dawn', 'clear', 'new').sunDir[0]).toBeGreaterThan(0);
   });
 });
+
+describe('arena.moon_pool (M7)', () => {
+  it('is registered with full formations, resolvable props and its drowned moon over water', async () => {
+    const { planArena } = await import('../../src/engine/battle/stage');
+    const arena = MANIFEST.arenas['arena.moon_pool'];
+    expect(arena?.biome).toBe('moon_pool');
+    expect(arena?.music).toBe('inheritance');
+    expect(arena?.allySlots).toHaveLength(FORMATION_SLOTS.allies);
+    expect(arena?.enemySlots).toHaveLength(FORMATION_SLOTS.enemies);
+    for (const p of arena?.props ?? []) expect(propDef(p.prop), p.prop).toBeDefined();
+    const { plan, origin } = planArena(arena!);
+    expect(plan.water.length).toBeGreaterThanOrEqual(30);
+    // The surface stands above the bed of its own tiles (a pit bank would sink it below them).
+    for (const w of plan.water) expect(w.surface).toBeGreaterThan(0);
+    const disc = arena!.moonDisc!;
+    const [x, z] = [disc.at[0] + origin.x, disc.at[1] + origin.z];
+    // The whole disc sits on water tiles, and the formations stand clear of the pool.
+    for (const [dx, dz] of [[0, 0], [disc.radius, 0], [-disc.radius, 0], [0, disc.radius], [0, -disc.radius]] as const)
+      expect(plan.water.some((w) => Math.floor(x + dx) === w.x && Math.floor(z + dz) === w.z)).toBe(true);
+    for (const [sx, , sz] of [...arena!.allySlots, ...arena!.enemySlots])
+      expect(plan.water.some((w) => Math.floor(sx + origin.x) === w.x && Math.floor(sz + origin.z) === w.z)).toBe(false);
+  });
+});

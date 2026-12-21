@@ -34,6 +34,7 @@ const ONE_OF_EACH: { readonly [K in Effect['kind']]: Extract<Effect, { kind: K }
   clue: { kind: 'clue', clue: 'clue.yue_ballad' },
   quest_stage: { kind: 'quest_stage', quest: 'quest.ledger_of_lies', stage: 'rumor' },
   learn_manual: { kind: 'learn_manual', manual: 'manual.azure_cloud_breathing', corrupted: false },
+  learn_technique: { kind: 'learn_technique', technique: 'tech.reflected_moon_counter' },
   manual_cells: { kind: 'manual_cells', manual: 'manual.outer_sect_sword', cells: [3, 1, 1] },
   reveal_flaw: { kind: 'reveal_flaw', item: 'ii.1', flaw: 'heavy_metal' },
   breakthrough: { kind: 'breakthrough' },
@@ -85,6 +86,7 @@ describe('applyEffects: every variant, zero mutation', () => {
       'tech.pommel_seal',
       'tech.steady_heart',
       'tech.cloud_drift_step',
+      'tech.reflected_moon_counter',
     ]);
     expect(run.character.fateTags).toEqual(['fate.whistleblower']);
     expect(run.world.knowledge).toContain('know.azure_cloud_inversion');
