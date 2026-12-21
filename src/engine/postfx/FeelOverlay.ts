@@ -4,12 +4,14 @@
  * pass that draws
  *
  * - the setback overlay: a chromatic split growing toward the screen's edges
- *   and faint ink veins creeping in from them (ridged value noise, so no
- *   texture), from Qi Deviation 2 or Heart Demon 3;
+ *   and faint ink veins creeping in from them (contour lines of a warped value
+ *   noise, so no texture; they only darken), from Qi Deviation 2 or Heart
+ *   Demon 3;
  * - the Breakthrough Flourish: a radial bloom burst and three jade Qi rings.
  *
  * It samples its input at offset UVs (the split), so it is a convolution
- * effect in a pass of its own. It stays mounted; with nothing to draw the
+ * effect, and `PostFX` gives it an EffectPass of its own (merged into the
+ * grade's pass, its input would be the ungraded frame). It stays mounted; with nothing to draw the
  * shader returns its input untouched. Uniforms are written every frame by
  * `PostFX` from `feel/flourish.ts`.
  */
@@ -37,17 +39,18 @@ float vnoise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
-// Ridged noise: thin, branching dark lines like ink seeping along paper fibres.
+// Ink veins: thin contour lines of a domain-warped value noise (where it
+// crosses one half), finer octaves fainter, like ink seeping along fibres.
 float veins(vec2 p) {
+  p += 0.6 * vec2(vnoise(p * 0.7), vnoise(p * 0.7 + 5.2));
   float v = 0.0;
-  float a = 0.6;
-  for (int i = 0; i < 4; i++) {
-    float n = 1.0 - abs(vnoise(p) * 2.0 - 1.0);
-    v += a * pow(n, 12.0);
-    p = p * 2.03 + vec2(17.1, 9.2);
-    a *= 0.55;
+  float a = 1.0;
+  for (int i = 0; i < 3; i++) {
+    v += a * (1.0 - smoothstep(0.0, 0.03, abs(vnoise(p) - 0.5)));
+    p = p * 2.1 + vec2(17.1, 9.2);
+    a *= 0.5;
   }
-  return v;
+  return min(v, 1.0);
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
@@ -62,15 +65,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec3 c = inputColor.rgb;
 
   if (uSplit > 0.0) {
-    vec2 off = (uv - 0.5) * edge * uSplit * 0.018;
+    vec2 off = (uv - 0.5) * edge * uSplit * 0.013;
     c.r = texture2D(inputBuffer, uv + off).r;
     c.b = texture2D(inputBuffer, uv - off).b;
   }
 
   if (uVeins > 0.0) {
-    vec2 p = vec2(d.x, d.y) * 5.5 + uSeed;
-    float ink = veins(p) * smoothstep(0.32, 0.9, r);
-    c = mix(c, vec3(0.07, 0.02, 0.035), clamp(ink * uVeins * 0.85, 0.0, 0.75));
+    vec2 p = vec2(d.x, d.y) * 4.0 + uSeed;
+    float ink = veins(p) * smoothstep(0.3, 0.85, r) * uVeins;
+    // Ink only ever darkens (a dark plum stain), so a black void stays black.
+    c = mix(c, c * vec3(0.16, 0.07, 0.1), clamp(ink * 0.85, 0.0, 0.8));
     // The edges darken a little with the veins, like a page soaking.
     c *= 1.0 - edge * uVeins * 0.18;
   }

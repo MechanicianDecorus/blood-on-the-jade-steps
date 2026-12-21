@@ -12,9 +12,11 @@
  * (a deviation from the docs/02 §5 order: it grades display values in 0–1,
  * where pre-tone-mapping HDR would clip). Quality presets drop depth of field,
  * grain and the LUT (engine/settings.ts); reduced motion drops the grain.
+ * The overlay runs in an EffectPass of its own (it reads neighbouring pixels
+ * of the finished, graded frame).
  * Battles pass a `lens`: the camera rig pulls its focus between shots.
  */
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   Bloom,
   BrightnessContrast,
@@ -29,6 +31,7 @@ import {
 } from '@react-three/postprocessing';
 import {
   BlendFunction,
+  EffectPass,
   LookupTexture,
   ToneMappingMode,
   type BloomEffect,
@@ -97,8 +100,12 @@ export function PostFX({ lighting, frozen, flash, lens, place, slot }: PostFXPro
   const hue = useRef<HueSaturationEffect>(null);
   const bc = useRef<BrightnessContrastEffect>(null);
   const dof = useRef<DepthOfFieldEffect>(null);
+  // The overlay samples its input at offset UVs, so it needs a pass of its own: merged
+  // into the grade's pass, its `inputBuffer` would be the ungraded HDR frame.
+  const camera = useThree((s) => s.camera);
   const overlay = useMemo(() => new FeelOverlayEffect(), []);
-  useEffect(() => () => overlay.dispose(), [overlay]);
+  const overlayPass = useMemo(() => new EffectPass(camera, overlay), [camera, overlay]);
+  useEffect(() => () => overlayPass.dispose(), [overlayPass]);
   // A scene that unmounts mid-flourish must not leave the world slowed.
   useEffect(() => () => setTimeScale(1), []);
   const lut = useGradedLut(place, slot, frozen);
@@ -163,7 +170,7 @@ export function PostFX({ lighting, frozen, flash, lens, place, slot }: PostFXPro
       {profile.lut ? <LUT lut={lut.texture} /> : <></>}
       <Vignette offset={0.3} darkness={0.45} />
       {grain ? <Noise opacity={0.04} blendFunction={BlendFunction.OVERLAY} /> : <></>}
-      <primitive object={overlay} />
+      <primitive object={overlayPass} />
     </EffectComposer>
   );
 }

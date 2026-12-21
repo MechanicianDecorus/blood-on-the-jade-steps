@@ -48,7 +48,8 @@
  *                     and audio.graph() (volumes, mute, toxicity low-pass,
  *                     tinnitus, and the score: scene, tension, mode, bpm, phrases)
  *       settings()    the persisted settings (quality, volumes, mute, shake,
- *                     noFlashes, reducedMotion) and whether the modal is open
+ *                     noFlashes, reducedMotion), whether the modal is open and
+ *                     the engine's live feel scales (hit-stop, shake, flash…)
  *       dev only:   setAfflictions({ qiDeviation, heartDemon, toxicity, injury })
  *                   for the affliction soundscape and setback-overlay checks ·
  *                   flourish() plays the Breakthrough Flourish (screen only)
@@ -100,6 +101,7 @@ import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
 import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
 import { usePanelStore, type SectPanel } from './sect/panelStore.ts';
+import { currentFeelScales, type FeelScales } from '../engine/settings.ts';
 import type { SettingsState } from './settings/settingsState.ts';
 import { useSettingsStore } from './settings/settingsStore.ts';
 import { gameContent, gameStore, minigameDriver, useAppStore, type LastLife, type StampedEvent } from './store.ts';
@@ -159,7 +161,7 @@ export interface BojsDebugHook {
   scene(): SceneKind;
   readonly audio: AudioProbe;
   /** The persisted settings and whether the settings modal is open (M8). */
-  settings(): SettingsState & { readonly open: boolean };
+  settings(): SettingsState & { readonly open: boolean; readonly feel: FeelScales };
   /** Dev builds only: set the disciple's afflictions outright (M8). */
   setAfflictions?(afflictions: DevAfflictions): DevPatch;
   /** Dev builds only: play the Breakthrough Flourish on screen (no sim change). */
@@ -253,7 +255,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     renderInfo,
     scene: () => useAppStore.getState().scene,
     audio: Object.assign(() => audioStatus(), { nodes: () => audioEngine.nodes(), graph: audioGraph }),
-    settings: () => ({ ...useSettingsStore.getState().settings, open: useSettingsStore.getState().open }),
+    settings: () => ({ ...useSettingsStore.getState().settings, open: useSettingsStore.getState().open, feel: currentFeelScales() }),
     projectTile: (x, y, dx = 0.5, dz = 0.5) => {
       const run = gameStore.getState().run;
       const zone = gameContent.zones.find(selectPerceived(run)?.world.location.zone ?? 'zone.outer_courtyard');

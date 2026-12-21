@@ -37,7 +37,7 @@ function Slider(props: { readonly id: string; readonly label: string; readonly v
         data-testid={props.testId}
         onChange={(e) => props.onChange(Number(e.currentTarget.value) / 100)}
       />
-      <output htmlFor={props.id}>{pct}%</output>
+      <output htmlFor={props.id}>{props.disabled ? 'Off' : `${pct}%`}</output>
     </div>
   );
 }
