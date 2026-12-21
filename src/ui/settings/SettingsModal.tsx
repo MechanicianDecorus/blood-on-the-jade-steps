@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { QUALITY_PRESETS, type QualityPreset, type Volumes } from './settingsState.ts';
+import { useAppStore } from '../store.ts';
 import { useSettingsStore } from './settingsStore.ts';
 import styles from './SettingsModal.module.css';
 
@@ -67,6 +68,8 @@ export function SettingsModal() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const setOpen = useSettingsStore((s) => s.setOpen);
+  // The live mute (a session's ?mute=1 included), so the box agrees with the HUD's Sound button.
+  const muted = useAppStore((s) => s.muted);
   const id = useId();
   const close = useRef<HTMLButtonElement>(null);
 
@@ -124,7 +127,7 @@ export function SettingsModal() {
               onChange={(v) => update({ volume: { [k]: v } })}
             />
           ))}
-          <Toggle label="Mute" hint="Silence everything (the Sound button in the HUD does the same)" checked={settings.muted} testId="setting-muted" onChange={(muted) => update({ muted })} />
+          <Toggle label="Mute" hint="Silence everything (the Sound button in the HUD does the same)" checked={muted} testId="setting-muted" onChange={(muted) => update({ muted })} />
         </Section>
 
         <Section title="Accessibility">

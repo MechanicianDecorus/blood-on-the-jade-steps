@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { BattleCommand, CombatantId, DomainEvent } from '../../core/schema/index.ts';
 import { MANIFEST } from '../../engine/assets/manifest.ts';
+import { toggleMute } from '../settings/settingsStore.ts';
 import { gameStore, useAppStore } from '../store.ts';
 import styles from './BattleHud.module.css';
 import { CommandPanel } from './CommandPanel.tsx';
@@ -43,7 +44,6 @@ export function BattleHud({ stage }: { stage: BattleStageView }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [target, setTarget] = useState<CombatantId | null>(null);
   const muted = useAppStore((s) => s.muted);
-  const setMuted = useAppStore((s) => s.setMuted);
   const toast = useAppStore((s) => s.toast);
   useEffect(() => {
     if (!toast) return;
@@ -71,7 +71,7 @@ export function BattleHud({ stage }: { stage: BattleStageView }) {
           {where ? <span className={styles.plaqueWhere}>{where}</span> : null}
         </div>
         <Timeline battle={battle} preview={preview} />
-        <button type="button" className={styles.sound} onClick={() => setMuted(!muted)} aria-pressed={!muted} data-testid="battle-sound">
+        <button type="button" className={styles.sound} onClick={toggleMute} aria-pressed={!muted} data-testid="battle-sound">
           {muted ? 'Sound off' : 'Sound on'}
         </button>
       </header>

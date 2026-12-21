@@ -3,7 +3,8 @@
  * Keyboard free roam (docs/08 M2): WASD/arrows step (a held key repeats every
  * STEP_REPEAT_MS, the length of the engine's step tween; the most recently
  * pressed held key wins), `E`/`Space` examines the faced or nearest
- * interactable, `M` toggles sound. Every action goes through `dispatch`.
+ * interactable, `M` toggles sound (the persisted mute, M8). Every action goes
+ * through `dispatch`.
  */
 import { useEffect } from 'react';
 import { DIRECTION_DELTAS } from '../core/world/zones.ts';
@@ -11,6 +12,7 @@ import type { Facing, NpcId, TilePos } from '../core/schema/primitives.ts';
 import { usePanelStore } from './sect/panelStore.ts';
 import { selectPerceived } from './bridge/selectors.ts';
 import { STEP_REPEAT_MS, examineTarget, isExamineKey, keyDirection } from './controls.ts';
+import { toggleMute } from './settings/settingsStore.ts';
 import { gameContent, gameStore, useAppStore } from './store.ts';
 
 /** An NPC on the faced tile, else one standing right beside the disciple. */
@@ -88,10 +90,7 @@ export function useDioramaControls(active: boolean): void {
         if (!e.repeat) examineAhead();
         return;
       }
-      if (e.key.toLowerCase() === 'm' && !e.repeat) {
-        const app = useAppStore.getState();
-        app.setMuted(!app.muted);
-      }
+      if (e.key.toLowerCase() === 'm' && !e.repeat) toggleMute();
     };
     const up = (e: KeyboardEvent) => {
       const dir = keyDirection(e.key);
