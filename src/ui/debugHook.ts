@@ -50,7 +50,8 @@
  *       settings()    the persisted settings (quality, volumes, mute, shake,
  *                     noFlashes, reducedMotion) and whether the modal is open
  *       dev only:   setAfflictions({ qiDeviation, heartDemon, toxicity, injury })
- *                   for the affliction soundscape and setback-overlay checks
+ *                   for the affliction soundscape and setback-overlay checks ·
+ *                   flourish() plays the Breakthrough Flourish (screen only)
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioGraph, AudioStatus } from '../audio/engine.ts';
@@ -88,6 +89,7 @@ import type {
   ZoneId,
 } from '../core/schema/index.ts';
 import { standPoint } from '../engine/diorama/plan.ts';
+import { requestFlourish } from '../engine/feel/stageFx.ts';
 import { fighterBoxes, hideFighters, type FighterBox } from '../engine/battle/probe.ts';
 import { projectWorld, renderInfo, type RenderInfo } from '../engine/renderInfo.tsx';
 import { audioEngine, audioGraph, audioStatus, type ScoreDiagnostics } from './audio.ts';
@@ -160,6 +162,8 @@ export interface BojsDebugHook {
   settings(): SettingsState & { readonly open: boolean };
   /** Dev builds only: set the disciple's afflictions outright (M8). */
   setAfflictions?(afflictions: DevAfflictions): DevPatch;
+  /** Dev builds only: play the Breakthrough Flourish on screen (no sim change). */
+  flourish?(): void;
   /** `dx`, `dz` (0–1) pick a point within the tile; the centre by default. */
   projectTile(x: number, y: number, dx?: number, dz?: number): { x: number; y: number } | null;
   /** Dev builds only. */
@@ -275,6 +279,7 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     hook.grantClues = (clues) => gameStore.getState().devPatch((run) => devGrantClues(run, clues, gameContent));
     hook.setWeather = (day, weather) => gameStore.getState().devPatch((run) => devSetWeather(run, day, weather));
     hook.setAfflictions = (afflictions) => gameStore.getState().devPatch((run) => devSetAfflictions(run, afflictions, gameContent));
+    hook.flourish = requestFlourish;
     hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
     hook.hideFighters = (ids) => hideFighters(ids as readonly CombatantId[]);
     hook.startMinigame = (kind, tier = 1) => gameStore.getState().devPatch((run) => devStartMinigame(run, kind, tier, gameContent));

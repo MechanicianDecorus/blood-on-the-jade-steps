@@ -53,8 +53,10 @@ export interface FeelScales {
   readonly hitStop: number;
   /** Camera-shake multiplier (0 under reduced motion). */
   readonly shake: number;
-  /** Full-screen flash multiplier (lightning, backlash vignette, bloom burst): 0 under no-flashes. */
+  /** Full-screen flash multiplier (storm lightning, the breakthrough's bloom burst): 0 under no-flashes. */
   readonly flash: number;
+  /** The red backlash vignette: held to a dim glow (0.3) under no-flashes, never a strobe. */
+  readonly vignette: number;
   /** Film grain allowed. */
   readonly grain: boolean;
   /** Particle drift multiplier (petals, rain, motes): 0.2 under reduced motion. */
@@ -67,6 +69,8 @@ export interface FeelScales {
 
 /** The reduced-motion hit-stop scale: half length, never 0. */
 export const REDUCED_HIT_STOP = 0.5;
+/** The backlash vignette's ceiling under no-flashes. */
+export const NO_FLASH_VIGNETTE = 0.3;
 
 export function feelScales(s: EngineSettings): FeelScales {
   const rm = s.reducedMotion;
@@ -74,6 +78,7 @@ export function feelScales(s: EngineSettings): FeelScales {
     hitStop: rm ? REDUCED_HIT_STOP : 1,
     shake: rm ? 0 : Math.min(1, Math.max(0, s.shake)),
     flash: s.noFlashes ? 0 : 1,
+    vignette: s.noFlashes ? NO_FLASH_VIGNETTE : 1,
     grain: !rm && QUALITY_PROFILES[s.quality].filmGrain,
     particles: rm ? 0.2 : 1,
     pulse: !rm && !s.noFlashes,

@@ -30,7 +30,8 @@ import { WeatherParticles } from '../diorama/Weather.tsx';
 import { choreograph, choreographyLength, type ShotCue } from '../feel/beats.ts';
 import { createStageDirector, enqueueBeats, tickStage } from '../feel/director.ts';
 import { createSparkField, Sparks } from '../feel/Sparks.tsx';
-import { PostFX } from '../PostFX.tsx';
+import { PostFX } from '../postfx/PostFX.tsx';
+import { currentFeelScales } from '../settings.ts';
 import { BattleCamera, createLens } from './BattleCamera.tsx';
 import { Fighters } from './Fighters.tsx';
 import { Petals } from './Petals.tsx';
@@ -115,6 +116,9 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
 
   const origin = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
+    const scales = currentFeelScales();
+    director.scales.hitStop = scales.hitStop;
+    director.scales.vignette = scales.vignette;
     const t0 = director.clock.time;
     const fired = tickStage(director, frozen ? 0 : Math.min(delta, 0.1));
     for (const b of fired) {
@@ -151,7 +155,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
         focus={battle.combatants.find((c) => c.side === 'enemies' && !c.defeated)?.id ?? null}
       />
       <BattleOverlay container={overlayRoot} combatants={battle.combatants} active={battle.active} anchors={anchors} director={director} pops={pops} />
-      <PostFX lighting={lighting} frozen={frozen} flash={flash} lens={lens} />
+      <PostFX lighting={lighting} frozen={frozen} flash={flash} lens={lens} place={arena.id} slot={slot} />
     </group>
   );
 }

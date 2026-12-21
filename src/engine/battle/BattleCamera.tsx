@@ -16,6 +16,7 @@ import type { ArenaDef, CameraShot } from '../assets/schema.ts';
 import type { ShotCue } from '../feel/beats.ts';
 import type { StageDirector } from '../feel/director.ts';
 import { shake } from '../feel/trauma.ts';
+import { currentFeelScales } from '../settings.ts';
 import type { ArenaPlan, StagedActor } from './stage.ts';
 import { toStage } from './stage.ts';
 
@@ -105,7 +106,10 @@ export function BattleCamera({ arena, plan, actors, director, lens, frozen, shot
       camera.fov = L.fov;
       camera.updateProjectionMatrix();
     }
-    const s = shake(director.trauma, now);
+    // Screen-shake scale (settings; 0 under reduced motion) scales the shake, not the trauma.
+    const amount = currentFeelScales().shake;
+    const raw = shake(director.trauma, now);
+    const s = { x: raw.x * amount, y: raw.y * amount, roll: raw.roll * amount };
     if (s.x !== 0 || s.y !== 0) {
       tmp.fwd.subVectors(L.target, L.position).normalize();
       tmp.right.crossVectors(tmp.fwd, camera.up).normalize();

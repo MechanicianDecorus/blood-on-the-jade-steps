@@ -17,6 +17,7 @@
  *    (engine/diorama/moonPool.ts places it). The moon_pool arena shows a giant one.
  */
 import { useFrame, useThree } from '@react-three/fiber';
+import { scaled } from '../feel/stageFx.ts';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { MoonDisc } from './moonPool.ts';
@@ -187,10 +188,9 @@ export function Water({ plan, uniforms, frozen, moon = null }: { plan: DioramaPl
     const u = (mesh.material as THREE.ShaderMaterial).uniforms['uMoonPool'];
     if (u) (u.value as THREE.Vector4).set(moon?.x ?? 0, moon?.z ?? 0, moon?.radius ?? 0, moon ? moon.bite : 0);
     invalidate();
-    ((window as unknown as { __dbgW: unknown[] }).__dbgW ??= []).push(mesh);
   }, [mesh, moon, invalidate]);
   useFrame((_, delta) => {
-    if (!frozen) uniforms.uTime.value += delta;
+    if (!frozen) uniforms.uTime.value += scaled(delta);
   });
   return plan.water.length > 0 ? <primitive object={mesh} /> : null;
 }
