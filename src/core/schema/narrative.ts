@@ -18,6 +18,7 @@ import type {
   ManualId,
   NpcId,
   OriginId,
+  QiyuId,
   QuestId,
   ScrutinyDomain,
   Skill,
@@ -136,7 +137,9 @@ export type KnowledgeKind =
   | 'ambush_tell'
   | 'passphrase'
   | 'scripture_pattern'
-  | 'clue_memory';
+  | 'clue_memory'
+  /** What the body remembers of a past life (the Jade Steps' hold, docs/06 §8.4). */
+  | 'body_memory';
 
 export interface KnowledgeDef {
   readonly id: KnowledgeId;
@@ -150,6 +153,8 @@ export interface KnowledgeDef {
   };
   readonly manual?: ManualId;
   readonly prefilledCells?: number;
+  /** Ascent steps a remembered climb holds at the Assessment (Steps Remembered, docs/06 §8.4). */
+  readonly holdBonus?: number;
 }
 
 export type EchoGrant =
@@ -157,7 +162,9 @@ export type EchoGrant =
   | { readonly kind: 'root'; readonly root: SpiritRootId }
   | { readonly kind: 'trait'; readonly trait: TraitId }
   | { readonly kind: 'heirloom'; readonly item: ItemId }
-  | { readonly kind: 'knowledge'; readonly knowledge: KnowledgeId };
+  | { readonly kind: 'knowledge'; readonly knowledge: KnowledgeId }
+  /** Every memorable clue of a Qiyu, known from Day 1 (Moon Inheritor, docs/06 §8.4). */
+  | { readonly kind: 'clues'; readonly qiyu: QiyuId };
 
 /**
  * 'unlock' echoes apply permanently to the profile (new creation options).

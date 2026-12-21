@@ -150,6 +150,29 @@
   outline: none;
 }
 
+/* M7: the Wheel from the title */
+.wheelLink {
+  display: block;
+  pointer-events: auto;
+  margin: 0.7rem auto 0;
+  padding: 0.3rem 1rem;
+  background: transparent;
+  color: #e6dcc2;
+  border: 0;
+  border-bottom: 1px solid rgb(201 162 74 / 55%);
+  font: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+
+.wheelLink:hover,
+.wheelLink:focus-visible {
+  color: #f1d98c;
+  outline: none;
+}
+
 /* M2: free-roam HUD */
 .plaque {
   position: absolute;

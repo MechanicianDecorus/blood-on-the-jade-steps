@@ -10,11 +10,16 @@
  *  - shoreline foam from a baked shore-distance texture (plan.shore). The docs
  *    proposed the composer's depth texture; a baked tile mask is exact on a
  *    grid world, costs no depth pre-pass, and stays stable under `freeze=1`;
- *  - `uTime` from the engine clock, pinned at 0 under `freeze=1`.
+ *  - `uTime` from the engine clock, pinned at 0 under `freeze=1`;
+ *  - the drowned moon (M7): on an active night, a pixel disc on the
+ *    Moon-Drinking Pool, offset from its middle and mirrored (its bite on the
+ *    wrong side), with a stepped halo and a texel-wobble from the ripples
+ *    (engine/diorama/moonPool.ts places it). The moon_pool arena shows a giant one.
  */
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import type { MoonDisc } from './moonPool.ts';
 import type { DioramaPlan } from './plan.ts';
 import { TILE } from './terrainArt.ts';
 
@@ -43,6 +48,8 @@ uniform vec3 uShallow;
 uniform vec3 uFoam;
 uniform sampler2D uShore;
 uniform vec2 uMapSize;
+uniform vec4 uMoonPool; // x, z, radius, bite side (0 = no disc)
+uniform vec3 uMoonColor;
 varying vec3 vWorld;
 
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -81,7 +88,22 @@ void main() {
   float foam = step(shore, band) * step(0.5, shore);
   col = mix(col, uFoam * (uAmbient + uSunColor * 0.6), foam * 0.85);
 
-  gl_FragColor = vec4(col, mix(0.78, 0.55, shallow) + foam * 0.2);
+  // The drowned moon: a quantised disc, offset and mirrored, trembling a texel with the ripples.
+  float moonA = 0.0;
+  if (uMoonPool.w != 0.0) {
+    vec2 d = px - uMoonPool.xy;
+    d.x += floor((h - 0.5) * 2.0 + 0.5) / 16.0;
+    float r = uMoonPool.z;
+    float disc = step(length(d), r);
+    float bite = step(length(d - vec2(uMoonPool.w * r * 0.55, -r * 0.12)), r * 0.78);
+    float lit = disc * (1.0 - bite * 0.82);
+    float halo = step(length(d), r * 1.7) * (1.0 - disc) * 0.22 + step(length(d), r * 2.4) * (1.0 - step(length(d), r * 1.7)) * 0.08;
+    col = mix(col, uMoonColor, lit * 0.92);
+    col += uMoonColor * halo;
+    moonA = lit * 0.3 + halo;
+  }
+
+  gl_FragColor = vec4(col, mix(0.78, 0.55, shallow) + foam * 0.2 + moonA);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -125,7 +147,7 @@ function shoreTexture(plan: DioramaPlan): THREE.DataTexture {
   return tex;
 }
 
-export function Water({ plan, uniforms, frozen }: { plan: DioramaPlan; uniforms: WaterUniforms; frozen: boolean }) {
+export function Water({ plan, uniforms, frozen, moon = null }: { plan: DioramaPlan; uniforms: WaterUniforms; frozen: boolean; moon?: MoonDisc | null }) {
   const mesh = useMemo(() => {
     const shore = shoreTexture(plan);
     const material = new THREE.ShaderMaterial({
@@ -142,6 +164,8 @@ export function Water({ plan, uniforms, frozen }: { plan: DioramaPlan; uniforms:
         uFoam: { value: new THREE.Color('#e6efe8') },
         uShore: { value: shore },
         uMapSize: { value: new THREE.Vector2(plan.width * TILE, plan.depth * TILE) },
+        uMoonPool: { value: new THREE.Vector4(0, 0, 0, 0) },
+        uMoonColor: { value: new THREE.Color('#f4ecd2') },
       },
     });
     const m = new THREE.Mesh(waterGeometry(plan), material);
@@ -157,6 +181,14 @@ export function Water({ plan, uniforms, frozen }: { plan: DioramaPlan; uniforms:
     },
     [mesh],
   );
+  // Frozen pages draw on demand: a moved disc asks for a frame of its own.
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const u = (mesh.material as THREE.ShaderMaterial).uniforms['uMoonPool'];
+    if (u) (u.value as THREE.Vector4).set(moon?.x ?? 0, moon?.z ?? 0, moon?.radius ?? 0, moon ? moon.bite : 0);
+    invalidate();
+    ((window as unknown as { __dbgW: unknown[] }).__dbgW ??= []).push(mesh);
+  }, [mesh, moon, invalidate]);
   useFrame((_, delta) => {
     if (!frozen) uniforms.uTime.value += delta;
   });

@@ -23,6 +23,9 @@ export { evaluateCondition } from './rules/conditions.ts';
 export { applyModifiers, collectModifiers, factionRank, modified } from './rules/modifiers.ts';
 export { applyEffects, type EffectsResult } from './rules/effects.ts';
 export { createMeta } from './meta/profile.ts';
+export { concludeRun, summarize, type Conclusion } from './samsara/conclude.ts';
+export { earnedEchoes } from './samsara/triggers.ts';
+export { epitaph } from './samsara/epitaph.ts';
 export { NAME_MAX_LENGTH, attributePointsLeft, isUnlocked, traitPointsLeft, unlockHint, validateCreation } from './character/creation.ts';
 export { createRun, type CreateRunResult } from './run/createRun.ts';
 export { reduce, type ReduceResult } from './run/reduce.ts';
@@ -154,5 +157,7 @@ export { ASCENT_TIER, LEDGER_BUYER, STEWARDRY_EXPOSED } from './narrative/assess
  * appraisal, NPC presence, talk/eavesdrop/accuse, perceived evidence).
  * 0.7.0: M6 the cRPG layer (creation helpers, dialogue `choose`/`end_dialogue`,
  * the journal and factions, `advance_assessment` and the Day 30 verdict).
+ * 0.8.0: M7 Qiyu and Samsara (`commit_qiyu`, `choose_inheritance`, the
+ * perceived trial, `concludeRun` / `earnedEchoes` / `epitaph`, save schema v5).
  */
-export const CORE_API_VERSION = '0.7.0';
+export const CORE_API_VERSION = '0.8.0';

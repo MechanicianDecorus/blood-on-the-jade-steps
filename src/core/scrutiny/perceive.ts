@@ -12,7 +12,8 @@
  *   ManualProgress / techniques   → no `corrupted` flag (corruption is a flaw)
  *   world.traces (as `evidence`), present, merchants → perceiveWorld.ts (found/sensed traces,
  *                                   NPCs in this zone, wares as perceived items)
- *   world.sabotage, bribes        → never; qiyu: no dormant ones
+ *   world.sabotage, bribes        → never; qiyu: no dormant ones; `spots`: open Qiyu
+ *                                   spots in this zone (the disciple's own clues opened them)
  *   pending minigame seed         → never; an expedition shows its node KINDS
  *                                   (docs/03 §8.1), never outcomes; rng → never
  *   stats.timesDeceived           → null until the run ends (it would tell a
@@ -25,6 +26,7 @@
  *                                   (never the forged total or entry count)
  */
 import { moonPhaseOf } from '../calendar/time.ts';
+import { openSpots, type PerceivedQiyuSpot } from '../qiyu/trigger.ts';
 import { deriveCharacterStats, type DerivedStats } from '../character/derive.ts';
 import { cloneJson as copy } from '../util/json.ts';
 import { perceiveBattle, type PerceivedBattle } from './perceiveBattle.ts';
@@ -144,6 +146,8 @@ export interface PerceivedRun {
     /** Told verdicts of the disciple's looks at sites, traces and rivals' weapons. */
     readonly looks: Readonly<Record<string, { readonly slot: number; readonly verdict: 'genuine' | 'suspicious' | 'flawed' }>>;
     readonly qiyu: Readonly<Record<string, string>>;
+    /** Qiyu spots open in this zone now (the window is open and the disciple knows enough; M7). */
+    readonly spots: readonly PerceivedQiyuSpot[];
   };
   readonly pending: PerceivedPending | null;
   readonly inBattle: boolean;
@@ -273,6 +277,7 @@ export function perceiveRun(run: RunSaveState, content: ContentDB): PerceivedRun
       markets: perceiveMarkets(run, content, perceiveItem),
       looks: perceiveLooks(run),
       qiyu: Object.fromEntries(Object.entries(run.world.qiyu).filter(([, s]) => s !== 'dormant')),
+      spots: openSpots(run, content),
     },
     pending: perceivePending(run),
     inBattle: run.battle !== null,

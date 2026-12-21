@@ -15,6 +15,7 @@ import type {
   CounterOutcome,
   ElementTag,
   IntentDef,
+  RelicCounterRider,
   StatusId,
   TargetRule,
 } from '../schema/index.ts';
@@ -258,6 +259,15 @@ function neutralBlow(env: CombatEnv, attacker: CombatantState, defender: Combata
   return { damage: hit.neutral, element: dmg.element };
 }
 
+/** A worn relic answers the counter (the Moon-Drinking Scabbard): Qi back, and the first listed affliction washed off. */
+function relicAnswers(battle: BattleState, defender: CombatantState, rider: RelicCounterRider): void {
+  const before = defender.qi;
+  defender.qi = Math.min(defender.stats.maxQi, defender.qi + rider.restoreQi);
+  const washed = defender.statuses.find((s) => rider.cleanseOne.includes(s.status));
+  if (washed) defender.statuses = defender.statuses.filter((s) => s !== washed);
+  if (defender.qi > before || washed) log(battle, `The scabbard drinks the blow: ${defender.name} draws Qi back${washed ? ` and sheds ${washed.status}` : ''}.`);
+}
+
 /** Fires the defender's Counter-Art (if slotted and affordable) or its stance's base counter. */
 export function fireCounter(battle: BattleState, env: CombatEnv, defender: CombatantState, attacker: CombatantState, intent: IntentDef): void {
   const stance = defender.stance;
@@ -281,6 +291,7 @@ export function fireCounter(battle: BattleState, env: CombatEnv, defender: Comba
   applyEffects(battle, env, { user: defender, targets: [attacker], rule: 'single_enemy', outcome: null, technique: art !== undefined && affordable === true, counter: true, powerMult: 1, blow: neutralBlow(env, attacker, defender, intent) }, effects);
   const push = defender.kit?.weaponKind ? WEAPON_RIDERS[defender.kit.weaponKind].guardCounterDelay : undefined;
   if (push && stance === 'guard') shiftTimeline(battle, attacker, push);
+  for (const rider of defender.kit?.counterRiders ?? []) if (rider.stance === stance) relicAnswers(battle, defender, rider);
   const ally = allyReaction(battle, env, defender.side, defender, (b, self) => b.onAllyCountered?.(battle, self, defender, attacker));
   if (ally) applyHasten(battle, ally.self, ally.reaction);
 }

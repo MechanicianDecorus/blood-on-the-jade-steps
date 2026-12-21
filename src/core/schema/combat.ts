@@ -5,6 +5,7 @@
  * MVP content is solo; every structure is N-vs-M. Spec: docs/05 + docs/07 §5.
  */
 import type { StanceLoadout } from './character.ts';
+import type { RelicCounterRider } from './items.ts';
 import type { AfflictionCombatRule } from './cultivation.ts';
 import type { HiddenFlaw } from './items.ts';
 import type {
@@ -117,6 +118,8 @@ export interface TechniqueDef {
   readonly answers?: readonly IntentClass[];
   /** Passives: modifiers active while slotted. */
   readonly modifiers?: readonly Modifier[];
+  /** Passives: modifiers that also hold outside battle while slotted in any stance (Still Water Heart). */
+  readonly outOfCombat?: readonly Modifier[];
   /** Applied instead of `effects` on a backlash roll when learned from a tampered manual. */
   readonly corruption?: { readonly backlashChance: Ratio; readonly effects: readonly CombatEffect[] };
   readonly description: string;
@@ -278,6 +281,10 @@ export interface CombatKit {
   rootAffinity: number;
   offAffinity: number;
   weaknessMult: number;
+  /** Equipped relics that answer a counter (since M7; absent = none). */
+  counterRiders?: RelicCounterRider[];
+  /** Added to the flee chance (the lucky copper; since M7; absent = 0). */
+  fleeBonus?: number;
 }
 
 export interface CombatantState {

@@ -10,10 +10,10 @@ gained.
 
 ## Status
 
-**Milestone 0 (scaffold and contracts) is complete.** Typed schemas, deterministic PRNG, the counter
-matrix and data registries, a TAPA pixel-art rasteriser, the HD-2D diorama preview, the full design
-suite, and a green test gate are in place. Next is **M1: headless run skeleton**. See
-[docs/08](docs/08-implementation-roadmap.md).
+**Milestones 0–7 are complete.** A whole month plays from creation to the Day 30 Assessment: the eight
+zones of the sect, rivals who scheme, five minigames, stance-and-telegraph battles, dialogue, quests and
+factions, the Drowned Moon's Inheritance, and the Wheel of Samsara between lives. Next is **M8: Audio &
+Feel**. See [docs/08](docs/08-implementation-roadmap.md) and [docs/README §8](docs/README.md#8-status).
 
 ## Quick start
 

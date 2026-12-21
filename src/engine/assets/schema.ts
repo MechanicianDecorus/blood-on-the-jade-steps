@@ -142,6 +142,8 @@ export interface ArenaDef {
   readonly tints?: Readonly<Partial<Record<TerrainKind, Hex>>>;
   /** Something drifting over the stage in one Points draw (falling petals). */
   readonly drift?: 'petals';
+  /** A drowned moon on the stage's water (moon_pool): centred world x/z and radius (docs/02 §3.5). */
+  readonly moonDisc?: { readonly at: readonly [number, number]; readonly radius: number };
   readonly music: 'spar' | 'danger' | 'boss' | 'inheritance';
 }
 

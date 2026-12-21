@@ -129,16 +129,18 @@ describe('Counter-Arts and affliction rules on the outcome', () => {
     expect(resolveOutcome(content, h, 'feint').outcome).toBe('exposed');
   });
 
-  it('the forbidden reflected-moon art alone turns exposed into mitigate', () => {
-    const forbidden: TechniqueDef = {
-      ...content.techniques.get('tech.iron_brace_riposte'),
-      id: 'tech.reflected_moon_counter',
-      tags: ['forbidden'],
-      answers: ['feint'],
-    };
-    const db: ContentDB = { ...content, techniques: createRegistry('techniques', [...content.techniques.all, forbidden]) };
+  it('the forbidden reflected-moon art alone turns exposed into mitigate, and never makes a counter', () => {
+    const forbidden = content.techniques.get('tech.reflected_moon_counter');
+    expect(forbidden.tags).toContain('forbidden');
     const h = withArt(forbidden.id);
-    expect(resolveOutcome(db, h, 'feint')).toEqual({ outcome: 'mitigate', forbidden: true });
+    expect(resolveOutcome(content, h, 'feint')).toEqual({ outcome: 'mitigate', forbidden: true }); // guard is exposed to feints
+    expect(resolveOutcome(content, h, 'heavy')).toEqual({ outcome: 'counter', forbidden: false }); // the stance's own counter
+    expect(resolveOutcome(content, h, 'qi')).toEqual({ outcome: 'mitigate', forbidden: false }); // no upgrade
+    expect(resolveOutcome(content, h, 'strike')).toEqual({ outcome: 'mitigate', forbidden: false });
+    // A forged copy that is not tagged forbidden is an ordinary art: it cannot touch an exposed read.
+    const plain: TechniqueDef = { ...forbidden, id: 'tech.plain_moon', tags: [] };
+    const db: ContentDB = { ...content, techniques: createRegistry('techniques', [...content.techniques.all, plain]) };
+    expect(resolveOutcome(db, withArt(plain.id), 'feint').outcome).toBe('exposed');
   });
 
   it('two fractured arm/leg meridians downgrade counters to mitigate', () => {

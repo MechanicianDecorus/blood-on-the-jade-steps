@@ -17,7 +17,9 @@
  * runs, only `battle` commands and `abandon_run` (core/run/battle.ts). Since M6
  * a conversation is modal too (`choose`, `end_dialogue`, `abandon_run`), and
  * Day 30 belongs to the Assessment: `advance_assessment`, the activities it
- * opens, and preparing one's kit (equip, slot_technique, use_item).
+ * opens, and preparing one's kit (equip, slot_technique, use_item). Since M7,
+ * `commit_qiyu` kneels at a found Qiyu and `choose_inheritance` takes its reward
+ * (core/qiyu/inheritance.ts).
  */
 import { advanceAssessment } from '../narrative/assessment.ts';
 import { choose, endDialogue } from '../narrative/dialogue.ts';
@@ -32,6 +34,7 @@ import { battleCommand } from './battle.ts';
 import { equip, interact, slotTechnique, step, useItem } from './freeActions.ts';
 import { autoResolveMinigame, resolveMinigame } from './minigames.ts';
 import { endSlot } from './pipeline.ts';
+import { chooseInheritance, commitQiyu } from '../qiyu/inheritance.ts';
 import { accuse } from '../rivals/accuse.ts';
 import { requestAppraisal } from '../scrutiny/appraise.ts';
 import { scrutinize } from '../scrutiny/scrutinize.ts';
@@ -54,10 +57,6 @@ export interface ReduceResult {
   readonly run: RunSaveState;
   readonly events: readonly DomainEvent[];
 }
-
-const NOT_YET: Readonly<Partial<Record<GameCommand['type'], string>>> = {
-  choose_inheritance: 'the Inheritance arrives with M7',
-};
 
 const RESOLVING: ReadonlySet<GameCommand['type']> = new Set([
   'auto_resolve_minigame',
@@ -122,8 +121,10 @@ function route(draft: RunSaveState, cmd: GameCommand, ctx: EffectContext): strin
       return buy(draft, ctx, cmd.merchant, cmd.index);
     case 'sell':
       return sell(draft, ctx, cmd.merchant, cmd.item);
+    case 'commit_qiyu':
+      return commitQiyu(draft, ctx, cmd.qiyu);
     case 'choose_inheritance':
-      return NOT_YET[cmd.type] ?? 'not available yet';
+      return chooseInheritance(draft, ctx, cmd.reward);
     default: {
       const unknown: never = cmd;
       return `unknown command ${JSON.stringify((unknown as { type?: unknown })?.type ?? null)}`;

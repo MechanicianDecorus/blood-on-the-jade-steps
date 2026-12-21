@@ -392,7 +392,7 @@
   judges behind the turn-order bar; the jade tint, which read olive.
 - Not yet: the Drowned Moon and the Inheritance Trial, Samsara's echo choice at run end (M7).
 
-### M7 — Qiyu & Samsara
+### M7 — Qiyu & Samsara ✅
 **Goal:** the Drowned Moon and the Wheel.
 - Clue sources, pool trigger, Inheritance Trial sim + UI, `arena.moon_pool`, the three rewards.
 - `concludeRun`, echo triggers, burden, meta persistence, the Wheel screen. 12 echoes.
@@ -403,6 +403,74 @@
 - No-stat-bloat test passes.
 - Meta history cap holds.
 - A two-life Playwright flow: die → Wheel → new run shows the unlock.
+
+**Delivered (M7 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `qiyu/` `trigger` (the pool at `obj.moon_drinking_pool`: Days 14–16, Night, clear or mist, the Qiyu dormant, the Lament or the Marginalia plus one more clue; found by stepping onto or examining the spot, and the Glimpse is earned on finding), `trial` (the Mirror of the Drowned Moon: a pure 60 Hz sim of 7 strokes, a 40-tick show, an 18-tick window, doubles from stroke 5; left and right swap, up and down stay; moonlight drains every tick and a mistake clouds it; graded S/A/F), `inheritance` (`commit_qiyu` spends the Night and pends the trial; `choose_inheritance` grants one of three gifts); `samsara/` `deeds` (hidden deeds recorded where they happen: a storm breakthrough, cinnabar, the Azure errata, a toxic or ambush death), `triggers` (all 12 echoes), `epitaph`, `conclude` (`concludeRun`, the only function that reads both a run and meta; idempotent by run id; history capped at 50); `createRun` carries at most 3 echoes, adds max(0, Σburden − 1) to Heart Demon, copies knowledge, prefilled lattice cells and remembered clues, and allows one heirloom of at most Low-Spirit; combat `outOfCombat`, relic `counterRiders` and `fleeBonus`; the Reflected Moon's resolution; the `learn_technique` effect; save schema v5 (`deeds`, `stats.sparsWon`) with migration; `devGrantClues`, `devSetWeather`; `CORE_API_VERSION` 0.8.0 |
+| Data | `qiyu.ts` (the Drowned Moon and its five clues: Bai's lament, the Pavilion marginalia, the stele rubbing, the silver scale and Rong's ballad, each wired where it is found), `inheritance.ts` (the Drowned Moon Canon with Moon-Sinking Palm, Tide-Reversal Guard and Still Water Heart; the Moon-Drinking Scabbard; the Reflected Moon Counter), `heirlooms.ts` (Ren Jiu's Lucky Copper, Kuang's Practice Blade), `echoes.ts` (12: 7 unlocks, 5 memories with burdens), the echoes' knowledge and traits; the pending ledger is empty (4 → 0) |
+| Engine | `diorama/moonPool.ts` (the pool at the ninth landing on active nights; the water shader's `uMoonPool` lays a mirrored moon disc in it); `arena.moon_pool` (`assets/arenaMoonPool.ts`: still water behind a flagstone lip, the giant drowned moon, its own establishing and command shots); `Water` redraws a frozen page when the uniform changes |
+| UI | `qiyu/` `QiyuPrompt` ("Kneel at the pool ⧗"), `InheritanceTrialView` (an SVG pool with the moonlight bar, the reflection's strokes, the mirror hint, the ballad's preview and doubles), `InheritanceAltar` (three gifts; one is taken); `meta/` `WheelView` + `Constellation` (this life's epitaph and the echoes it woke, earlier lives, karma, and a 12-star constellation with silhouettes and hints), reached from the Title, the HUD at a life's end, the verdict scroll and the run panel; creation Step 5 (carry up to 3 echoes with a live Burden → Heart Demon readout; choose one heirloom); the store concludes a life once, saves meta and clears the run save; `?scene=wheel` and dev `?arena=`; debug hook `meta()`, `lastLife()`, dev `grantClues()` and `setWeather()`; an inline favicon |
+| Tools | the `perfect` minigame player answers the trial; `run-sim --seeds` concludes every life into one profile and prints the echoes woken and the karma |
+| Tests | `core/qiyu/` `trigger` (every window edge), `trial` (exact pass/fail boundaries, each clue bonus, the mirror rule), `rewards`; `core/samsara/` `triggers` (all 12), `bloat` (the No-Stat-Bloat Invariant), `conclude` (the history cap, idempotence, merges), `bridge` (only `concludeRun` reads both); the burden formula and the carry cap in `creation`; the store's conclusion; the ledger at 0; `engine/moonPool`; water above its own bed; `tests/e2e/samsara.spec.ts` |
+
+![Night 15: the pool found; a double stroke; Flawless; the Inheritance Altar](./media/m7/pool-and-trial.jpg)
+
+![The Wheel after the Glimpse and after the Inheritance; Life 2 on the Frost Root; carrying Moon Inheritor at creation](./media/m7/wheel-and-creation.jpg)
+
+![arena.moon_pool at night: the establishing and command shots](./media/m7/arena-moon-pool.jpg)
+
+**M7 notes:**
+- Gate results at close: `npm run verify` green (82 Vitest files, 907 tests; both typechecks; 20 doc mirrors in
+  sync); `npm run test:e2e` 47/47 (`samsara.spec.ts` 3/3).
+- The sweep: the three 1,000-seed fleets still run creation through the Assessment with zero invariant errors.
+  Over 300 seeds per bot (`run-sim --seeds 300`, `sim-0000…0299`), every life concluded into one profile:
+  - cautious: 227 promoted, 73 missed the cutoff; woke Steps Remembered 300, Heaven-Struck 46, Ledger Sight 43,
+    Cold Eyes 16; karma 43 virtuous, 16 ruthless;
+  - greedy: 139 promoted, 130 killed, 17 missed, 11 crippled, 3 expelled; woke Cinnabar Memory 206, Ambush Scars 130,
+    Cold Eyes 43, Heaven-Struck 34, Steps Remembered 28, Rat's Friend 18, Ledger Sight 10; karma 10, 102;
+  - random: 175 killed, 77 crippled, 38 missed, 10 abandoned; woke Ambush Scars 115, Cold Eyes 6, Cinnabar Memory 2,
+    Rat's Friend 1; karma 0, 7.
+  - No bot hunts clues, so none finds the pool; the Drowned Moon is covered by the core tests and the e2e flow.
+  - For M9: every cautious life reaches step 99 and wakes Steps Remembered. That is the docs/06 trigger as
+    written, but it makes the memory near-free.
+- Rival bands unchanged (`node tools/balance.ts`): passive cutoff median 1,294 (p10 1,203, p90 1,387), 99.6 % in
+  band; contender median 1,292, 98.7 %, targeted in 100 % of contending seeds.
+- Golden replays re-recorded once, with the same commands (750, 16 and 382): save schema v5 adds `deeds` and
+  `stats.sparsWon` to the hashed state.
+- Draw budget: the Mountain Gate with the pool at night draws about 50 calls and 12,551 triangles;
+  `arena.moon_pool` draws 50 calls and 8,190 (budgets 150 and 120,000).
+- Decisions, kept deliberately:
+  - Tide-Reversal Guard answers only `qi`. Iron Deflect already counters `heavy`, and an art never answers a
+    class its stance counters (docs/05 §4.3).
+  - The Reflected Moon Counter never makes a counter. It turns an exposed read into mitigation and reflects half
+    the blow, and each time it fires there is a 20 % chance of Heart Demon +1.
+  - The trial pends as a tier-1 `cultivate` session, with 48 ticks of settling water between strokes.
+  - The Lucky Copper adds +0.12 to flee, which a Low-Spirit relic scales to +15 %.
+  - Old Sweeper Bai's lament comes from talking to him at Dawn; eavesdropping on him no longer gives it.
+    Auntie Rong's overheard line is now the ballad; the silver scale is Lame Feng's to sell.
+  - Deeds are hidden truth: the perceived state never shows them.
+  - A replay capsule carries meta only once a life has turned (`totalRuns > 0`), so first-life capsules and the
+    golden replays are unchanged.
+  - Unlock echoes are recorded in `meta.echoes` as well as in the unlock lists.
+  - `arena.moon_pool` has no encounter yet: the guardian is optional (docs/02 §4). Dev builds show it with
+    `?scene=battle-test&enc=enc.spar_zhao&arena=arena.moon_pool&slot=59&shot=establishing`.
+- Fixed on the way:
+  - The arena pool's water was invisible. Its surface is the lowest bank's top − 0.15, and the pit at height 0
+    counted as a bank, so the surface sat under the water tiles' own bed. The pool now lies behind a height-1
+    lip, and a test holds every water surface above 0.
+  - Frozen pages (`?freeze=1`) did not redraw when the moon uniform changed.
+  - The arrow keys walked the diorama during the trial.
+  - A favicon 404 logged a console error.
+- Visual review: two passes over 2× captures (`samsara.spec.ts` writes them to `artifacts/samsara/`,
+  git-ignored).
+  - Pass 1: the prompt over its toast; the arrow-key leak; the preview's wording outside the answer phase; the
+    drowned moon over the strokes; "Take this gift"; the current life's epitaph shown twice on the Wheel; serif
+    type for the altar and prompt.
+  - Pass 2: the constellation's legend and orbit contrast; karma colliding with the footer; the altar copy; the
+    invisible arena pool; the frozen redraw.
+- Not yet: the pool's guardian encounter; the Wheel's and the trial's sound (M8).
 
 ### M8 — Audio & Feel
 **Goal:** the full code-only soundscape and game feel.
@@ -486,5 +554,6 @@ each, because they touch disjoint folders.
 | M4 Minigames & Setbacks | ✅ complete |
 | M5 The Living Sect | ✅ complete |
 | M6 The cRPG Layer | ✅ complete |
-| M7 Qiyu & Samsara | ⏭ next |
-| M8–M9 | planned |
+| M7 Qiyu & Samsara | ✅ complete |
+| M8 Audio & Feel | ⏭ next |
+| M9 | planned |

@@ -21,6 +21,7 @@ import { Folk, type FolkSpec } from './diorama/Folk.tsx';
 import { Framing } from './diorama/Framing.tsx';
 import { Labels, type LabelSpec } from './diorama/Labels.tsx';
 import { Lighting } from './diorama/Lighting.tsx';
+import { moonDiscFor } from './diorama/moonPool.ts';
 import { planDiorama, roofOver, standPoint } from './diorama/plan.ts';
 import { CameraRig, Player, type PlayerPose } from './diorama/Player.tsx';
 import { Roofs, useRoofFade } from './diorama/Roofs.tsx';
@@ -51,6 +52,8 @@ export interface DioramaSceneProps {
   readonly folk?: readonly FolkSpec[];
   /** Subjects the disciple perceives as suspicious: NPC or interactable ids. */
   readonly shimmer?: readonly string[];
+  /** Qiyu spot tiles whose pool is open tonight: the drowned moon shows on their water (M7). */
+  readonly moonPool?: readonly TilePos[] | null;
 }
 
 const NO_FOLK: readonly FolkSpec[] = [];
@@ -94,8 +97,11 @@ export function DioramaScene({
   hidden = false,
   folk = NO_FOLK,
   shimmer = NO_SHIMMER,
+  moonPool = null,
 }: DioramaSceneProps) {
   const plan = useMemo(() => planDiorama(zone), [zone]);
+  const poolKey = moonPool?.map((t) => `${t.x},${t.y}`).join(';') ?? '';
+  const moonDisc = useMemo(() => (moonPool && moonPool.length > 0 ? moonDiscFor(plan, moonPool) : null), [plan, poolKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const focus = useMemo(() => {
     // The title (no player) frames the middle of the zone.
     const centre = { x: Math.floor(zone.map.width / 2), y: Math.floor(zone.map.height / 2) };
@@ -121,7 +127,7 @@ export function DioramaScene({
           <Terrain plan={plan} />
           <Roofs roofs={plan.roofs} />
         </group>
-        <Water key={`water:${zone.id}`} plan={plan} uniforms={water} frozen={frozen} />
+        <Water key={`water:${zone.id}`} plan={plan} uniforms={water} frozen={frozen} moon={moonDisc} />
         <Billboards key={`props:${zone.id}`} plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} />
         <Folk zone={zone} folk={folk} shimmer={shimmer} player={location?.tile ?? null} uniforms={sprites} glow={lighting.lanternMult} />
         {location ? (

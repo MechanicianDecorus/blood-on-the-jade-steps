@@ -19,6 +19,7 @@ import {
 } from '../character/afflictions.ts';
 import type { Meridian, RunSaveState, SetbackKind } from '../schema/index.ts';
 import { emit, endRun, type EffectContext } from './context.ts';
+import { recordDeed } from '../samsara/deeds.ts';
 import { applyModifiers, collectModifiers } from './modifiers.ts';
 
 /** Toxic Collapse (docs/04 §6.3). */
@@ -91,6 +92,8 @@ export function applySetback(
     a.toxicity = TOXIC_COLLAPSE.resetTo;
     applySetback(draft, ctx, 'injury', TOXIC_COLLAPSE.injury, 'toxic collapse');
     applySetback(draft, ctx, 'qi_deviation', TOXIC_COLLAPSE.qiDeviation, 'toxic collapse');
+    // Dying of it is a deed the Wheel remembers (Toxic Communion, docs/06 §8.4).
+    if (draft.ended) recordDeed(draft, 'toxic_death');
   }
   if (def.fatalAt !== null && afflictionValue(draft.character, kind) >= def.fatalAt) {
     endRun(draft, ctx, 'crippled', `${def.name}: ${cause}`);

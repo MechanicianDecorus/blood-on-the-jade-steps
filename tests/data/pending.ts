@@ -15,12 +15,8 @@
  * M6 authored: item.key_second_ledger (questItems.ts), the ten quests
  * (questsRival.ts, questsOrigin.ts), the six origins, twelve traits, six fate
  * tags and the unlock/memory echoes they name (origins.ts, traits.ts,
- * fateTags.ts, echoes.ts). What remains is the Drowned Moon's M7 reward line.
+ * fateTags.ts, echoes.ts).
+ * M7 authored the Drowned Moon's reward line (data/inheritance.ts) and the last
+ * two echoes (data/echoes.ts). The ledger is empty: every reference resolves.
  */
-export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([
-  // the Drowned Moon's rewards and its Samsara echoes (M7)
-  'tech.reflected_moon_counter',
-  'manual.drowned_moon_canon',
-  'echo.drowned_moon_glimpse',
-  'echo.moon_inheritor',
-]);
+export const PENDING_REFERENCES: ReadonlySet<string> = new Set<string>([]);

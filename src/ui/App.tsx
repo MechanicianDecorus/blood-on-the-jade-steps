@@ -12,11 +12,13 @@
  * Since M6 "Enter the Sect" opens the creation screens when no run is live
  * (ui/creation); the run panel keeps the dev quick-start. On Day 30 the
  * Assessment screen (ui/assessment) replaces the free-roam HUD over the
- * mountain gate, where the Jade Steps climb, with no one walking it.
+ * mountain gate, where the Jade Steps climb, with no one walking it. Since M7
+ * the Wheel (ui/meta) opens from the title and from every end of a life; the
+ * Drowned Moon's kneel prompt and Inheritance Altar sit over the free roam.
  */
 import { useCallback, useMemo } from 'react';
 import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
-import type { ZoneId } from '../core/schema/index.ts';
+import type { ArenaId, ZoneId } from '../core/schema/index.ts';
 import { MANIFEST } from '../engine/assets/manifest.ts';
 import { SceneDirector, type BattleStage } from '../engine/SceneDirector.tsx';
 import styles from './App.module.css';
@@ -28,11 +30,13 @@ import { CreationFlow } from './creation/CreationFlow.tsx';
 import { useCreationStore } from './creation/creationStore.ts';
 import { useBattleStage } from './combat/useBattleStage.ts';
 import { DioramaHud, MOON_LABEL } from './DioramaHud.tsx';
+import { WheelView } from './meta/WheelView.tsx';
 import { MinigameOverlay } from './minigames/MinigameOverlay.tsx';
+import { InheritanceAltar } from './qiyu/InheritanceAltar.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { usePanelStore } from './sect/panelStore.ts';
 import { readSceneParams } from './sceneParams.ts';
-import { gameContent, gameStore, useAppStore } from './store.ts';
+import { gameContent, gameStore, useAppStore, useGameStore } from './store.ts';
 import { useDioramaControls } from './useDioramaControls.ts';
 
 const OMENS = [
@@ -53,7 +57,7 @@ export function enterSect(): void {
   const game = gameStore.getState();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (!game.run || game.run.ended) {
-    useCreationStore.getState().begin(useAppStore.getState().seed);
+    useCreationStore.getState().begin(useAppStore.getState().seed, game.meta);
     useAppStore.getState().setScene('creation');
     return;
   }
@@ -69,6 +73,7 @@ export function App() {
   const advance = useAppStore((s) => s.advancePreviewSlot);
   const markReady = useAppStore((s) => s.markSceneReady);
   const view = usePerceivedRun();
+  const lives = useGameStore((s) => s.meta.totalRuns);
   const frozen = useMemo(() => readSceneParams(window.location.search).freeze, []);
   const omen = useMemo(() => Rng.fromSeed(seed).fork('title-omen').pick(OMENS), [seed]);
   const exploring = scene === 'diorama' && view !== null;
@@ -77,8 +82,10 @@ export function App() {
   const ceremony = exploring && !fighting && view.assessment !== null;
   const roaming = exploring && !fighting && !ceremony;
   const battleShot = useAppStore((s) => s.battleShot);
-  useDioramaControls(roaming && view.dialogue === null);
-  const arena = fight ? MANIFEST.arenas[fight.battle.arena] : undefined;
+  // Walking keys rest while a conversation or a session holds the run (the trial answers on the arrows).
+  useDioramaControls(roaming && view.dialogue === null && view.pending === null);
+  const arenaOverride = useAppStore((s) => (import.meta.env.DEV ? s.arenaOverride : null));
+  const arena = fight ? (MANIFEST.arenas[(arenaOverride ?? fight.battle.arena) as ArenaId] ?? MANIFEST.arenas[fight.battle.arena]) : undefined;
   const stage = useMemo<BattleStage | null>(
     () => (fighting && fight && arena ? { battle: fight.battle, arena, batch: fight.batch, shot: battleShot } : null),
     [fighting, fight, arena, battleShot],
@@ -96,6 +103,8 @@ export function App() {
   }, []);
   const folk = roaming ? folkSpecs(view) : undefined;
   const shimmer = roaming ? shimmerSubjects(view) : undefined;
+  // An open Qiyu pool (its window, its clues) shows the drowned moon on its water.
+  const moonPool = useMemo(() => (roaming ? view.world.spots.flatMap((s) => s.spot) : null), [roaming, view]);
 
   return (
     <div className={styles.root}>
@@ -113,6 +122,7 @@ export function App() {
           onReady={markReady}
           folk={folk}
           shimmer={shimmer}
+          moonPool={moonPool}
         />
       </div>
       {fighting && fight ? (
@@ -123,6 +133,8 @@ export function App() {
         <DioramaHud frozen={frozen} />
       ) : scene === 'creation' ? (
         <CreationFlow />
+      ) : scene === 'wheel' ? (
+        <WheelView />
       ) : (
         <>
           <header className={styles.title}>
@@ -131,6 +143,9 @@ export function App() {
             <p className={styles.tagline}>Thirty days. Three seats. Every pill a possible poison.</p>
             <button type="button" className={styles.enter} onClick={enterSect} data-testid="enter-sect">
               {view && !view.ended ? 'Return to the Sect' : 'Enter the Sect'}
+            </button>
+            <button type="button" className={styles.wheelLink} onClick={() => useAppStore.getState().setScene('wheel')} data-testid="open-wheel">
+              轮回 The Wheel{lives > 0 && ` · ${lives} ${lives === 1 ? 'life' : 'lives'}`}
             </button>
           </header>
           <aside className={styles.hud} data-testid="hud">
@@ -147,11 +162,12 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 6
+              seed <code>{seed}</code> · Milestone 7
             </div>
           </aside>
         </>
       )}
+      {roaming && <InheritanceAltar />}
       <MinigameOverlay frozen={frozen} />
     </div>
   );

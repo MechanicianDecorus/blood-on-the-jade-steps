@@ -125,11 +125,16 @@ describe('realm ladder (docs/04 §1)', () => {
 // ── M3 combat content (docs/05, docs/08 M3) ──────────────────────────────────
 describe('combat content (M3)', () => {
   const db = buildContentDB();
-  /** The one art allowed to turn an exposed read into mitigation (docs/05 §4.3); still pending its manual. */
+  /** The one art allowed to turn an exposed read into mitigation (docs/05 §4.3): the Drowned Moon's forbidden reward. */
   const FORBIDDEN_ALLOWLIST = new Set(['tech.reflected_moon_counter']);
 
   it('the M3 combat ContentDB validates against the pending ledger', () => {
     expect(validateContent(db, { pending: PENDING_REFERENCES })).toEqual([]);
+  });
+
+  it('M7: the pending ledger is burned to zero, and the ContentDB validates with no ledger at all', () => {
+    expect(PENDING_REFERENCES.size).toBe(0);
+    expect(validateContent(db, { pending: new Set<string>() })).toEqual([]);
   });
 
   it('Counter-Art invariant: arts upgrade mitigate/neutral, never an exposed read', () => {
@@ -145,7 +150,7 @@ describe('combat content (M3)', () => {
           if (base === 'exposed') expect(FORBIDDEN_ALLOWLIST.has(art.id), `${art.id} answers ${cls} in ${stance}`).toBe(true);
         }
     }
-    expect(PENDING_REFERENCES.has('tech.reflected_moon_counter')).toBe(true);
+    expect(db.techniques.get('tech.reflected_moon_counter').tags).toContain('forbidden');
   });
 
   it('twelve enemies (six M3 foes, the M4 Heart-Demon reflection, five M5 rivals) spanning every AI kind and at least four Wu Xing elements', () => {
@@ -191,11 +196,12 @@ describe('combat content (M3)', () => {
     expect(PENDING_REFERENCES.has('item.wpn_rusted_dagger')).toBe(false);
   });
 
-  it('every intent is reachable by some enemy, and every technique by a manual or a talisman', () => {
+  it('every intent is reachable by some enemy, and every technique by a manual, a talisman or an inheritance', () => {
     const used = new Set(db.enemies.all.flatMap((e) => e.intents));
     for (const i of db.intents.all) expect(used.has(i.id), i.id).toBe(true);
     const taught = new Set(db.manuals.all.flatMap((m) => m.unlocks.map((u) => u.technique)));
     const burned = new Set(db.items.all.flatMap((i) => (i.kind === 'talisman' ? [i.technique] : [])));
-    for (const t of db.techniques.all) expect(taught.has(t.id) || burned.has(t.id), t.id).toBe(true);
+    const inherited = new Set(db.qiyu.all.flatMap((q) => q.rewards.flatMap((r) => (r.kind === 'forbidden_art' ? [r.technique] : []))));
+    for (const t of db.techniques.all) expect(taught.has(t.id) || burned.has(t.id) || inherited.has(t.id), t.id).toBe(true);
   });
 });

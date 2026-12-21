@@ -34,6 +34,7 @@ import type {
   SetbackKind,
   Skill,
   Stance,
+  TechniqueId,
   TimeSlot,
   TraitId,
   Weather,
@@ -68,7 +69,9 @@ export type ModifierTarget =
   | { readonly kind: 'cultivation_gain' }
   | { readonly kind: 'merit_gain' }
   | { readonly kind: 'standing_gain'; readonly faction: Faction }
-  | { readonly kind: 'price'; readonly market: 'hall' | 'black_market' };
+  | { readonly kind: 'price'; readonly market: 'hall' | 'black_market' }
+  /** The chance to flee a battle (the lucky copper heirloom, docs/06 §8.4). */
+  | { readonly kind: 'flee' };
 
 /**
  * Stacking rule (core/rules/modifiers.ts): result = (base + Σ add) × Π mul.
@@ -162,6 +165,8 @@ export type Effect =
   | { readonly kind: 'quest_stage'; readonly quest: QuestId; readonly stage: string }
   /** Learn a manual. On a known manual, `corrupted: true` taints it and `false` cleanses it (docs/04 §5.2). */
   | { readonly kind: 'learn_manual'; readonly manual: ManualId; readonly corrupted: boolean }
+  /** Learn one technique outright, with no manual (a forbidden art from an inheritance, docs/04 §8.3). */
+  | { readonly kind: 'learn_technique'; readonly technique: TechniqueId }
   /** Lattice cells understood in an unfinished reading (ManualProgress.solvedCells). */
   | { readonly kind: 'manual_cells'; readonly manual: ManualId; readonly cells: readonly number[] }
   /** An appraisal-free reveal: the character saw the flaw for themself (a marked tamper). */

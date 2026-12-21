@@ -20,6 +20,8 @@
  *   3 → 4 (M6)  the cRPG layer: the run gains `dialogue: null` (no conversation
  *               open) and `assessment: null` (Day 30 not begun); a recorded
  *               Assessment result marks every entry `eligible: true`.
+ *   4 → 5 (M7)  Qiyu & Samsara: the run gains hidden `deeds: []` (what the Wheel
+ *               reads at its end) and `stats.sparsWon: 0` (Ring Champion).
  */
 import { META_SCHEMA_VERSION, RUN_SCHEMA_VERSION } from '../constants.ts';
 import { MINIGAME_KINDS } from '../schema/index.ts';
@@ -84,6 +86,10 @@ export const RUN_MIGRATIONS: MigrationTable = {
         },
       };
     return { ...old, dialogue: null, assessment: null, ended, schemaVersion: 4 };
+  },
+  4: (old) => {
+    const stats = isRecord(old.stats) ? old.stats : {};
+    return { ...old, deeds: [], stats: { sparsWon: 0, ...stats }, schemaVersion: 5 };
   },
 };
 export const META_MIGRATIONS: MigrationTable = {};

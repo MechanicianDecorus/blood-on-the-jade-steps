@@ -1,0 +1,372 @@
+/* The Wheel 轮回 (docs/06 §8.6, docs/08 M7): past lives, karma and the echo constellation over a night sky. */
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.8rem;
+  padding: 1.2rem 1.6rem 1.1rem;
+  background: radial-gradient(ellipse at 66% 42%, rgb(20 28 44 / 88%), rgb(7 9 14 / 97%) 70%);
+  color: #efe6cf;
+  font: 400 14px/1.45 'Noto Serif', Georgia, serif;
+  pointer-events: auto;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
+.glyph {
+  color: #c0392b;
+  font: 400 40px/1 'Noto Serif SC', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0.08em;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #d9b45a;
+  letter-spacing: 0.04em;
+}
+
+.head p {
+  margin: 0.1rem 0 0;
+  color: #b8ad95;
+  font-style: italic;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) auto;
+  gap: 1.6rem;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  min-height: 0;
+}
+
+.lives {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.4rem;
+}
+
+.lives h2 {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8f8574;
+}
+
+.lastLife {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.8rem 0.9rem;
+  background: #ebe0c4;
+  color: #2a2219;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(120 90 40 / 35%), 0 10px 26px rgb(0 0 0 / 45%);
+}
+
+.lastLife h2 {
+  color: #8a3a2a;
+}
+
+.lastLife .epitaph {
+  font-size: 1.02rem;
+  color: #2a2219;
+}
+
+.woke {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.woke li {
+  padding: 0.12rem 0.55rem;
+  border: 1px solid #a07a2e;
+  border-radius: 2px;
+  font-size: 0.85rem;
+}
+
+.scroll {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scroll li {
+  padding: 0.5rem 0.7rem;
+  border-left: 2px solid rgb(217 180 90 / 30%);
+  background: rgb(18 24 33 / 70%);
+}
+
+.lastEnd {
+  float: right;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+
+.lifeHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.lifeNo {
+  color: #d9b45a;
+  letter-spacing: 0.08em;
+}
+
+.end {
+  color: #b8ad95;
+}
+
+.end[data-end='promoted'] {
+  color: #9fcf9a;
+}
+
+.end[data-end='killed'],
+.end[data-end='crippled'],
+.end[data-end='expelled'] {
+  color: #e0907e;
+}
+
+.epitaph {
+  margin: 0.15rem 0;
+  font-style: italic;
+  color: #efe6cf;
+}
+
+.lifeFoot {
+  font-size: 0.75rem;
+  color: #8f8574;
+}
+
+.quiet {
+  margin: 0;
+  color: #8f8574;
+  font-style: italic;
+}
+
+.new {
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  background: #c0392b;
+  color: #f6ecd6;
+  border-radius: 2px;
+  font-size: 0.68rem;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stars {
+  display: grid;
+  gap: 0.7rem;
+  align-content: start;
+  justify-items: center;
+}
+
+.constellation {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+}
+
+.constellation svg {
+  display: block;
+  overflow: visible;
+}
+
+.orbit {
+  fill: none;
+  stroke: rgb(217 180 90 / 30%);
+  stroke-dasharray: 2 6;
+}
+
+.hub {
+  fill: rgb(192 57 43 / 12%);
+  stroke: rgb(192 57 43 / 55%);
+}
+
+.hubGlyph {
+  fill: #c0392b;
+  font: 400 30px/1 'Noto Serif SC', 'Noto Serif CJK SC', serif;
+}
+
+.figure {
+  fill: rgb(217 180 90 / 5%);
+  stroke: rgb(233 210 150 / 45%);
+  stroke-width: 1;
+}
+
+.star {
+  cursor: pointer;
+  outline: none;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.lit path {
+  fill: #f1d98c;
+  filter: drop-shadow(0 0 5px rgb(241 217 140 / 85%));
+}
+
+.unlit path {
+  fill: #2c3442;
+  stroke: #5d6878;
+  stroke-width: 0.12;
+}
+
+.halo {
+  fill: none;
+  stroke: #c0392b;
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+}
+
+.chosen .hit,
+.star:focus-visible .hit {
+  stroke: rgb(241 217 140 / 70%);
+  stroke-width: 1;
+}
+
+.starName {
+  fill: #cfc6ad;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.unlit .starName {
+  fill: #5d6878;
+}
+
+.legend {
+  display: flex;
+  gap: 1.2rem;
+  color: #8f8574;
+  font-size: 0.75rem;
+}
+
+.legend b {
+  color: #d9b45a;
+  font-weight: 400;
+}
+
+.plate {
+  display: grid;
+  gap: 0.2rem;
+  width: 420px;
+  min-height: 4.6rem;
+  padding: 0.55rem 0.75rem;
+  background: rgb(18 24 33 / 80%);
+  border: 1px solid rgb(217 180 90 / 25%);
+  border-radius: 2px;
+  font-size: 0.85rem;
+}
+
+.plate strong {
+  color: #f1d98c;
+}
+
+.kind {
+  margin-left: 0.5rem;
+  color: #8f8574;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.hint {
+  color: #b8ad95;
+  font-style: italic;
+}
+
+.karmaHead {
+  margin-top: auto !important;
+  padding-top: 0.8rem;
+}
+
+.karma {
+  display: grid;
+  justify-self: start;
+  grid-template-columns: auto 12rem auto;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.karmaLabel {
+  color: #b8ad95;
+}
+
+.karmaBar {
+  display: flex;
+  height: 6px;
+  background: #222a36;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.virtue {
+  background: #7fb08a;
+}
+
+.ruth {
+  margin-left: auto;
+  background: #b04a3a;
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
+.ghost,
+.primary {
+  padding: 0.5rem 1.2rem;
+  border-radius: 2px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ghost {
+  background: transparent;
+  color: #cfc6ad;
+  border: 1px solid #5d6878;
+}
+
+.primary {
+  background: rgb(27 26 34 / 82%);
+  color: #f1ead8;
+  border: 1px solid #c9a24a;
+  font-weight: 600;
+}
+
+.primary:hover,
+.ghost:hover {
+  border-color: #f1d98c;
+}

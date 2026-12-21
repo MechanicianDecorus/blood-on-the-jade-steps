@@ -46,6 +46,7 @@ import {
   scrutinyBase,
 } from './check.ts';
 import { NOTHING_AMISS, SITE_DOMAIN } from './lines.ts';
+import { noteRevealed } from '../samsara/deeds.ts';
 
 const ALREADY = 'you have already looked closely this slot';
 const VERDICT_RANK: Readonly<Record<AppraisalVerdict, number>> = { genuine: 0, suspicious: 1, flawed: 2 };
@@ -108,6 +109,7 @@ function lookAtItem(draft: RunSaveState, ctx: EffectContext, inst: ItemInstance)
   const verdict: AppraisalVerdict = known.size + revealed.length > 0 ? 'flawed' : suspected.length > 0 ? 'suspicious' : 'genuine';
   inst.appraisals.push({ by: 'self', slot, outcome, verdict, revealed, suspected });
   draft.stats.scrutinyReveals += revealed.length;
+  noteRevealed(draft, revealed);
   if (verdict === 'genuine' && hidden.length > 0) draft.stats.timesDeceived += 1;
 
   const kind = ctx.content.items.get(inst.def).kind;

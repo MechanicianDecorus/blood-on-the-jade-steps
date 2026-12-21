@@ -21,6 +21,11 @@ export function playerCandidate(run: RunSaveState): AssessmentCandidateState | u
   return run.assessment?.candidates.find((c) => c.candidate === 'player');
 }
 
+/** Ascent steps the disciple's knowledge holds: a remembered climb (Steps Remembered, M7). */
+export function rememberedSteps(run: RunSaveState, content: ContentDB): number {
+  return run.world.knowledge.reduce((n, k) => n + (content.knowledge.find(k)?.holdBonus ?? 0), 0);
+}
+
 /** The disciple's climb, with the final hold's grade (null: no hold was made). */
 export function playerSteps(run: RunSaveState, content: ContentDB, hold: Grade | null): number {
   const ch = run.character;
@@ -31,6 +36,7 @@ export function playerSteps(run: RunSaveState, content: ContentDB, hold: Grade |
     heartDemon: heartDemonStages(run, content),
     injury: ch.afflictions.injury,
     hold,
+    remembered: rememberedSteps(run, content),
   });
 }
 

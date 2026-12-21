@@ -1,8 +1,8 @@
 /**
  * The State Bridge (docs/01 §4, docs/08 M1): dispatch → reduce → event ring
  * buffer (cap 256, monotonic eventSeq) → autosave on slot_advanced, battle start
- * and end, and run_ended;
- * the capsule replays to the live state.
+ * and end; the capsule replays to the live state. Since M7 a run's end turns
+ * the Wheel: the profile is saved, then the run save is deleted.
  */
 import { describe, expect, it } from 'vitest';
 import { STORAGE_KEYS, stateHash, type GameCommand } from '../../src/core';
@@ -14,7 +14,10 @@ import { devCreation } from '../../src/ui/devRun';
 import { CAPSULE_KEY, EVENT_BUFFER_CAP, createGameStore } from '../../src/ui/store';
 import { content } from '../helpers/run';
 
-const REST: GameCommand = { type: 'commit_activity', params: { activity: 'rest' } };
+const REST: GameCommand = {
+  type: 'commit_activity',
+  params: { activity: 'rest' },
+};
 const STEP: GameCommand = { type: 'step', dir: 'n' };
 
 function fresh() {
@@ -36,7 +39,11 @@ describe('game store', () => {
     const { store, storage } = fresh();
     expect(store.getState().run?.calendar.slot).toBe(0);
     expect(storage.data.has(STORAGE_KEYS.run)).toBe(true);
-    expect(store.getState().capsule).toEqual({ seed: 'jade-0001', creation: devCreation('jade-0001'), commands: [] });
+    expect(store.getState().capsule).toEqual({
+      seed: 'jade-0001',
+      creation: devCreation('jade-0001'),
+      commands: [],
+    });
   });
 
   it('dispatch reduces, stamps events and autosaves only at slot boundaries', () => {
@@ -73,17 +80,81 @@ describe('game store', () => {
     expect(r.ok && r.hash).toBe(stateHash(run));
   });
 
-  it('autosaves the ended run and its capsule; resume restores both', () => {
+  it('the autosave and its capsule resume together', () => {
     const { store, storage } = fresh();
     store.getState().dispatch(REST);
-    store.getState().dispatch({ type: 'abandon_run' });
-    expect(JSON.parse(storage.data.get(STORAGE_KEYS.run)!).ended.kind).toBe('abandoned');
-    expect(JSON.parse(storage.data.get(CAPSULE_KEY)!).commands).toHaveLength(2);
-
+    store.getState().dispatch(STEP);
+    store.getState().dispatch(REST);
+    expect(JSON.parse(storage.data.get(CAPSULE_KEY)!).commands).toHaveLength(3);
     const again = createGameStore({ content, storage });
     expect(again.getState().resume()).toBe('loaded');
     expect(again.getState().run).toEqual(store.getState().run);
     expect(again.getState().capsule).toEqual(store.getState().capsule);
+  });
+
+  it('a life that ends turns the Wheel: meta saved first, then the run save and capsule deleted (M7)', () => {
+    const { store, storage } = fresh();
+    store.getState().dispatch(REST);
+    store.getState().dispatch({ type: 'abandon_run' });
+    const { run, meta, lastLife } = store.getState();
+    expect(run?.ended?.kind).toBe('abandoned'); // the ended run stays in memory for its end screens
+    expect(storage.data.has(STORAGE_KEYS.run)).toBe(false);
+    expect(storage.data.has(CAPSULE_KEY)).toBe(false);
+    const saved = JSON.parse(storage.data.get(STORAGE_KEYS.meta)!);
+    expect(saved).toEqual(meta);
+    expect(meta.totalRuns).toBe(1);
+    expect(meta.history[0]?.runId).toBe(run?.runId);
+    expect(lastLife?.summary.epitaph).toMatch(
+      /^Here lies Lin Yue, who set down the broom and walked away\. Day 1, Morning\.$/,
+    );
+
+    // The next session starts from the turned Wheel, with no run to resume.
+    const again = createGameStore({ content, storage });
+    expect(again.getState().resume()).toBe('empty');
+    expect(again.getState().meta).toEqual(meta);
+    // The next life is created against the profile, and its capsule carries it.
+    expect(again.getState().newRun(devCreation('jade-0002')).ok).toBe(true);
+    expect(again.getState().capsule?.meta).toEqual(meta);
+    const r = replay(again.getState().capsule!, content);
+    expect(r.ok && r.hash).toBe(stateHash(again.getState().run));
+  });
+
+  it('if the meta write fails, the ended run is kept and the next resume concludes it', () => {
+    const storage = memoryStore();
+    const flaky = {
+      ...storage,
+      setItem: (k: string, v: string) =>
+        k.startsWith(STORAGE_KEYS.meta)
+          ? (() => {
+              throw new Error('quota');
+            })()
+          : storage.setItem(k, v),
+    };
+    const store = createGameStore({ content, storage: flaky });
+    store.getState().newRun(devCreation('jade-0001'));
+    store.getState().dispatch({ type: 'abandon_run' });
+    expect(store.getState().metaSave?.ok).toBe(false);
+    expect(JSON.parse(storage.data.get(STORAGE_KEYS.run)!).ended.kind).toBe('abandoned');
+    expect(storage.data.has(STORAGE_KEYS.meta)).toBe(false);
+
+    const healed = createGameStore({ content, storage });
+    expect(healed.getState().resume()).toBe('loaded');
+    expect(healed.getState().run?.ended?.kind).toBe('abandoned');
+    expect(healed.getState().meta.totalRuns).toBe(1);
+    expect(healed.getState().lastLife?.summary.end).toBe('abandoned');
+    expect(storage.data.has(STORAGE_KEYS.run)).toBe(false);
+    expect(JSON.parse(storage.data.get(STORAGE_KEYS.meta)!).totalRuns).toBe(1);
+    // Concluding again changes nothing (idempotent by runId).
+    expect(createGameStore({ content, storage }).getState().meta.history).toHaveLength(1);
+  });
+
+  it('a corrupt profile is set aside and a fresh one begins', () => {
+    const storage = memoryStore({
+      [STORAGE_KEYS.meta]: '{"schemaVersion":1,"profileId":7}',
+    });
+    const store = createGameStore({ content, storage });
+    expect(store.getState().meta.totalRuns).toBe(0);
+    expect(storage.data.has(`${STORAGE_KEYS.meta}.bak`)).toBe(true);
   });
 
   it('resume reports an empty store and a refused save', () => {
@@ -117,7 +188,10 @@ describe('game store', () => {
       const battle = selectPerceived(store.getState().run)?.battle;
       const foe = battle?.combatants.find((c) => c.side === 'enemies' && !c.defeated);
       if (!foe) break;
-      const events = store.getState().dispatch({ type: 'battle', command: { kind: 'basic_attack', target: foe.id } });
+      const events = store.getState().dispatch({
+        type: 'battle',
+        command: { kind: 'basic_attack', target: foe.id },
+      });
       ended = events.some((e) => e.type === 'battle_ended');
       if (!ended) expect(storage.data.get(STORAGE_KEYS.run)).toBe(saved);
     }

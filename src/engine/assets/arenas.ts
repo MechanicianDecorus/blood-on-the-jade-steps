@@ -10,6 +10,7 @@
  * centre is the world origin.
  */
 import type { ArenaId } from '../../core/schema/primitives.ts';
+import { MOON_POOL_DISC, MOON_POOL_PROPS, MOON_POOL_SHOTS, MOON_POOL_STAGE } from './arenaMoonPool.ts';
 import { JADE_SUMMIT_PROPS, JADE_SUMMIT_SHOTS, JADE_SUMMIT_STAGE, JADE_SUMMIT_TINTS } from './arenaSummit.ts';
 import type { ArenaDef, ArenaStage, CameraShot, Vec3 } from './schema.ts';
 
@@ -265,6 +266,20 @@ const LIST: readonly ArenaDef[] = [
     tints: JADE_SUMMIT_TINTS,
     drift: 'petals',
     music: 'boss',
+  },
+  {
+    id: 'arena.moon_pool',
+    name: 'The Moon-Drinking Pool',
+    biome: 'moon_pool',
+    stage: MOON_POOL_STAGE,
+    props: MOON_POOL_PROPS,
+    allySlots: ALLIES,
+    enemySlots: ENEMIES,
+    shots: MOON_POOL_SHOTS,
+    // Low, cold light across the water; the mist hangs on the ninth landing.
+    lighting: { sunAzimuthDeg: 240, sunElevationDeg: 24, fogMult: 1.3, saturation: -0.08 },
+    moonDisc: MOON_POOL_DISC,
+    music: 'inheritance',
   },
 ];
 

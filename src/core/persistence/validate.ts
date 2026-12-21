@@ -14,6 +14,7 @@ import { isValidRngState } from '../rng/prng.ts';
 import {
   ASSESSMENT_PHASES,
   ATTRIBUTES,
+  DEEDS,
   ELEMENTS,
   FACINGS,
   FACTIONS,
@@ -278,12 +279,14 @@ const runSave = shape({
   dialogue: nullable(dialogue),
   assessment: nullable(assessmentState),
   carriedEchoes: ids('echo'),
+  deeds: arr(oneOf(DEEDS)),
   stats: shape({
     slotsByActivity: record(nat, SLOT_ACTIVITIES),
     bestGrades: record(nullable(oneOf(GRADES)), MINIGAME_KINDS),
     practiced: record(int(0, 5), MINIGAME_KINDS),
     battlesWon: nat,
     battlesLost: nat,
+    sparsWon: nat,
     countersLanded: nat,
     setbacksSuffered: nat,
     scrutinyReveals: nat,

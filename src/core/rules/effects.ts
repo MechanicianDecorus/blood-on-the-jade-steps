@@ -26,6 +26,7 @@ import { assertNever, invariant } from '../assert.ts';
 import { SKILL_MAX } from '../constants.ts';
 import { netMerit } from '../run/selectors.ts';
 import { startBattle } from '../run/battle.ts';
+import { noteRevealed } from '../samsara/deeds.ts';
 import type { ContentDB, DomainEvent, Effect, ManualId, RunSaveState, TechniqueId } from '../schema/index.ts';
 import { cloneJson } from '../util/json.ts';
 import { evaluateCondition } from './conditions.ts';
@@ -233,6 +234,11 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       unlockTechniques(draft, ctx, e.manual);
       return;
     }
+    case 'learn_technique':
+      if (!ctx.content.techniques.find(e.technique) || ch.techniques.some((t) => t.technique === e.technique)) return;
+      ch.techniques.push({ technique: e.technique, corrupted: false });
+      autoSlot(draft, ctx, e.technique);
+      return;
     case 'manual_cells': {
       const progress = ch.manuals[e.manual];
       if (progress) progress.solvedCells = [...new Set(e.cells.map((c) => Math.floor(c)))].filter((c) => c >= 0).sort((a, b) => a - b);
@@ -244,6 +250,7 @@ function applyEffect(draft: RunSaveState, e: Effect, ctx: EffectContext): void {
       if (inst.appraisals.some((a) => a.revealed.includes(e.flaw))) return;
       inst.appraisals.push({ by: 'self', slot: draft.calendar.slot, outcome: 'revealed', verdict: 'flawed', revealed: [e.flaw], suspected: [] });
       draft.stats.scrutinyReveals += 1;
+      noteRevealed(draft, [e.flaw]);
       return;
     }
     case 'breakthrough':

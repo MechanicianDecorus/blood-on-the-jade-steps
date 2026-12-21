@@ -22,6 +22,7 @@ import { STANCES } from '../schema/index.ts';
 import { ingestion, PILL_SATURATION } from './freeActions.ts';
 import { endSlot } from './pipeline.ts';
 import { findInstance } from './selectors.ts';
+import { recordDeed } from '../samsara/deeds.ts';
 
 /** Applies run Effects (the reducer's applyEffectsTo, passed in to keep rules → run acyclic). */
 export type ApplyEffects = (effects: readonly Effect[]) => void;
@@ -102,11 +103,13 @@ function finishBattle(draft: RunSaveState, ctx: EffectContext, apply: ApplyEffec
   emit(ctx, { type: 'battle_ended', outcome });
   if (outcome === 'victory') {
     draft.stats.battlesWon += 1;
+    if (battle.closesSlot === 'formal_spar') draft.stats.sparsWon += 1;
     apply(enc.rewards);
     apply(lootEffects(draft, ctx, battle));
   } else if (outcome === 'defeat') {
     draft.stats.battlesLost += 1;
     if (enc.lethal) {
+      if (enc.context === 'ambush') recordDeed(draft, 'ambush_death');
       endRun(draft, ctx, 'killed', `slain in battle (${enc.id})`);
       return;
     }

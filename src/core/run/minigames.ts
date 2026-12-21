@@ -20,13 +20,16 @@
  *   Meridian (clear)      targeted meridians, +1 if any is blocked
  *   Meridian (breakthrough) 1 + ⌊layer / 3⌋ + root delta + (purity < 60) − breakthrough aid
  *   Scripture Study       manual tier: cracked/mortal 1, low 2, mid 3, peak 4
- * All clamped to 1–5.
+ * All clamped to 1–5. The Inheritance Trial (since M7) is a session too: its
+ * verdict goes to core/qiyu/inheritance.ts, and it can never be auto-resolved.
  */
 import { ASCENT_ROUTINE_GRADE, isAscent, recordHold } from '../narrative/assessmentHooks.ts';
 import { emit, roll, type EffectContext } from '../rules/context.ts';
 import { applyEffectsTo } from '../rules/effects.ts';
 import { GRADE_ORDER, gradeAtLeast } from '../minigames/framework.ts';
 import { replaySession, routineResult } from '../minigames/session.ts';
+import { finishTrial } from '../qiyu/inheritance.ts';
+import { noteStudied } from '../samsara/deeds.ts';
 import type {
   ContentDB,
   Grade,
@@ -90,7 +93,7 @@ export function startMinigame(
   draft: RunSaveState,
   ctx: EffectContext,
   activity: SlotActivity,
-  minigame: MinigameKind,
+  minigame: MinigameKind | 'inheritance_trial',
   tier: number,
   context: MinigameContext,
 ): void {
@@ -141,6 +144,11 @@ function applyResult(
     recordHold(draft, ctx, result.grade);
     return;
   }
+  if (p.context.kind === 'inheritance_trial') {
+    finishTrial(draft, ctx, p, result);
+    return;
+  }
+  noteStudied(draft, p.context);
   applyEffectsTo(draft, result.effects, ctx);
   endSlot(draft, ctx, p.activity);
 }

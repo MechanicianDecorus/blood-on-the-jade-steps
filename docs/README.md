@@ -221,4 +221,10 @@ graph LR
   hold, a bracket of real duels on the Jade Summit, and the Night verdict. Try `npm run dev` with `?seed=jade-0001`,
   or `?scene=battle-test&enc=enc.summit_lan` for the summit. See docs/08 §3 M6 for what was delivered and
   its screenshots.
-- Next: **M7: Qiyu & Samsara.**
+- **Milestone 7: Qiyu and Samsara.** Complete. Five clues across five systems point to the Moon-Drinking Pool at
+  the ninth landing. On a clear or misty night of Days 14–16 the drowned moon lies in it, and kneeling there opens
+  the Inheritance Trial: seven strokes answered as their mirror image, for one of three gifts at the Altar. When a
+  life ends, the Wheel turns: an epitaph, karma, and twelve echoes that unlock origins, roots, traits and
+  heirlooms or carry memories at a price in Heart Demon. Echoes never carry stats. Try `npm run dev` with
+  `?seed=jade-0001`, or `?scene=wheel` for the Wheel. See docs/08 §3 M7 for what was delivered and its screenshots.
+- Next: **M8: Audio & Feel.**

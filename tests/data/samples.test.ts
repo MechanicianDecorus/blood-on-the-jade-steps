@@ -17,6 +17,7 @@ import { INTENTS } from '../../src/data/intents';
 import { MANUALS } from '../../src/data/manuals';
 import { MINIGAMES } from '../../src/data/minigames';
 import { RECIPES } from '../../src/data/recipes';
+import { CLUES, QIYU } from '../../src/data/qiyu';
 import * as S from '../../src/data/samples';
 import { SETBACKS } from '../../src/data/setbacks';
 import { TECHNIQUES } from '../../src/data/techniques';
@@ -159,14 +160,25 @@ describe('sample content: structural rules', () => {
   });
 
   it('the Drowned Moon is internally consistent (docs/04 §8)', () => {
-    const qiyu = S.SAMPLE_QIYU[0]!;
+    const qiyu = QIYU[0]!;
     expect(qiyu.window.days[0]).toBeLessThanOrEqual(qiyu.window.days[1]);
     expect(qiyu.window.days).toEqual([14, 16]);
     expect(qiyu.window.slots).toEqual(['night']);
-    expect(qiyu.rewards).toHaveLength(3);
-    const clueIds = new Set(S.SAMPLE_CLUES.map((c) => c.id));
+    expect(qiyu.window.weathers).toEqual(['clear', 'mist']);
+    expect(qiyu.trial).toMatchObject({ strokes: 7, showTicksPerStroke: 40, inputWindowTicks: 18, tolerance: 1, moonlightTicks: 2400, doubleFrom: 5 });
+    expect(qiyu.rewards.map((r) => r.kind)).toEqual(['manual', 'relic', 'forbidden_art']);
+    const clueIds = new Set(CLUES.map((c) => c.id));
     for (const c of qiyu.clues) expect(clueIds.has(c)).toBe(true);
-    for (const c of S.SAMPLE_CLUES.filter((x) => x.qiyu === qiyu.id)) expect(qiyu.clues).toContain(c.id);
+    for (const c of CLUES.filter((x) => x.qiyu === qiyu.id)) expect(qiyu.clues).toContain(c.id);
+    for (const c of qiyu.locationClues) expect(qiyu.clues).toContain(c);
+    expect(qiyu.locationClues).toEqual(['clue.sweepers_lament', 'clue.pavilion_marginalia']);
+    expect(CLUES.every((c) => c.memorable)).toBe(true);
+    const bonus = Object.fromEntries(CLUES.flatMap((c) => (c.trialBonus ? [[c.id, c.trialBonus]] : [])));
+    expect(bonus).toEqual({
+      'clue.stele_rubbing': { kind: 'moonlight', amount: 600 },
+      'clue.silver_scale': { kind: 'tolerance', amount: 1 },
+      'clue.yue_ballad': { kind: 'preview', amount: 1 },
+    });
   });
 
   it('assessment config matches core constants', () => {

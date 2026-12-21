@@ -8,7 +8,8 @@
  *   perfect  breathes on every trough and crest, strikes every form on the
  *            beat and steadies the needle, keeps the fire in band and drops on
  *            time, routes the shortest safe circuit, deduces the lattice (and
- *            marks a row it sees outlined in vermilion)
+ *            marks a row it sees outlined in vermilion), answers every
+ *            Inheritance Trial stroke with its mirror image
  *   idle     touches nothing; puzzles are submitted untouched
  *   greedy   holds every breath through the crest (Deep Draw spam)
  *   random   presses keys and makes moves at random (fuzz)
@@ -22,6 +23,7 @@ import {
   type MinigameSession,
 } from '../../src/core/minigames/session.ts';
 import { perceiveSession, type PerceivedSession } from '../../src/core/scrutiny/perceiveMinigame.ts';
+import { mirror } from '../../src/core/qiyu/trial.ts';
 import type { ContentDB, MinigameInput, MinigameKey, RunSaveState } from '../../src/core/schema/index.ts';
 import type { Rng } from '../../src/core/rng/prng.ts';
 
@@ -147,6 +149,14 @@ function perfectPlayer(): Player {
       }
       case 'scripture_study':
         return [latticeMove(v)];
+      case 'inheritance_trial': {
+        // Wake the pool, then answer each stroke's reflection a beat after the window opens.
+        if (v.phase === 'still') return [{ kind: 'press', key: 'confirm' }, { kind: 'release', key: 'confirm' }];
+        const due = v.current?.[v.entered];
+        if (v.phase !== 'answer' || !due || v.phaseTick < 2 + v.entered * 2) return [];
+        const key = mirror(due);
+        return [{ kind: 'press', key }, { kind: 'release', key }];
+      }
     }
   };
 }

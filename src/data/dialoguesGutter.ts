@@ -4,10 +4,12 @@
  * Old Sweeper Bai and Examiner Yan. Feng is the Gutter Lantern: he sells goods,
  * appraisals and testimony against rivals (the `testimony` effect, laid at his
  * corner), and he collects debts first (Indebted). Yan explains the Assessment
- * and will take Pang's ledger on the last days.
+ * and will take Pang's ledger on the last days. Since M7 two Drowned Moon clues
+ * are found here: Feng's silver scale (30 stones) and Bai's lament (a friend at
+ * Dawn, or one shared sweep).
  */
-import type { DialogueChoice, DialogueTree, NpcId } from '../core/schema/index.ts';
-import { ALWAYS, LEAVE, all, at, attitude, check, goTo, node, not, pay, say, stones, tell } from './narrativeKit.ts';
+import type { Condition, DialogueChoice, DialogueTree, NpcId } from '../core/schema/index.ts';
+import { ALWAYS, LEAVE, all, at, attitude, check, flag, goTo, node, not, pay, say, stones, tell } from './narrativeKit.ts';
 
 const RECIPE = 'quest.masters_last_recipe';
 const SCROLL = 'quest.whose_scroll';
@@ -21,6 +23,10 @@ const FENG: NpcId = 'npc.lame_feng';
 const BAI: NpcId = 'npc.sweeper_bai';
 const YAN: NpcId = 'npc.examiner_yan';
 export const TESTIMONY_PRICE = 30;
+/** Lame Feng's moon-silvered scale (docs/04 §8.1). */
+export const SCALE_PRICE = 30;
+const SWEPT = 'flag.swept_with_bai';
+const DAWN: Condition = { kind: 'time_slot', slots: ['dawn'] };
 
 const RIVAL_NAMES: readonly (readonly [NpcId, string])[] = [
   ['npc.lan_qiuye', 'Lan Qiuye.'],
@@ -93,6 +99,10 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
         say('trade', 'See what is under the cloth.'),
         say('appraise', '[10 Spirit Stones] Ask what he makes of something.'),
         say('testimony', '[30 Spirit Stones] Buy testimony against a rival.', [], 'testimony', { enableIf: stones(TESTIMONY_PRICE) }),
+        say('scale', `[${SCALE_PRICE} Spirit Stones] Ask about the cold "river scale" under the cloth.`, [pay(SCALE_PRICE), { kind: 'clue', clue: 'clue.silver_scale' }], 'scale', {
+          showIf: not({ kind: 'clue_known', clue: 'clue.silver_scale' }),
+          enableIf: stones(SCALE_PRICE),
+        }),
         say('deliver', 'Deliver Hua Yue’s sealed note.', [{ kind: 'take_item', item: 'item.key_sealed_note', qty: 1 }, goTo(MOON, 'accomplice')], 'delivered', {
           showIf: all(at(MOON, 'sworn'), { kind: 'has_item', item: 'item.key_sealed_note' }),
         }),
@@ -125,6 +135,7 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
       slip_no: node('slip_no', FENG, 'Feng does not lean, little brother. Feng is leaned upon, and charges for it.', []),
       returned: node('returned', FENG, 'Done. They paid well and asked no questions about you. Feng told them you were dead. You are welcome.', []),
       marker: node('marker', FENG, 'The rat’s marker. Paid. Odd thing to spend stones on, a rat.', []),
+      scale: node('scale', FENG, 'Fished from the pool under the old steps, they say. Cold as the moon. Hold it when your hand wants to shake; Feng does.', []),
       sold_ren: node('sold_ren', FENG, 'The culvert under the east bridge. Thirty stones. Feng is sure that is the last time anyone hears of it.', []),
     },
   },
@@ -135,9 +146,22 @@ export const GUTTER_DIALOGUES: readonly DialogueTree[] = [
     nodes: {
       greet: node('greet', BAI, 'Leaves come down, I sweep them up. The steps remember every foot. Yours too.', [
         say('steps', 'Ask about the Jade Steps.', [], 'steps'),
+        // The lament, for a friend at Dawn (attitude ≥ 10), or for a fellow sweeper once (docs/04 §8.1).
+        say('lament', 'Ask what the ninth landing remembers.', [{ kind: 'clue', clue: 'clue.sweepers_lament' }], 'lament', {
+          showIf: all(DAWN, { kind: 'attitude_at_least', npc: BAI, value: 10 }, not({ kind: 'clue_known', clue: 'clue.sweepers_lament' })),
+        }),
+        say('sweep', 'Take up the spare broom and sweep beside him.', [{ kind: 'set_flag', flag: SWEPT }, attitude(BAI, 5), { kind: 'clue', clue: 'clue.sweepers_lament' }], 'lament', {
+          showIf: all(DAWN, not(flag(SWEPT))),
+        }),
         say('hunter', 'Ask about the stranger with needle-calluses.', [], 'hunter', { showIf: at(SCROLL, 'hunted') }),
         LEAVE,
       ]),
+      lament: node(
+        'lament',
+        BAI,
+        'Three hundred years I’ve swept these steps. The ninth landing weeps on nights the moon is fat and the sky is clean. Do not go and look. Everybody goes and looks.',
+        [LEAVE],
+      ),
       steps: node('steps', BAI, 'Ninety-nine. Climb them on your legs, not your pride. The last ten you hold, like a breath. Heart Demons are heavy on stairs.', [LEAVE]),
       hunter: node('hunter', BAI, 'Waits by the back alley after dark, eating my leaves. Go and see him, or go and hide. Both are honest.', [
         say('meet', 'Go and meet him.', [{ kind: 'start_battle', encounter: 'enc.scroll_hunter' }]),

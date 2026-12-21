@@ -161,9 +161,7 @@ export const RIVAL_NPCS: readonly NpcDef[] = [
         8,
         12,
         'humming over her chores',
-        listen(40, '"Mirror the moon, mirror the blade; strike as the water strikes back…" (a ballad, half-sung)', [
-          { kind: 'clue', clue: 'clue.yue_ballad' },
-        ]),
+        listen(40, '"Plum rain on the river, and who is the fool who waits on the bridge…" (a love song, half-sung)'),
       ),
       alchemy: at(GARDEN, 10, 10, 'refining a pill'),
       spar: at(RING, 12, 10, 'sparring'),

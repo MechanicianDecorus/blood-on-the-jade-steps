@@ -37,12 +37,27 @@
  *                     since M6 the journal)
  *   M6  creation()    the creation screens: the step shown, the draft and the
  *                     validation problems; null outside them
+ *   M7  meta()        the reincarnation profile (lives, echoes, unlocks, karma,
+ *                     history); scene() may be 'wheel'
+ *       lastLife()    the life the store last concluded: its summary, the echoes
+ *                     it earned and which were new; null before one ends
+ *       dev only:   grantClues(ids) · setWeather(day, weather): devTools patches
+ *                   for the Drowned Moon checks
  */
 import { CORE_API_VERSION } from '../core/index.ts';
 import type { AudioStatus } from '../audio/engine.ts';
 import type { CreateRunResult } from '../core/run/createRun.ts';
 import { sessionClock, sessionDone, sessionHash } from '../core/minigames/session.ts';
-import { devSetSlot, devStartBattle, devStartMinigame, devTeleport, type DevMinigame, type DevPatch } from '../core/run/devTools.ts';
+import {
+  devGrantClues,
+  devSetSlot,
+  devSetWeather,
+  devStartBattle,
+  devStartMinigame,
+  devTeleport,
+  type DevMinigame,
+  type DevPatch,
+} from '../core/run/devTools.ts';
 import type { ReplayCapsule } from '../core/run/replay.ts';
 import type { PerceivedRun } from '../core/scrutiny/perceive.ts';
 import type { PerceivedBattle } from '../core/scrutiny/perceiveBattle.ts';
@@ -57,7 +72,9 @@ import type {
   MinigameInput,
   MinigameKey,
   MinigameKind,
+  ReincarnationMetaState,
   RunSaveState,
+  Weather,
   ZoneId,
 } from '../core/schema/index.ts';
 import { standPoint } from '../engine/diorama/plan.ts';
@@ -71,10 +88,10 @@ import { devCreation } from './devRun.ts';
 import type { BattleShot, SceneKind } from './sceneParams.ts';
 import { folkSpecs, shimmerSubjects } from './bridge/world.ts';
 import { usePanelStore, type SectPanel } from './sect/panelStore.ts';
-import { gameContent, gameStore, minigameDriver, useAppStore, type StampedEvent } from './store.ts';
+import { gameContent, gameStore, minigameDriver, useAppStore, type LastLife, type StampedEvent } from './store.ts';
 
 export interface MinigameProbe {
-  readonly kind: MinigameKind;
+  readonly kind: MinigameKind | 'inheritance_trial';
   readonly family: 'timing' | 'puzzle';
   readonly tier: number;
   readonly clock: number;
@@ -152,6 +169,14 @@ export interface BojsDebugHook {
   sect(): SectProbe;
   /** The creation screens: step, draft and validation problems (null outside them). */
   creation(): CreationProbe | null;
+  /** The reincarnation profile (M7). */
+  meta(): ReincarnationMetaState;
+  /** The life last concluded, or null. */
+  lastLife(): LastLife | null;
+  /** Dev builds only: learn these clues outright. */
+  grantClues?(clues: readonly string[]): DevPatch;
+  /** Dev builds only: rewrite one day's weather (1-based). */
+  setWeather?(day: number, weather: Weather): DevPatch;
 }
 
 export interface CreationProbe {
@@ -213,6 +238,8 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
     minigame: minigameProbe,
     sect: sectProbe,
     creation: creationProbe,
+    meta: () => gameStore.getState().meta,
+    lastLife: () => gameStore.getState().lastLife,
   };
   if (dev) {
     hook.newRun = (overrides = {}) => gameStore.getState().newRun({ ...devCreation(useAppStore.getState().seed), ...overrides });
@@ -221,6 +248,8 @@ export function installDebugHook(dev: boolean = import.meta.env.DEV): void {
       gameStore.getState().devPatch((run) => devTeleport(run, zone, x === undefined || y === undefined ? null : { x, y }, gameContent));
     hook.setSlot = (slot) => gameStore.getState().devPatch((run) => devSetSlot(run, slot, gameContent));
     hook.startBattle = (encounter) => gameStore.getState().devPatch((run) => devStartBattle(run, encounter, gameContent));
+    hook.grantClues = (clues) => gameStore.getState().devPatch((run) => devGrantClues(run, clues, gameContent));
+    hook.setWeather = (day, weather) => gameStore.getState().devPatch((run) => devSetWeather(run, day, weather));
     hook.battleShot = (shot) => useAppStore.getState().setBattleShot(shot);
     hook.hideFighters = (ids) => hideFighters(ids as readonly CombatantId[]);
     hook.startMinigame = (kind, tier = 1) => gameStore.getState().devPatch((run) => devStartMinigame(run, kind, tier, gameContent));

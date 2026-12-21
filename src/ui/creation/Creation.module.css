@@ -359,3 +359,21 @@
   color: #8d8576;
   font-style: italic;
 }
+
+/* Step 5's live readout of what the carried memories cost (M7). */
+.burden {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid rgba(201, 162, 74, 0.35);
+  border-radius: 3px;
+  background: rgba(27, 26, 34, 0.7);
+  font-size: 13px;
+  color: #cfc6b2;
+}
+
+.burden .harm {
+  color: #e08a7a;
+}

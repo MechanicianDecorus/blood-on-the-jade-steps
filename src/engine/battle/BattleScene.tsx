@@ -24,6 +24,7 @@ import { Framing } from '../diorama/Framing.tsx';
 import { Lighting } from '../diorama/Lighting.tsx';
 import { Roofs } from '../diorama/Roofs.tsx';
 import { Terrain } from '../diorama/Terrain.tsx';
+import type { MoonDisc } from '../diorama/moonPool.ts';
 import { createWaterUniforms, Water } from '../diorama/Water.tsx';
 import { WeatherParticles } from '../diorama/Weather.tsx';
 import { choreograph, choreographyLength, type ShotCue } from '../feel/beats.ts';
@@ -78,6 +79,10 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
   const lighting = useMemo(() => resolveLighting(slot, weather, moon, arena.lighting), [slot, weather, moon, arena]);
   const centre = useMemo(() => new THREE.Vector3(arenaPlan.origin.x, 0, arenaPlan.origin.z), [arenaPlan]);
   const bounds = useMemo(() => ({ width: plan.width, depth: plan.depth }), [plan]);
+  const moonDisc = useMemo<MoonDisc | null>(() => {
+    const d = arena.moonDisc;
+    return d ? { x: d.at[0] + arenaPlan.origin.x, z: d.at[1] + arenaPlan.origin.z, radius: d.radius, bite: 1 } : null;
+  }, [arena, arenaPlan]);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     registerRedraw(() => invalidate());
@@ -127,7 +132,7 @@ export function BattleScene({ battle, arena, batch, slot, weather, moon, frozen,
     <group name="battle">
       <Terrain plan={plan} {...(arena.tints ? { tints: arena.tints } : {})} />
       <Roofs roofs={plan.roofs} />
-      <Water plan={plan} uniforms={water} frozen={frozen} />
+      <Water plan={plan} uniforms={water} frozen={frozen} moon={moonDisc} />
       <Billboards plan={plan} uniforms={sprites} frozen={frozen} glow={lighting.lanternMult} faceCamera />
       <Framing width={plan.width} depth={plan.depth} />
       <Fighters actors={actors} telegraphs={telegraphs} director={director} anchors={anchors} />

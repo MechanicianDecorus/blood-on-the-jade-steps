@@ -34,6 +34,7 @@ import { meridianSim } from './meridian/sim.ts';
 import { pillRefiningSim } from './pillRefining.ts';
 import { qiGatheringSim } from './qiGathering.ts';
 import { scriptureSim } from './scripture/sim.ts';
+import { initTrial, stepTrial, trialDone, trialParams, trialResult, trialScore, type TrialState } from '../qiyu/trial.ts';
 
 export const HEAT_NOISE_MAX = 20;
 
@@ -49,7 +50,7 @@ export const SIMS: Readonly<Record<MinigameKind, ErasedSim>> = {
 };
 
 export interface MinigameSession {
-  readonly kind: MinigameKind;
+  readonly kind: MinigameKind | 'inheritance_trial';
   readonly family: 'timing' | 'puzzle';
   readonly tier: number;
   /** The sim's own state: hidden truth included. UI reads it only through perceiveSession. */
@@ -131,15 +132,41 @@ function setupFor(run: RunSaveState, content: ContentDB, kind: MinigameKind): Se
       };
     }
     case 'inheritance_trial':
-      return 'the Inheritance Trial arrives in M7';
+      return 'the Inheritance Trial is not a daily minigame';
   }
+}
+
+/** The Inheritance Trial behind the same session interface (core/qiyu/trial.ts). */
+const TRIAL_SIM = {
+  family: 'timing' as const,
+  step: (s: unknown, inputs: readonly MinigameInput[]): unknown => stepTrial(s as TrialState, inputs),
+  done: (s: unknown): boolean => trialDone(s as TrialState),
+  clock: (s: unknown): number => (s as TrialState).tick,
+  score: (s: unknown): number => trialScore(s as TrialState),
+};
+
+type SessionOps = Pick<ErasedSim, 'family'> & {
+  step(s: unknown, i: readonly MinigameInput[]): unknown;
+  done(s: unknown): boolean;
+  clock(s: unknown): number;
+  score(s: unknown): number;
+};
+const opsOf = (kind: MinigameSession['kind']): SessionOps => (kind === 'inheritance_trial' ? TRIAL_SIM : SIMS[kind]);
+
+function openTrial(run: RunSaveState, content: ContentDB): MinigameSession | string {
+  const p = run.pending;
+  if (!p || p.kind !== 'minigame' || p.context.kind !== 'inheritance_trial') return 'no Inheritance Trial in progress';
+  const def = content.qiyu.find(p.context.qiyu);
+  if (!def) return 'unknown Qiyu';
+  const state = initTrial(trialParams(def, run.world.clues, content), p.seed);
+  return { kind: 'inheritance_trial', family: 'timing', tier: p.tier, state };
 }
 
 /** Open the pending minigame as a fresh session, or say why it cannot be played. */
 export function openSession(run: RunSaveState, content: ContentDB): MinigameSession | string {
   const p = run.pending;
   if (!p || p.kind !== 'minigame') return 'no minigame in progress';
-  if (p.minigame === 'inheritance_trial') return 'the Inheritance Trial arrives in M7';
+  if (p.minigame === 'inheritance_trial') return openTrial(run, content);
   const kind = p.minigame;
   const setup = setupFor(run, content, kind);
   if (typeof setup === 'string') return setup;
@@ -151,15 +178,16 @@ export function openSession(run: RunSaveState, content: ContentDB): MinigameSess
 
 /** One tick (timing) or one batch of moves (puzzle). */
 export function stepSession(session: MinigameSession, inputs: readonly MinigameInput[]): MinigameSession {
-  return { ...session, state: SIMS[session.kind].step(session.state, inputs) };
+  return { ...session, state: opsOf(session.kind).step(session.state, inputs) };
 }
 
-export const sessionDone = (s: MinigameSession): boolean => SIMS[s.kind].done(s.state);
-export const sessionClock = (s: MinigameSession): number => SIMS[s.kind].clock(s.state);
-export const sessionScore = (s: MinigameSession): number => SIMS[s.kind].score(s.state);
+export const sessionDone = (s: MinigameSession): boolean => opsOf(s.kind).done(s.state);
+export const sessionClock = (s: MinigameSession): number => opsOf(s.kind).clock(s.state);
+export const sessionScore = (s: MinigameSession): number => opsOf(s.kind).score(s.state);
 export const sessionHash = (s: MinigameSession): string => stateHash(s.state);
 
 export function sessionResult(session: MinigameSession, run: RunSaveState, content: ContentDB): MinigameResult {
+  if (session.kind === 'inheritance_trial') return trialResult(session.state as TrialState);
   return SIMS[session.kind].result(session.state, run, content);
 }
 
@@ -202,6 +230,7 @@ export function replaySession(
 export function routineResult(run: RunSaveState, content: ContentDB, grade?: Grade): MinigameResult | string {
   const opened = openSession(run, content);
   if (typeof opened === 'string') return opened;
+  if (opened.kind === 'inheritance_trial') return 'the Inheritance Trial cannot be skipped';
   const def = content.minigames.get(opened.kind);
   return SIMS[opened.kind].result(opened.state, run, content, grade ?? def.autoResolve.yields);
 }

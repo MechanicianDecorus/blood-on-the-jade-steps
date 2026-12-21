@@ -75,6 +75,18 @@ export const TRAITS: readonly TraitDef[] = [
     unlock: { kind: 'echo', echo: 'echo.ledger_sight' },
   },
   {
+    id: 'trait.cold_eyes',
+    name: 'Cold Eyes',
+    description: '+10 to intimidation; −5 to social scrutiny. A past life that looked through people.',
+    cost: 1,
+    modifiers: [
+      { target: { kind: 'intimidation' }, op: 'add', value: 10 },
+      { target: { kind: 'scrutiny', domain: 'social' }, op: 'add', value: -5 },
+    ],
+    exclusiveWith: [],
+    unlock: { kind: 'echo', echo: 'echo.cold_eyes' },
+  },
+  {
     id: 'trait.gullible',
     name: 'Gullible',
     description: '−15 to social scrutiny. Refunds 2 points.',

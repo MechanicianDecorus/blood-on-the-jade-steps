@@ -27,11 +27,13 @@ function withItems(run: RunSaveState, item: string, qty = 1): RunSaveState {
 describe('reduce: routing and denials', () => {
   const run = frozenRun();
 
-  const notYet: [GameCommand, string][] = [
-    [{ type: 'choose_inheritance', reward: 0 }, 'M7'],
-  ];
-  it.each(notYet)('denies %j with the milestone that delivers it', (cmd, milestone) => {
-    expect(deniedReason(run, cmd)).toContain(milestone);
+  // Since M7 every command is routed: no denial names a milestone any more.
+  it.each<[GameCommand, string]>([
+    [{ type: 'choose_inheritance', reward: 0 }, 'no inheritance is offered'],
+    [{ type: 'commit_qiyu', qiyu: 'qiyu.drowned_moon' }, 'you have found nothing here to kneel to'],
+    [{ type: 'commit_qiyu', qiyu: 'qiyu.nowhere' }, 'there is no such place'],
+  ])('refuses %j for a reason of the world', (cmd, reason) => {
+    expect(deniedReason(run, cmd)).toBe(reason);
   });
 
   // M5 routes the social and trade commands; at Dawn in the Dormitories they are refused

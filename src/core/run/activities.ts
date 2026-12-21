@@ -48,7 +48,8 @@ import {
   temperingTier,
 } from './minigames.ts';
 import { endSlot } from './pipeline.ts';
-import { maxLayer } from './selectors.ts';
+import { maxLayer, todayWeather } from './selectors.ts';
+import { recordDeed } from '../samsara/deeds.ts';
 
 /** Channels one clearing session works on (docs/04 §5.1). */
 export const CLEAR_MAX_TARGETS = 3;
@@ -123,6 +124,8 @@ function commitCultivate(
     if (params.purpose !== 'breakthrough') return 'Meridian Circulation clears channels or breaks through';
     if (!c.atBottleneck) return 'there is no bottleneck to break through yet';
     if (c.layer >= maxLayer(ctx.content)) return 'Foundation Establishment lies beyond this month';
+    // Reaching for the next layer under a storm sky is a deed (Heaven-Struck, docs/06 §8.4).
+    if (todayWeather(draft) === 'thunderstorm') recordDeed(draft, 'storm_breakthrough');
     if (tribulationDue(draft)) {
       startTribulation(draft, ctx);
       return null;

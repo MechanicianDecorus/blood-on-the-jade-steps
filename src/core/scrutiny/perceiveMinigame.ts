@@ -14,6 +14,8 @@
  *   fire_poison herb     the +80 heat spike is mechanical: anyone can read it
  *   doctored copy        `suspicious`: fresh-ink shimmer on the tampered row and
  *                        one decoy row; `flawed`: the row outlined in vermilion
+ * The Inheritance Trial (M7) shows only the stroke on the water, and the next one
+ * to a disciple who holds the ballad (`preview`).
  */
 import { SIN_ONE } from '../math/lut.ts';
 import type { BodyTemperingState, Judgement } from '../minigames/bodyTempering.ts';
@@ -24,6 +26,7 @@ import { pulseWave, type QiGatheringState } from '../minigames/qiGathering.ts';
 import { GLYPH_HANZI, RELATION_HANZI, type GlyphSet, type VerseRelation } from '../minigames/scripture/glyphs.ts';
 import type { ScriptureState } from '../minigames/scripture/sim.ts';
 import { sessionClock, sessionDone, sessionScore, type MinigameSession } from '../minigames/session.ts';
+import { perceiveTrial, type PerceivedTrial, type TrialState } from '../qiyu/trial.ts';
 import type { ContentDB, HeatPhase, HiddenFlawKind, ItemInstanceId, Meridian, RunSaveState } from '../schema/index.ts';
 import { perceiveItemById } from './perceive.ts';
 
@@ -134,7 +137,13 @@ export type PerceivedSession =
   | PerceivedBodyTempering
   | PerceivedPillRefining
   | PerceivedMeridianCirculation
-  | PerceivedScriptureStudy;
+  | PerceivedScriptureStudy
+  | PerceivedInheritanceTrial;
+
+/** The Mirror of the Drowned Moon (core/qiyu/trial.ts): shown strokes only. */
+export interface PerceivedInheritanceTrial extends Common, PerceivedTrial {
+  readonly kind: 'inheritance_trial';
+}
 
 /** How well the disciple reads one instance's flaw: none, suspicion, or the flaw itself. */
 function sense(run: RunSaveState, content: ContentDB, id: ItemInstanceId, kind: HiddenFlawKind): 'none' | 'suspect' | 'know' {
@@ -216,6 +225,8 @@ export function perceiveSession(session: MinigameSession, run: RunSaveState, con
     }
     case 'scripture_study':
       return perceiveLattice(session.state as ScriptureState, common, run, content);
+    case 'inheritance_trial':
+      return { ...common, ...perceiveTrial(session.state as TrialState), kind: 'inheritance_trial' };
   }
 }
 
