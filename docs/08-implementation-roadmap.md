@@ -483,6 +483,66 @@
 - Settings persist.
 - Reduced-motion mode verified by screenshot.
 
+**Delivered (M8 close):**
+
+| Area | Artefacts |
+|------|-----------|
+| Core | `scrutiny/perceiveSound.ts` (`perceiveUncanny`: from Heart Demon 3, the shown telegraphs that ring wrong, as `{ actor, shown }`, and nothing else); `devSetAfflictions` (integers in range, Qi Deviation ≤ 3, vitals clamped); `CORE_API_VERSION` 0.9.0 |
+| Audio | `score/` `motifCells` (8 two-bar cells per mode in a text notation with press bends, tremolo and rests) and `motifs` (weighted Markov chains; a phrase opens on an `open` cell and resolves on the tonic or fifth), `compose` (phrases, the dizi's answers, drums, drone, bells, the reversed guzheng), `tension` (perceived pressures, `arrange`, arena music, the trial and the Wheel), `afflictions` (the docs/02 §10.4 layers as a pure table); the cue tables grown (`battle`: the phantom tell and reduced-motion timing; `cues`: the breakthrough bells; `minigame`: the over-band hiss); `patches/` `dizi`, `drum`, `drone`, `foley` (bamboo click, scroll unfurl, footsteps per terrain, heartbeat, whisper), `reverb`, `dsp`, the guzheng tremolo, the clang, Qi-burst and ignition recipes, the cauldron crackle and blowout, the reversed-bowl tell; `engine.ts` (music, SFX and ambience buses with reverb sends, the toxicity low-pass, tinnitus, mute, a compressor; `graph()` and `nodes()`), `voices.ts` (the buffer bank), `scoreLoop.ts` (the look-ahead scheduler), `layers.ts`, `director.ts` |
+| Engine | `postfx/lut.ts` (code-only 16³ LUTs: 8 zone and 5 arena moods, bent by the slot), `postfx/FeelOverlay.ts` (the setback split and ink veins, the flourish's burst and Qi rings; its own `EffectPass`), `postfx/PostFX.tsx` (moved: quality profile, the LUT lerp, the overlay, time dilation); `feel/flourish.ts`, `feel/stageFx.ts` (setback levels, flourish requests, and the dilated clock that water, weather, lights, petals and billboards read); `settings.ts` (quality profiles, feel scales); the stage director's hit-stop and vignette scales, the camera's shake scale, the shadow map and dpr per preset |
+| UI | `settings/` (`settingsState`: shape, defaults, per-field validation, load and save under `bojs.settings.v1`; `settingsStore`: mirrors to the engine, to `<html>` data attributes and to the app's mute; `SettingsModal`: quality, three volumes, mute, shake, No Flashes, Reduced Motion, from the Title and the HUD); `audio.ts` (the sound bridge: scene, arrangement, layers, the battle context and its tell, footsteps, bamboo clicks and unfurls, volumes); `feel.ts` (perceived setbacks and breakthroughs to the stage); every mute control persists one setting; debug hook `audio.nodes()`, `audio.graph()`, `settings()`, dev `setAfflictions()` and `flourish()` |
+| Tests | `tests/audio/score.test.ts` and the grown battle and cue tests; `tests/core/scrutiny/perceiveSound.test.ts`; `devSetAfflictions`; `tests/engine/lut.test.ts`, `tests/engine/feelSettings.test.ts`; `tests/ui/settings.test.ts`; the boundaries test (the tell's names only in `selectors.ts` and `ui/audio.ts`); `tests/e2e/audio-feel.spec.ts` |
+
+![High vs Low in the Stone Ring, with native-pixel crops](./media/m8/quality-high-low.jpg)
+
+![The Outer Courtyard clean, at Qi Deviation 3, at Heart Demon 5, and a Breakthrough Flourish](./media/m8/setback-and-flourish.jpg)
+
+![The settings modal from the HUD; Reduced Motion and No Flashes on](./media/m8/settings-and-reduced-motion.jpg)
+
+**M8 notes:**
+- Gate results at close: `npm run verify` green (87 Vitest files, 964 tests; both typechecks; 20 doc mirrors in
+  sync); `npm run test:e2e` 57 passed (4.7 min), the samsara spec also 9 of 9 over three repeats.
+- The graph, muted, after the first gesture: 13 fixed nodes and 4 per sounding voice. The Title sounds at
+  tension 0 (zhi, 60 bpm) on about 21 nodes. The courtyard on Day 1 is at tension 1 (72 bpm). With Qi Deviation
+  3, Heart Demon 3 and Toxicity 70 it is at tension 2 (yu, 84 bpm), with the whisper loop, the 6 kHz low-pass
+  and the tinnitus. `enc.boar_thicket` plays tension 3, `danger`, at 108 bpm.
+- Draw budget, live at 1280×720: the Outer Courtyard 51 calls / 12,695 triangles on High and Low alike (the LUT
+  and grain merge into the grade's pass); `arena.stone_ring` 53 / 8,132 on High and 42 / 8,121 on Low (no depth
+  of field); `arena.forest_clearing` 47 / 8,216 and 36 / 8,205. Budgets: 150 and 120,000. A setback or a
+  flourish adds one full-screen pass while it shows.
+- Decisions, kept deliberately:
+  - The LUT sits after AgX tone mapping (docs/02 §5 placed it before). It grades display values; before tone
+    mapping the HDR values would clip in a 0–1 table.
+  - The feel overlay has an `EffectPass` of its own. It is switched off while it has nothing to draw (the pass
+    before it then renders to the screen), so ordinary frames cost what they did in M7.
+  - Patches render once into buffers (cached per sample rate) rather than live node graphs. They are cheap to
+    schedule, testable in Vitest and identical every time. The detune walk bends them through `playbackRate`.
+  - Volumes are master, music and SFX. The ambience bus (heartbeat, whisper) follows SFX.
+  - The phantom tell rings once per actor per batch, for its last declaration. It is quiet (gain 0.2), panned
+    to the actor's side, and only ever reached through `perceiveUncanny`.
+  - Reduced motion halves the battle cues' stops with the hit-stop, so the sound stays on the blow. It keeps the
+    flourish's rings and bells but drops the slow second. No Flashes keeps the burst as a 25 % glow.
+  - Settings have their own key, and a new life keeps them. `?mute=1` and `?freeze=1` mute a session without
+    saving it, and the modal's Mute box shows the live mute.
+- Fixed on the way:
+  - `diorama/Water.tsx` pushed every water mesh into `window.__dbgW`, a leftover from M7.
+  - The battle HUD's Sound button and the M key flipped mute without saving it.
+  - Sound ignored dev patches (`startBattle`, `setAfflictions`) that change the run without an event. The
+    bridge now syncs on any new run object.
+  - `samsara.spec.ts` raced the pool's toast (3.6 s of wall time, shown on the keypress) against the step's
+    redraws, which take 1.1–1.3 s each under SwiftShader at 2×. It failed 1 in 3 at M7's close and more often
+    with M8's slower frame. It now checks the toast first, then the state.
+- Known, not fixed (for M9): a frozen page's first frame draws the void beyond the diorama black, and every
+  later frame draws it in the fog's colour. M7 does the same. The comparisons in `audio-feel.spec.ts` start
+  from a redraw.
+- Visual review: two passes over 2× captures (`audio-feel.spec.ts` writes them to `artifacts/m8/`,
+  git-ignored).
+  - Pass 1: the setback overlay tinted the whole frame, because its offset reads took the grade pass's
+    ungraded input; it now has a pass of its own. The ink veins washed the void tan and read as a smear; they
+    are now thin contour lines that only darken. The split's reach was trimmed. The shake slider read 100 %
+    while Reduced Motion held it ("Off" now). The Mute box disagreed with a session's forced mute.
+  - Pass 2: High vs Low, both setbacks, the flourish, the modal and Reduced Motion read as intended.
+
 ### M9 — Balance, Performance & Release Candidate
 **Goal:** a 2–3 hour run that is fair, harsh and fast.
 - 10,000-seed sweeps; tune the roots, realm curve, merit income and cutoff. Pacing telemetry from bot
@@ -555,5 +615,5 @@ each, because they touch disjoint folders.
 | M5 The Living Sect | ✅ complete |
 | M6 The cRPG Layer | ✅ complete |
 | M7 Qiyu & Samsara | ✅ complete |
-| M8 Audio & Feel | ⏭ next |
-| M9 | planned |
+| M8 Audio & Feel | ✅ complete |
+| M9 Balance, Performance & Release Candidate | ⏭ next |

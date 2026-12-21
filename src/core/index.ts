@@ -159,5 +159,7 @@ export { ASCENT_TIER, LEDGER_BUYER, STEWARDRY_EXPOSED } from './narrative/assess
  * the journal and factions, `advance_assessment` and the Day 30 verdict).
  * 0.8.0: M7 Qiyu and Samsara (`commit_qiyu`, `choose_inheritance`, the
  * perceived trial, `concludeRun` / `earnedEchoes` / `epitaph`, save schema v5).
+ * 0.9.0: M8 Audio and Feel (`perceiveUncanny` for the phantom tell,
+ * `devSetAfflictions`).
  */
-export const CORE_API_VERSION = '0.8.0';
+export const CORE_API_VERSION = '0.9.0';

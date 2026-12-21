@@ -55,12 +55,16 @@ blood-on-the-jade-steps/
 │  │  ├─ assets/             ← presentation manifest schema + TAPA sprites, props, arenas, lighting
 │  │  ├─ sprites/            ← pixelArt.ts (pure rasteriser, M0) · normals · Billboard
 │  │  ├─ diorama/ · battle/ · postfx/ · feel/ · SceneDirector.tsx   (M2–M3)
+│  │  ├─ postfx/lut.ts · FeelOverlay.ts · feel/flourish.ts · stageFx.ts (M8)
+│  │  ├─ settings.ts         ← quality profiles and feel scales the UI pushes in (M8)
 │  ├─ audio/                 ← Web Audio; imports core + audio
 │  │  ├─ score/              ← pure theory/sequencing (M0 pentatonic.ts)
 │  │  ├─ patches/ · engine.ts · director.ts                          (M2, M8)
+│  │  ├─ voices.ts · scoreLoop.ts · layers.ts                        (M8)
 │  └─ ui/                    ← React + Zustand bridge; may import everything
 │     ├─ App.tsx · store.ts · debugHook.ts (M0)
-│     └─ bridge/ · hud/ · dialogue/ · combat/ · minigames/ · creation/ · meta/  (M1+)
+│     ├─ bridge/ · hud/ · dialogue/ · combat/ · minigames/ · creation/ · meta/  (M1+)
+│     └─ settings/ · audio.ts · feel.ts   ← settings modal and store; sound and feel bridges (M8)
 ├─ tests/                    ← Vitest (Node) unless under e2e/
 │  ├─ core/ data/ engine/ audio/ architecture/ docs/   (M0)
 │  ├─ sim/                   ← long-run bots, golden replays, repro capsules (M1+)
@@ -203,6 +207,10 @@ audio **only** consume views from `core/scrutiny/perceive.ts`, which exposes `pe
   herb's flaw, the true lattice or the doctoring itself.
 - `DomainEvent`s are designed firewall-safe. For example, `scrutiny` carries the *perceived* verdict, never
   the outcome.
+- M8 adds `perceiveUncanny` (`core/scrutiny/perceiveSound.ts`) for the Heart Demon's phantom tell (docs/02
+  §10.4). From Heart Demon 3 it lists the shown telegraphs that ring wrong, as `{ actor, shown }`, and
+  nothing else. `selectUncanny` in `ui/bridge/selectors.ts` is its only caller, and `ui/audio.ts` its only
+  consumer (the boundaries test enforces both). The ear can hear the lie; no panel ever shows it.
 
 ### 4.2 Presentation consumers
 
@@ -229,6 +237,12 @@ animation clock** only. The turn-based sim has already resolved, so the presenta
 | `startBattle(enc)` / `battleShot(shot \| null)` / `hideFighters(ids)` (dev only; a devTools patch, a held camera shot, fighters off the stage for pixel diffs) | M3 |
 | `minigame()` → the open session: kind, tier, clock, done, `hash` (R3), input log, `endTick`, the perceived view and the outcome once resolved | M4 |
 | `startMinigame(kind, tier?)` / `minigameAdvance(ticks)` → clock / `minigameInput(input)` (dev only; a devTools patch, fixed steps by hand, a key change or move through the driver) | M4 |
+| `sect()` → the folk in this zone (name, tile, doing, eavesdrop), the shimmering subjects and the open panel | M5 |
+| `creation()` → the creation step, draft and validation problems, or null | M6 |
+| `meta()` → the reincarnation profile; `lastLife()` → the life last concluded; `scene()` may be `'wheel'`; `grantClues(ids)` / `setWeather(day, weather)` (dev only) | M7 |
+| `audio.nodes()` → live Web Audio nodes (> 0 once the graph is built, muted or not); `audio.graph()` → buses, volumes, mute, toxicity low-pass, tinnitus and the score (scene, tension, mode, bpm, phrases). `audio()` still returns the status | M8 |
+| `settings()` → the persisted settings, whether the modal is open, and the engine's live feel scales (`hitStop`, `shake`, `flash`, `vignette`, `grain`, `particles`, `pulse`, `dilation`) | M8 |
+| `setAfflictions({ qiDeviation, heartDemon, toxicity, injury })` / `flourish()` (dev only; a devTools patch within the invariants, and the Breakthrough Flourish on screen with no sim change) | M8 |
 
 URL parameters: `?seed=<string>` · `?freeze=1` (demand frameloop, no flicker, `preserveDrawingBuffer`, muted) ·
 `?scene=title|diorama` (M2) · `?scene=battle-test&enc=<EncounterId>&shot=establishing|command|counter`
@@ -244,9 +258,14 @@ override) · `?mute=1`.
 |---|---|---|
 | Scope | one life | the profile across lives |
 | Key | `bojs.run.v1` | `bojs.meta.v1` |
-| Written | autosave after every `slot_advanced`, on entering/leaving battle, on run end (then deleted) | on run end, on settings change |
+| Written | autosave after every `slot_advanced`, on entering/leaving battle, on run end (then deleted) | on run end |
 | Reads the other? | **never** after creation; memory echoes are *copied in* at `createRun` | never reads a run; consumes `RunEndRecord` in `concludeRun` |
 | Contains | calendar, rng streams, character, inventory, merit ledger, social, rivals, world, pending, battle, carried echoes, stats | unlocks, knowledge pool, scripture fragments, remembered clues, karma, history (≤50) |
+
+**Settings** (M8) belong to neither. `bojs.settings.v1` holds the player's quality preset, volumes, mute and
+accessibility switches (`ui/settings/settingsState.ts`). Each field is validated on load and falls back on
+its own, so a corrupt or older blob never breaks the boot. A new life keeps them. `?mute=1` and `?freeze=1`
+mute a session without saving it.
 
 **Ironman by default.** There is one run save and no manual save-scumming. Leaving mid-slot resumes at the
 last slot boundary, or the last battle snapshot. A dev flag enables save slots.

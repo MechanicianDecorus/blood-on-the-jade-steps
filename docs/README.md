@@ -227,4 +227,13 @@ graph LR
   life ends, the Wheel turns: an epitaph, karma, and twelve echoes that unlock origins, roots, traits and
   heirlooms or carry memories at a price in Heart Demon. Echoes never carry stats. Try `npm run dev` with
   `?seed=jade-0001`, or `?scene=wheel` for the Wheel. See docs/08 §3 M7 for what was delivered and its screenshots.
-- Next: **M8: Audio & Feel.**
+- **Milestone 8: audio and feel.** Complete. The score is composed live from motif cells in the slot's mode and
+  follows a tension director: a sparse guzheng at ease, the dizi and drums as the Assessment nears, a battle
+  ostinato at 108 bpm. Every instrument and effect is synthesised in code: dizi, bells, drums, drone, the
+  catalogue of clangs, crackles, clicks and footsteps. Afflictions are heard: a heartbeat, a detuned score,
+  whispers, a muffled ringing world. From Heart Demon 3, a phantom intent rings a faint reversed bell that true
+  intents lack. Code-generated 3D LUTs grade each zone. The setback overlay, the Breakthrough Flourish and the
+  settings complete it: Low/Medium/High, volumes, screen shake, No Flashes and Reduced Motion, saved on the
+  device. Try `npm run dev`, click once for sound, and open Settings from the Title or the HUD. See docs/08 §3
+  M8 for what was delivered and its screenshots.
+- Next: **M9: Balance, Performance & Release Candidate.**
