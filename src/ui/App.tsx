@@ -15,6 +15,7 @@
  * mountain gate, where the Jade Steps climb, with no one walking it. Since M7
  * the Wheel (ui/meta) opens from the title and from every end of a life; the
  * Drowned Moon's kneel prompt and Inheritance Altar sit over the free roam.
+ * Since M8 the settings scroll (ui/settings) opens from the title and the HUD.
  */
 import { useCallback, useMemo } from 'react';
 import { Rng, dayOf, describeSlot, moonPhaseOf, slotsUntilAssessment, timeSlotOf } from '../core/index.ts';
@@ -36,6 +37,8 @@ import { InheritanceAltar } from './qiyu/InheritanceAltar.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { usePanelStore } from './sect/panelStore.ts';
 import { readSceneParams } from './sceneParams.ts';
+import { SettingsModal } from './settings/SettingsModal.tsx';
+import { useSettingsStore } from './settings/settingsStore.ts';
 import { gameContent, gameStore, useAppStore, useGameStore } from './store.ts';
 import { useDioramaControls } from './useDioramaControls.ts';
 
@@ -82,8 +85,9 @@ export function App() {
   const ceremony = exploring && !fighting && view.assessment !== null;
   const roaming = exploring && !fighting && !ceremony;
   const battleShot = useAppStore((s) => s.battleShot);
-  // Walking keys rest while a conversation or a session holds the run (the trial answers on the arrows).
-  useDioramaControls(roaming && view.dialogue === null && view.pending === null);
+  const settingsOpen = useSettingsStore((s) => s.open);
+  // Walking keys rest while a conversation, a session or the settings hold the screen (the trial answers on the arrows).
+  useDioramaControls(roaming && view.dialogue === null && view.pending === null && !settingsOpen);
   const arenaOverride = useAppStore((s) => (import.meta.env.DEV ? s.arenaOverride : null));
   const arena = fight ? (MANIFEST.arenas[(arenaOverride ?? fight.battle.arena) as ArenaId] ?? MANIFEST.arenas[fight.battle.arena]) : undefined;
   const stage = useMemo<BattleStage | null>(
@@ -147,6 +151,9 @@ export function App() {
             <button type="button" className={styles.wheelLink} onClick={() => useAppStore.getState().setScene('wheel')} data-testid="open-wheel">
               轮回 The Wheel{lives > 0 && ` · ${lives} ${lives === 1 ? 'life' : 'lives'}`}
             </button>
+            <button type="button" className={styles.wheelLink} onClick={() => useSettingsStore.getState().setOpen(true)} data-testid="open-settings">
+              设置 Settings
+            </button>
           </header>
           <aside className={styles.hud} data-testid="hud">
             <div data-testid="slot-label">{describeSlot(slot)}</div>
@@ -162,13 +169,14 @@ export function App() {
             )}
             <RunPanel />
             <div className={styles.meta}>
-              seed <code>{seed}</code> · Milestone 7
+              seed <code>{seed}</code> · Milestone 8
             </div>
           </aside>
         </>
       )}
       {roaming && <InheritanceAltar />}
       <MinigameOverlay frozen={frozen} />
+      <SettingsModal />
     </div>
   );
 }

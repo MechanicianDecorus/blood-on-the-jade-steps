@@ -22,6 +22,8 @@ import { resolveLighting, type ResolvedLighting } from '../assets/lighting.ts';
 import type { ArenaLighting, PointLightDef } from '../assets/schema.ts';
 import type { DioramaPlan } from './plan.ts';
 import { hash, prng } from './terrainArt.ts';
+import { scaled } from '../feel/stageFx.ts';
+import { QUALITY_PROFILES, useEngineSettings } from '../settings.ts';
 import type { WaterUniforms } from './Water.tsx';
 
 export const MAX_LANTERN_LIGHTS = 6;
@@ -146,6 +148,15 @@ export function Lighting({ plan, slot, weather, moon, focus, frozen, water, flas
   const clock = useRef(0);
   const centre = useMemo(() => new THREE.Vector3(plan.width / 2, 0, plan.depth / 2), [plan]);
   const radius = Math.hypot(plan.width, plan.depth) / 2 + 3;
+  // The quality preset's shadow map (Low: 1024²); a new size needs a new map.
+  const shadowSize = QUALITY_PROFILES[useEngineSettings().quality].shadowMapSize;
+  useEffect(() => {
+    const light = sun.current;
+    if (!light) return;
+    light.shadow.mapSize.set(shadowSize, shadowSize);
+    light.shadow.map?.dispose();
+    light.shadow.map = null;
+  }, [shadowSize]);
 
   useEffect(() => onResolved?.(resolved), [resolved, onResolved]);
   useEffect(() => {
@@ -168,7 +179,7 @@ export function Lighting({ plan, slot, weather, moon, focus, frozen, water, flas
     L.far += (goal.far - L.far) * k;
     L.lantern += (goal.lantern - L.lantern) * k;
     L.dir.lerp(goal.dir, k).normalize();
-    if (!frozen) clock.current += delta;
+    if (!frozen) clock.current += scaled(delta);
     const f = flash.value;
 
     const s = sun.current;
@@ -231,8 +242,8 @@ export function Lighting({ plan, slot, weather, moon, focus, frozen, water, flas
       <directionalLight
         ref={sun}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
         shadow-camera-left={-radius}
         shadow-camera-right={radius}
         shadow-camera-top={radius}

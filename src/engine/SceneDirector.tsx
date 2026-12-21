@@ -9,13 +9,17 @@
  * (200 ms to black ink, swap, 200 ms back); the diorama is hidden, not
  * unmounted, so the zone is still there when the fight ends. Under `freeze=1`
  * the canvas renders on demand at a fixed pixel ratio and the swap is instant,
- * so a frame is a function of state.
+ * so a frame is a function of state. Since M8 the quality preset caps the
+ * pixel ratio (Low: 1) and a frozen frame redraws when the settings or the
+ * setback overlay change.
  */
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { BattleScene, type BattleSceneProps } from './battle/BattleScene.tsx';
 import { DioramaScene, type DioramaSceneProps } from './DioramaScene.tsx';
+import { useStageFx } from './feel/stageFx.ts';
 import { RenderInfoProbe } from './renderInfo.tsx';
+import { QUALITY_PROFILES, useEngineSettings, type QualityLevel } from './settings.ts';
 
 /** The battle part of the stage: everything BattleScene needs but the shared rig. */
 export type BattleStage = Pick<BattleSceneProps, 'battle' | 'arena' | 'batch' | 'shot'>;
@@ -49,9 +53,10 @@ function Invalidator({ stamp }: { stamp: string }) {
   return null;
 }
 
-function pixelRatio(frozen: boolean): number | [number, number] {
-  if (!frozen) return [1, 2];
-  return Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+function pixelRatio(frozen: boolean, quality: QualityLevel): number | [number, number] {
+  const cap = QUALITY_PROFILES[quality].dpr;
+  if (!frozen) return [1, cap];
+  return Math.min(cap, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
 }
 
 /**
@@ -87,6 +92,8 @@ export function SceneDirector({ onReady, battle = null, ...scene }: SceneDirecto
   const [labelRoot, setLabelRoot] = useState<HTMLDivElement | null>(null);
   const { zone, location, slot, weather, moon, pose, frozen } = scene;
   const { shown, wash } = useStageSwap(battle, frozen);
+  const settings = useEngineSettings();
+  const fx = useStageFx();
   const b = shown?.battle;
   const stamp = [
     zone.id,
@@ -101,13 +108,14 @@ export function SceneDirector({ onReady, battle = null, ...scene }: SceneDirecto
     (scene.shimmer ?? []).join(','),
     (scene.moonPool ?? []).map((t) => `${t.x},${t.y}`).join(','),
     b ? `${b.encounter}:${b.turn}:${b.phase}:${b.active}:${b.clock}:${shown?.shot}` : 'explore',
+    `${settings.quality}:${settings.reducedMotion}:${settings.noFlashes}:${fx.qiDeviation}:${fx.heartDemon}`,
   ].join('|');
   return (
     <div style={{ position: 'absolute', inset: 0 }} data-testid="diorama" data-stage={shown ? 'battle' : 'diorama'}>
       <Canvas
         shadows="percentage"
         flat
-        dpr={pixelRatio(frozen)}
+        dpr={pixelRatio(frozen, settings.quality)}
         frameloop={frozen ? 'demand' : 'always'}
         gl={{ antialias: false, preserveDrawingBuffer: frozen, powerPreference: 'high-performance' }}
         camera={{ fov: 22, near: 0.5, far: 140, position: [20, 14, 20] }}

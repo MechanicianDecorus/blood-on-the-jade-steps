@@ -8,6 +8,8 @@
  *     hidden-truth fields, and only ui/bridge/selectors.ts calls perceive.ts.
  *     Since M3 that covers battles: no `.intent` (the truth behind a telegraph),
  *     no AI step or phantom budget, and no direct perceiveBattle calls.
+ *     Since M8 the Heart Demon's audible phantom tell (`selectUncanny`) has one
+ *     consumer, ui/audio.ts: the reversed bell, never anything visual.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -47,6 +49,9 @@ const FIREWALL_BANS: readonly [RegExp, string][] = [
 ];
 const FIREWALL_LAYERS: ReadonlySet<Layer> = new Set(['ui', 'engine', 'audio']);
 const SELECTORS = join(SRC, 'ui', 'bridge', 'selectors.ts');
+/** The phantom tell's one consumer (docs/02 §10.4, M8): it reaches the score and nothing visual. */
+const TELL_CONSUMER = join(SRC, 'ui', 'audio.ts');
+const TELL_NAMES = /\b(selectUncanny|perceiveUncanny|UncannyTelegraph)\b/;
 
 const DETERMINISM_BANS: readonly [RegExp, string][] = [
   [/\bMath\.random\b/, 'Math.random (use core/rng streams)'],
@@ -181,6 +186,9 @@ describe('architecture boundaries', () => {
       const barrelImport = /\bimport\s+\{[^}]*(?<!type\s)\bperceive\w*\b[^}]*\}\s*from/;
       if (file !== SELECTORS && (valueImport.test(src) || barrelImport.test(src))) {
         violations.push(`${relative(ROOT, file)}: calls perceive.ts directly`);
+      }
+      if (file !== SELECTORS && file !== TELL_CONSUMER && TELL_NAMES.test(src)) {
+        violations.push(`${relative(ROOT, file)}: reads the phantom tell (only ui/audio.ts may, for the reversed bell)`);
       }
     }
     expect(violations).toEqual([]);

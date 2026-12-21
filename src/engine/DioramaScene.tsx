@@ -28,7 +28,7 @@ import { Roofs, useRoofFade } from './diorama/Roofs.tsx';
 import { Terrain } from './diorama/Terrain.tsx';
 import { createWaterUniforms, Water } from './diorama/Water.tsx';
 import { WeatherParticles } from './diorama/Weather.tsx';
-import { PostFX } from './PostFX.tsx';
+import { PostFX } from './postfx/PostFX.tsx';
 
 export interface DioramaSceneProps {
   readonly zone: ZoneDef;
@@ -141,7 +141,7 @@ export function DioramaScene({
           <CameraRig focus={focus} bounds={bounds} frozen={frozen} distance={CAMERA_DISTANCE} />
           <Lighting plan={plan} slot={slot} weather={weather} moon={moon} focus={focus} frozen={frozen} water={water} flash={flash} {...(bend ? { arena: bend } : {})} />
           {location ? <Labels specs={specs} container={labelRoot} player={location.tile} onExamine={onExamine} frozen={frozen} /> : null}
-          <PostFX lighting={lighting} frozen={frozen} flash={flash} />
+          <PostFX lighting={lighting} frozen={frozen} flash={flash} place={zone.id} slot={slot} />
         </>
       )}
     </>

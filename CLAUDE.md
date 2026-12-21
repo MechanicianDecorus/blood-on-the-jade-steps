@@ -58,7 +58,7 @@ developed by Claude Code: pure headless core, text-authored data, CLI tests, pro
 - Debug hook: `window.__BOJS__` (`ready()`, `seed()`, `previewSlot()`, and since M1 `state()` (perceived),
   `dispatch(cmd)`, `capsule()`, `events()`, `eventSeq()`, dev `newRun()` / `rawRun()`; since M2 `renderInfo()`,
   `scene()`, `audio()`, `projectTile()`, dev `teleport()` / `setSlot()`; since M3 `battle()`, `fighters()`, dev
-  `startBattle()` / `battleShot()` / `hideFighters()`; since M5 `sect()` (folk, shimmer, open panel); grows per
-  docs/01 §4.3).
+  `startBattle()` / `battleShot()` / `hideFighters()`; since M5 `sect()` (folk, shimmer, open panel); since M8
+  `audio.nodes()` / `audio.graph()`, `settings()`, dev `setAfflictions()` / `flourish()`; grows per docs/01 §4.3).
 - Golden replays (`tests/fixtures/replays/*.json`) pin `stateHash(finalRun)`. A deliberate balance change
   re-records them in the same commit with a one-line reason.

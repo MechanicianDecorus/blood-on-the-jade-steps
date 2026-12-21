@@ -7,6 +7,7 @@
  * shadows use an alpha-tested depth material, so they are silhouettes.
  */
 import { useFrame } from '@react-three/fiber';
+import { scaled } from '../feel/stageFx.ts';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { MANIFEST, pixelArt } from '../assets/manifest.ts';
@@ -211,7 +212,7 @@ export function Billboards({ plan, uniforms, frozen, glow, faceCamera = false }:
     for (const m of [layers.casters, layers.plain, layers.decals]) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.55 + 1.9 * glow;
   }, [layers, glow]);
   useFrame(({ camera }, delta) => {
-    if (!frozen) uniforms.uTime.value += delta;
+    if (!frozen) uniforms.uTime.value += scaled(delta);
     if (!faceCamera || camera.position.distanceToSquared(aimedFrom) < 1e-6) return;
     aimedFrom.copy(camera.position);
     for (const { mesh, list } of layers.standing) {

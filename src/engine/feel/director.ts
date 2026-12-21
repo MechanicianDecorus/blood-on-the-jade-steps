@@ -33,10 +33,23 @@ export interface StageDirector {
   shot: { shot: ShotCue; until: number; focus: CombatantId } | null;
   /** Clock time the last enqueued batch finishes. */
   busyUntil: number;
+  /** Accessibility scales (engine/settings.ts `feelScales`): hit-stop length and the backlash vignette. */
+  scales: { hitStop: number; vignette: number };
 }
 
 export function createStageDirector(): StageDirector {
-  return { clock: createFeelClock(), queue: [], trauma: 0, vignette: 0, anims: new Map(), shudders: new Map(), fades: new Map(), shot: null, busyUntil: 0 };
+  return {
+    clock: createFeelClock(),
+    queue: [],
+    trauma: 0,
+    vignette: 0,
+    anims: new Map(),
+    shudders: new Map(),
+    fades: new Map(),
+    shot: null,
+    busyUntil: 0,
+    scales: { hitStop: 1, vignette: 1 },
+  };
 }
 
 /** Schedules a batch after whatever is still playing (but never far behind). */
@@ -77,7 +90,8 @@ export function tickStage(d: StageDirector, real: number): Beat[] {
         d.anims.set(b.actor, { start: next.at, value: { anim: b.anim, seconds: b.seconds, lunge: b.lunge } });
         break;
       case 'hitstop':
-        hitStop(d.clock, b.ms);
+        // Reduced motion halves the stop; it never drops to 0, so the blow still reads.
+        hitStop(d.clock, b.ms * Math.max(0.1, d.scales.hitStop));
         break;
       case 'trauma':
         d.trauma = addTrauma(d.trauma, b.amount);
@@ -86,7 +100,7 @@ export function tickStage(d: StageDirector, real: number): Beat[] {
         d.shudders.set(b.target, { start: next.at, value: b.seconds });
         break;
       case 'vignette':
-        d.vignette = Math.max(d.vignette, b.amount);
+        d.vignette = Math.max(d.vignette, b.amount * d.scales.vignette);
         break;
       case 'fade':
         d.fades.set(b.target, next.at);

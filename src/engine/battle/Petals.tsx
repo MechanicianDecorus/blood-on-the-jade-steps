@@ -7,6 +7,8 @@
  * oval with a deeper base. Positions come from the engine PRNG, never the sim.
  */
 import { useFrame } from '@react-three/fiber';
+import { scaled } from '../feel/stageFx.ts';
+import { currentFeelScales } from '../settings.ts';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { prng } from '../diorama/terrainArt.ts';
@@ -92,7 +94,8 @@ export function Petals({ width, depth, frozen }: { width: number; depth: number;
   }, [width, depth, time]);
   useEffect(() => () => points.geometry.dispose(), [points]);
   useFrame((_, delta) => {
-    if (!frozen) time.value += Math.min(delta, 0.1);
+    // Reduced motion slows the drift to a near-still fall; the flourish slows it with the world.
+    if (!frozen) time.value += scaled(Math.min(delta, 0.1)) * currentFeelScales().particles;
   });
   return <primitive object={points} />;
 }

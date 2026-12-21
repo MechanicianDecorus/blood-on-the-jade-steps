@@ -67,12 +67,17 @@ async function stageAtPool(page: Page, clues: readonly string[]): Promise<void> 
   await expect(page.getByTestId('slot-label')).toHaveText('Day 15 · Night');
 }
 
-/** Walks east onto the pool's tile: the Qiyu is found. */
+/**
+ * Walks east onto the pool's tile: the Qiyu is found. The toast shows on the
+ * keypress itself and lives 3.6 s of wall time, so it is checked first: the
+ * rAF-polled state check waits out the step's redraws, which under SwiftShader
+ * at 2× take over a second each.
+ */
 async function findPool(page: Page): Promise<void> {
   await page.keyboard.press('d');
+  await expect(page.getByTestId('toast')).toContainText('The moon lies in the water');
   await page.waitForFunction(() => window.__BOJS__!.state()?.world.qiyu['qiyu.drowned_moon'] === 'triggered');
   await expect(page.getByTestId('qiyu-prompt')).toBeVisible();
-  await expect(page.getByTestId('toast')).toContainText('The moon lies in the water');
 }
 
 test.describe('M7 samsara', () => {

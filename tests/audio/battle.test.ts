@@ -8,8 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { STRIKE_SECONDS, renderStrike, type StrikePatch } from '../../src/audio/patches/strike';
-import { BATTLE_STOPS, BATTLE_TIMING, battleCues, battleTension, drumPulse, stageToReal, type BattleSoundContext } from '../../src/audio/score/battle';
+import { BATTLE_STOPS, BATTLE_TIMING, TELL_GAIN, battleCues, battleTension, stageToReal, type BattleSoundContext } from '../../src/audio/score/battle';
+import { composePhrase, scoreRng } from '../../src/audio/score/compose';
 import { cuesFor, presentationRng } from '../../src/audio/score/cues';
+import { arrange } from '../../src/audio/score/tension';
 import { applyEffects } from '../../src/core/rules/effects';
 import { perceiveBattle, type PerceivedBattle } from '../../src/core/scrutiny/perceiveBattle';
 import type { BattleEvent, CombatantId } from '../../src/core/schema';
@@ -153,12 +155,47 @@ describe('battle tension', () => {
     for (const v of [calm, battleTension(hurt), battleTension(menaced)]) expect(v).toBeLessThanOrEqual(1);
   });
 
-  it('the drum quickens, swells and doubles with tension', () => {
-    const calm = drumPulse(0.1);
-    const dire = drumPulse(0.9);
-    expect(dire.interval).toBeLessThan(calm.interval);
-    expect(dire.gain).toBeGreaterThan(calm.gain);
-    expect(calm.double).toBe(false);
-    expect(dire.double).toBe(true);
+  it('the battle score drums harder as tension rises (ghost notes from intensity 0.6)', () => {
+    const arr = arrange(3, 'night', 'danger', 'battle');
+    const drums = (intensity: number) => composePhrase(arr, 0, scoreRng('jade-0001', 3), intensity).events.filter((e) => e.voice === 'drum');
+    expect(drums(0.9).length).toBeGreaterThan(drums(0.2).length);
+    expect(Math.max(...drums(0.9).map((e) => e.gain))).toBeGreaterThan(Math.max(...drums(0.2).map((e) => e.gain)));
+  });
+});
+
+describe('the phantom tell and reduced-motion timing (M8, docs/02 §10.4)', () => {
+  const PHANTOM = 'intent.lunge' as never;
+  const REAL = 'intent.guard' as never;
+  const declare = (actor: CombatantId, shown: never): BattleEvent => ({ kind: 'intent_declared', actor, shown });
+  const haunted = (tell: (actor: CombatantId, shown: unknown) => boolean): BattleSoundContext => ({ ...ctx(), tell });
+
+  it('a declared phantom rings one quiet reversed bell; real telegraphs and no context ring nothing', () => {
+    const tells = battleCues([declare(FOE, PHANTOM)], haunted((_, shown) => shown === PHANTOM)).filter((c) => c.patch === 'tell');
+    expect(tells).toHaveLength(1);
+    expect(tells[0]).toMatchObject({ delay: 0, pan: -0.45 });
+    expect(tells[0]!.gain).toBe(TELL_GAIN);
+    expect(TELL_GAIN).toBeLessThan(0.3);
+    expect(battleCues([declare(FOE, REAL)], haunted((_, shown) => shown === PHANTOM))).toEqual([]);
+    expect(battleCues([declare(FOE, PHANTOM)], ctx())).toEqual([]);
+  });
+
+  it("only an actor's standing (last) declaration in a batch can ring", () => {
+    const cues = battleCues(
+      [declare(FOE, PHANTOM), { kind: 'intent_executed', actor: FOE, intent: PHANTOM }, declare(FOE, REAL)],
+      haunted((_, shown) => shown === PHANTOM),
+    );
+    expect(cues.filter((c) => c.patch === 'tell')).toEqual([]);
+  });
+
+  it('reduced motion halves every hit-stop, and the cues follow the stage', () => {
+    const blows: BattleEvent[] = [
+      { kind: 'intent_executed', actor: FOE, intent: REAL },
+      { kind: 'counter', defender: HERO, attacker: FOE, stance: 'guard', outcome: 'counter' },
+      { kind: 'damage', target: FOE, amount: 14, posture: 12, element: 'none' },
+      { kind: 'damage', target: FOE, amount: 6, posture: 4, element: 'none' },
+    ];
+    const second = (stopScale: number) => battleCues(blows, { ...ctx(true), stopScale }).filter((c) => c.patch === 'impact')[1]!.delay;
+    expect(second(1)).toBeCloseTo(BATTLE_TIMING.windup + BATTLE_STOPS.counter + BATTLE_TIMING.gap / BATTLE_STOPS.catchUp, 3);
+    expect(second(0.5)).toBeCloseTo(BATTLE_TIMING.windup + BATTLE_STOPS.counter * 0.5 + BATTLE_TIMING.gap / BATTLE_STOPS.catchUp, 3);
   });
 });

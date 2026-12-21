@@ -5,12 +5,14 @@ import type { EncounterId, ZoneId } from './core/schema/index.ts';
 import { App } from './ui/App.tsx';
 import { installAudio } from './ui/audio.ts';
 import { installDebugHook } from './ui/debugHook.ts';
+import { installFeel } from './ui/feel.ts';
 import { devCreation } from './ui/devRun.ts';
 import { readSceneParams } from './ui/sceneParams.ts';
 import { gameContent, gameStore, useAppStore } from './ui/store.ts';
 
 installDebugHook();
 installAudio();
+installFeel();
 
 // Ironman: resume the autosave if there is one. `?run=new` starts the dev quick-start run instead.
 const params = readSceneParams(window.location.search);

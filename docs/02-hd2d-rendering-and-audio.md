@@ -181,15 +181,27 @@ The order matters. Every effect is from pmndrs `postprocessing`:
 | 1 | `TiltShift2` | blur 0.22, taper 0.6 | off | the miniature look |
 | 2 | `DepthOfField` | off | focusDistance from shot, bokehScale 3 | battle focus pulls |
 | 3 | `Bloom` (mipmap) | intensity 0.8, threshold 0.75 | 1.1 / 0.7 | emissive palette keys bloom |
-| 4 | `HueSaturation` + `BrightnessContrast` | from `LightingPreset.grade` | same | per-slot grading |
-| 5 | `LUT3D` (M8) | per-zone 16³ LUT, procedurally generated | | optional polish |
-| 6 | `ToneMapping` | AgX | AgX | |
-| 7 | `Vignette` | darkness 0.45 | 0.55 | flashes red on backlash (§11) |
-| 8 | `Noise` (film grain) | opacity 0.04 | 0.04 | disabled when `freeze=1` |
-| 9 | Setback overlay (custom) | — | — | chromatic split + ink veins at Qi Deviation ≥ 2 or Heart Demon ≥ 3 |
+| 4 | `HueSaturation` + `BrightnessContrast` | from `LightingPreset.grade` | same | per-slot grading; lightning adds brightness |
+| 5 | `ToneMapping` | AgX | AgX | |
+| 6 | `LUT3D` (M8) | the zone's mood | the arena's mood | a 16³ RGBA8 table generated in code (`postfx/lut.ts`), bent by the slot's warmth; lerps with the 600 ms slot light by rewriting one texture in place |
+| 7 | `Vignette` | darkness 0.45 | 0.45 | the red backlash flash is the battle overlay's (§11) |
+| 8 | `Noise` (film grain) | opacity 0.04 | 0.04 | off when `freeze=1`, on Low and under reduced motion |
+| 9 | Feel overlay (custom, `postfx/FeelOverlay.ts`) | — | — | chromatic split + ink veins at Qi Deviation ≥ 2 or Heart Demon ≥ 3; the Breakthrough Flourish's bloom burst and Qi rings (§11) |
 
-Settings expose Low, Medium and High presets. Low drops DoF, grain and the LUT, uses a 1024² shadow map,
-and sets dpr to 1.
+M8 moved the LUT after tone mapping. It grades display values in 0–1, and before AgX the HDR values would
+clip in the table. The feel overlay reads neighbouring pixels (the split), so `PostFX` gives it an
+`EffectPass` of its own. Merged into the grade's pass, its `inputBuffer` would be the ungraded frame. The
+pass is switched off while there is nothing to draw (the pass before it renders to the screen instead), so
+an ordinary frame pays for no extra full-screen pass.
+
+Settings expose Low, Medium and High presets (`engine/settings.ts` `QUALITY_PROFILES`, persisted by
+`ui/settings/`):
+
+| Preset | dpr cap | Shadow map | DoF | Grain | LUT | Tilt-shift samples |
+|--------|---------|------------|-----|-------|-----|--------------------|
+| Low | 1 | 1024² | off | off | off | 4 |
+| Medium | 1.5 | 2048² | off | on | on | 6 |
+| High | 2 | 2048² | on | on | on | 8 |
 
 ## 6. Characters & Animation Set
 
@@ -266,22 +278,29 @@ Zero audio files. `src/audio` is split into:
 
 | Module | Pure? | Role |
 |--------|-------|------|
-| `score/` | ✓ (Vitest) | scales, motif grammar, phrase generation, tension → arrangement mapping |
-| `patches/` | ✗ | synth voices: node graphs per instrument/SFX |
-| `engine.ts` | ✗ | `AudioContext`, master bus, compressor, convolution reverb (procedural IR), scheduler |
-| `director.ts` | ✗ | subscribes to `DomainEvent`s + `TensionState`, drives score & SFX |
+| `score/` | ✓ (Vitest) | scales (`pentatonic`), motif cells and grammar (`motifCells`, `motifs`), phrases (`compose`), tension → arrangement (`tension`), affliction layers (`afflictions`), cue tables for battle, minigames and the sect (`battle`, `minigame`, `cues`) |
+| `patches/` | ✓ (Vitest) | sample renderers: each voice is rendered once into a `Float32Array` (`dsp.ts` holds the filters and envelopes) |
+| `voices.ts` | ✗ | the voice bank: renders each patch once per sample rate and caches the `AudioBuffer` |
+| `engine.ts` | ✗ | `AudioContext`; music, SFX and ambience buses with dry and reverb sends; convolution reverb (procedural IR, `patches/reverb.ts`); master → toxicity low-pass → mute → compressor; tinnitus; `graph()` and `nodes()` diagnostics |
+| `scoreLoop.ts` | ✗ | the look-ahead scheduler: wakes every 200 ms and books composed phrases 1 s ahead on the audio clock. A tension or slot change waits for the next barline; entering or leaving a battle restarts |
+| `layers.ts` | ✗ | the affliction layers (§10.4): heartbeat, detune walk, whisper loop, toxicity tone |
+| `director.ts` | ✗ | turns `DomainEvent`s and the scene into score, cues and UI sounds |
 
-The context starts on the first user gesture (title screen "Enter the Sect"). Browser checks run muted.
+`ui/audio.ts` is the bridge. It reads the perceived run, computes the scene (arrangement, intensity and
+affliction layers) and the battle's sound context, and feeds the director. It also maps the settings'
+volumes onto the buses (ambience follows SFX). The context starts on the first gesture anywhere (pointer,
+key or touch), and the graph is built then, muted or not. Browser checks run muted and count the live
+nodes with `__BOJS__.audio.nodes()`.
 
 ### 10.1 Instrument patches
 
-| Instrument | Synthesis |
-|------------|-----------|
-| Guzheng (古筝) | Karplus–Strong plucked string: noise burst → delay (period = 1/f) → one-pole lowpass feedback (0.996). Pitch bends (按音) via delay-time ramp +2 semitones over 120 ms. |
-| Dizi flute (笛子) | sine + 2nd/3rd harmonics, breath noise through a bandpass at f, slow vibrato 5 Hz ±12 cents, membrane buzz = slight saturation. |
-| Temple bell / bowl | additive inharmonic partials (1, 2.76, 5.4, 8.93) with long exponential decays. |
-| Drums (堂鼓) | sine pitch-drop 180→50 Hz + noise click. |
-| Drone | two detuned saws → lowpass 400 Hz, slow LFO on cutoff. |
+| Instrument | Synthesis | File |
+|------------|-----------|------|
+| Guzheng (古筝) | Karplus–Strong plucked string: noise burst → delay (period = 1/f) → one-pole lowpass feedback (0.996). Pitch bends (按音) via delay-time ramp +2 semitones over 120 ms. Tremolo (轮指): alternating short plucks at 12 Hz. | `guzheng.ts` |
+| Dizi flute (笛子) | sine + 2nd/3rd harmonics, breath noise through a bandpass at f, slow vibrato 5 Hz ±12 cents, membrane buzz = slight saturation. | `dizi.ts` |
+| Temple bell / bowl | additive inharmonic partials (1, 2.76, 5.4, 8.93) with long exponential decays. | `gong.ts` |
+| Drums (堂鼓) | sine pitch-drop 180→50 Hz + noise click. | `drum.ts` |
+| Drone | two detuned saws → lowpass 400 Hz, slow LFO on cutoff; a 6 s loop of whole cycles. | `drone.ts` |
 
 ### 10.2 SFX catalogue
 
@@ -297,6 +316,12 @@ The context starts on the first user gesture (title screen "Enter the Sect"). Br
 | Scroll unfurl | open panel | lowpassed noise sweep with flutter AM |
 | Slot gong | `slot_advanced` | soft bowl strike, pitch by slot (dawn highest) |
 | Footsteps | free roam, per terrain | noise ticks; flagstone bright, earth dull, wood hollow (comb filter) |
+| Breakthrough bells | `breakthrough` | four bowls (C5, G5, E5, C6) over 240 ms, then a phrase |
+| Phantom tell | a phantom intent declared, Heart Demon ≥ 3 (§10.4) | a bowl at C6 played backwards: 350 ms swell, 1.1 s, gain 0.2 |
+
+Recipes live in `patches/strike.ts` (clang, Qi burst, ignition, impact, drum), `craft.ts` (crackle,
+blowout), `foley.ts` (bamboo click, scroll unfurl, footsteps, heartbeat, whisper) and `gong.ts` (gong,
+bells, the tell). The cauldron hiss is a cue in `score/minigame.ts`.
 
 ### 10.3 Reactive pentatonic score
 
@@ -305,8 +330,12 @@ The context starts on the first user gesture (title screen "Enter the Sect"). Br
 - **Motif grammar** (`score/motifs.ts`, M8): about 8 two-bar cells per mode, chained with weighted
   transitions. Phrases end on the mode's tonic or fifth. The guzheng carries the melody; the dizi answers
   every other phrase.
-- **Tension** (`TensionState` 0–3) comes from: days left (< 5), current merit rank vs seat cutoff,
-  active setbacks, and being in battle.
+- **Tension** (`TensionState` 0–3, `score/tension.ts`) is read only from the perceived run. Exploring adds
+  one each for fewer than 5 days left, a public rank below the third seat, any active setback, and a
+  severe one (Qi Deviation ≥ 3, Heart Demon ≥ 3 or a crippling injury), capped at 2. A battle is 3, the
+  Inheritance Trial 1, and the title, creation and the Wheel 0.
+- **Cells** (`score/motifCells.ts`) are written in a compact notation over the mode's degrees: `5:1` is
+  degree 5 for a beat, `6b:2` a press bend, `3t:2` a tremolo and `-:1` a rest.
 
   | Tension | Arrangement |
   |---------|-------------|
@@ -331,6 +360,12 @@ The context starts on the first user gesture (title screen "Enter the Sect"). Br
 | Heart Demon ≥ 3 | phantom intents get a *quiet* reversed-bell cue that real intents lack. This is the only tell, so skilled listeners can see through phantoms |
 | Toxicity ≥ 60 | lowpass the master bus to 6 kHz; tinnitus sine 7.2 kHz at −42 dB |
 
+The layer table is pure (`score/afflictions.ts`) and `layers.ts` plays it. The tell never lets `audio` see an
+intent. `core/scrutiny/perceiveSound.ts` `perceiveUncanny(run)` lists the `{ actor, shown }` telegraphs
+that ring wrong, and only while the disciple's Heart Demon is 3 or more. `ui/bridge/selectors.ts`
+`selectUncanny` is its only caller, and `ui/audio.ts` the only consumer: it answers the cue table's
+`tell(actor, shown)`. The UI never shows any phantom marker. The boundaries test enforces both.
+
 ## 11. Game Feel
 
 All feel effects run on the **engine clock** (`feel/clock.ts`), a scalable `delta` that hit-stop sets to
@@ -348,7 +383,18 @@ All feel effects run on the **engine clock** (`feel/clock.ts`), a scalable `delt
 | Breakthrough | layer gained | radial bloom burst, 1-second time-dilation, bell cluster, screen-space Qi rings |
 
 The **accessibility** settings scale shake (0–100%), disable flashes, and set hit-stop to "reduced": 50%
-duration, never removed, because it helps people read counters.
+duration, never removed, because it helps people read counters. In M8 (`engine/settings.ts` `feelScales`):
+
+| Setting | Effect |
+|---------|--------|
+| Screen shake | camera shake × 0–1 |
+| No flashes | no storm lightning, the breakthrough's burst stays a soft glow (25%), the backlash vignette is held to 30%, the setback overlay does not pulse |
+| Reduced motion | hit-stop × 0.5 (never 0, and the battle cues keep time with it), no camera shake, no film grain, particles drift at 20%, a steady setback overlay, no time dilation, the settings scroll does not unfurl |
+
+The **Breakthrough Flourish** (`feel/flourish.ts`): the burst blooms in 120 ms and fades over a second.
+Three jade rings open 220 ms apart, 1.3 s each. Engine time runs at 0.3× for a second, then eases back
+over 0.3 s. Water, weather, lights, petals and billboards read the dilated clock (`feel/stageFx.ts`
+`scaled(delta)`). The sim is not slowed: a breakthrough event only starts the show.
 
 ## 12. Verification
 
@@ -359,5 +405,9 @@ duration, never removed, because it helps people read counters.
 | Scene boots & renders | Playwright `tests/e2e/boot.spec.ts` pixel probe (M0) |
 | Night darker than day | probe mean luma, `slot=0` vs `slot=3` (M2) |
 | Battle layout | probe that enemy-side alpha coverage > 0 on left third (M3) |
-| Score theory | `tests/audio/pentatonic.test.ts` (M0) + motif grammar tests (M8) |
-| Audio graph builds | Playwright: `__BOJS__.audio.nodes()` count after unmute (M8) |
+| Score theory | `tests/audio/pentatonic.test.ts` (M0) + `tests/audio/score.test.ts` motif grammar, tension and affliction layers (M8) |
+| Audio graph builds | Playwright `audio-feel.spec.ts`: `__BOJS__.audio.nodes()` > 0 after the first gesture, muted, Title → Diorama → Battle, no console errors (M8) |
+| LUT integrity | `tests/engine/lut.test.ts`: size and layout, identity within one step, monotonic, warm vs cold, every zone and arena (M8) |
+| Feel under settings | `tests/engine/feelSettings.test.ts`: reduced-motion hit-stop 50% never 0, no flashes, presets, the flourish and setback curves (M8) |
+| Settings persist | `tests/ui/settings.test.ts` + a reload in `audio-feel.spec.ts` (M8) |
+| Reduced motion | `audio-feel.spec.ts`: feel-scale probes and a 2× screenshot (M8) |

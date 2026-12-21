@@ -30,6 +30,14 @@ export const SCORE_ROOT_MIDI = 55;
 /** Slot gong pitch, dawn highest (docs/02 §10.2). */
 export const SLOT_GONG_MIDI: Readonly<Record<TimeSlot, number>> = { dawn: 72, morning: 67, afternoon: 64, night: 60 };
 
+/** The breakthrough's bell cluster: four bowls a pentatonic chord apart, struck in a quick roll. */
+export const BREAKTHROUGH_BELLS: readonly { readonly midi: number; readonly delay: number; readonly gain: number }[] = [
+  { midi: 72, delay: 0, gain: 0.5 },
+  { midi: 79, delay: 0.07, gain: 0.38 },
+  { midi: 76, delay: 0.15, gain: 0.32 },
+  { midi: 84, delay: 0.24, gain: 0.28 },
+];
+
 /** The slot's scale over two octaves above the root. */
 export function slotScale(slot: TimeSlot): number[] {
   return scaleMidi(SCORE_ROOT_MIDI, SLOT_MODES[slot], 2);
@@ -86,7 +94,8 @@ export function cuesFor(event: DomainEvent, slot: TimeSlot, rand: () => number):
     case 'denied':
       return [{ patch: 'guzheng', midi: SCORE_ROOT_MIDI - 12, delay: 0, gain: 0.3, brightness: 0.1 }];
     case 'breakthrough':
-      return [{ patch: 'bowl', midi: SLOT_GONG_MIDI.dawn, delay: 0, gain: 0.55 }, ...phrase(slot, 5, rand, 0.6, 0.22)];
+      // The Breakthrough Flourish (docs/08 M8): a cluster of temple bells, then a rising phrase.
+      return [...BREAKTHROUGH_BELLS.map((b) => ({ patch: 'bowl' as const, ...b })), ...phrase(slot, 5, rand, 0.9, 0.22)];
     case 'run_ended':
       return [{ patch: 'bowl', midi: SLOT_GONG_MIDI.night - 12, delay: 0, gain: 0.6 }];
     case 'battle_started':
@@ -140,10 +149,4 @@ export function cuesFor(event: DomainEvent, slot: TimeSlot, rand: () => number):
     default:
       return [];
   }
-}
-
-/** Sparse ambient phrasing while exploring: 1–3 notes, then 6–12 s of rest. */
-export function ambientPhrase(slot: TimeSlot, rand: () => number): { cues: Cue[]; rest: number } {
-  const n = 1 + Math.floor(rand() * 3);
-  return { cues: phrase(slot, n, rand, 0, 0.6).map((c) => ({ ...c, gain: c.gain * 0.6 })), rest: 6 + rand() * 6 };
 }

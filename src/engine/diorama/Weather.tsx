@@ -7,6 +7,8 @@
  * (read by the lighting rig and the post stack), never under `freeze=1`.
  */
 import { useFrame } from '@react-three/fiber';
+import { scaled } from '../feel/stageFx.ts';
+import { currentFeelScales } from '../settings.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Weather } from '../../core/schema/primitives.ts';
@@ -158,8 +160,10 @@ export function WeatherParticles({ weather, width, depth, frozen, flash }: Weath
       flash.value = 0;
       return;
     }
-    time.value += delta;
-    if (!visual.lightningFlashes) {
+    const scales = currentFeelScales();
+    time.value += scaled(delta) * scales.particles;
+    // No-flashes: the storm still rolls, but its lightning never strobes the screen.
+    if (!visual.lightningFlashes || scales.flash === 0) {
       flash.value = 0;
       return;
     }
